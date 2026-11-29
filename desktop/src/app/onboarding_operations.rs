@@ -130,7 +130,7 @@ impl PassApp {
             .map(str::to_owned)
             .collect();
         if recipients.is_empty() {
-            self.set_error("Enter at least one GPG recipient.".into());
+            self.set_error(i18n::text("gpg-recipient-required"));
             cx.notify();
             return;
         }
@@ -181,8 +181,11 @@ impl PassApp {
                 self.refresh(cx);
                 if let Some(path) = path {
                     if let Err(error) = store_config::save_store_path(&path) {
-                        self.set_error(format!(
-                            "Store initialized, but its location could not be saved: {error}"
+                        let mut args = FluentArgs::new();
+                        args.set("error", error.to_string());
+                        self.set_error(i18n::text_with_args(
+                            "initialized-store-location-save-failed",
+                            &args,
                         ));
                     }
                 }

@@ -95,7 +95,7 @@ impl PassApp {
         if let Some((cancellation, _, _)) = &self.state.saving {
             cancellation.cancel();
             self.state.close_after_save = true;
-            self.set_message("Cancelling entry creation…".into());
+            self.set_message(i18n::text("canceling-entry-creation"));
             cx.notify();
             return;
         }

@@ -27,30 +27,20 @@ pub(crate) enum State {
 }
 
 impl State {
-    pub fn message(self) -> &'static str {
-        match self {
-            Self::Idle => "",
-            Self::Pending => "Touch your YubiKey to verify it.",
-            Self::Verified => "Verified — trusted Yubico device attestation.",
-            Self::Untrusted => {
-                "Could not verify this device’s attestation against the bundled Yubico certificates."
-            }
-            Self::Unsupported => "This device does not support the FIDO U2F attestation check.",
-            Self::Unavailable => {
-                "Verification needs FIDO HID access, Python fido2, and OpenSSL 3 on Linux."
-            }
-            Self::Multiple => {
-                "Multiple matching keys found. Connect only the device you want to verify."
-            }
-            Self::TimedOut => {
-                "Verification timed out. Try again and touch your YubiKey when it blinks."
-            }
-            Self::Failed => {
-                "Verification could not complete. Check the device connection and try again."
-            }
-            Self::Cancelled => "Verification cancelled.",
-            Self::Busy => "Wait for the current device operation to finish, then try again.",
-        }
+    pub fn message(self) -> String {
+        crate::i18n::text(match self {
+            Self::Idle => "device-verification-idle",
+            Self::Pending => "device-verification-pending",
+            Self::Verified => "device-verification-verified",
+            Self::Untrusted => "device-verification-untrusted",
+            Self::Unsupported => "device-verification-unsupported",
+            Self::Unavailable => "device-verification-unavailable",
+            Self::Multiple => "device-verification-multiple",
+            Self::TimedOut => "device-verification-timed-out",
+            Self::Failed => "device-verification-failed",
+            Self::Cancelled => "device-verification-cancelled",
+            Self::Busy => "device-verification-busy",
+        })
     }
 }
 

@@ -1,19 +1,19 @@
 use super::yubikey_detection::{YubiOperation, yubikey_product_image};
 use super::*;
 
-fn card_event_title(event: CardEvent) -> &'static str {
-    match event {
-        CardEvent::PinentryOpened => "System PIN or passphrase prompt opened",
-        CardEvent::CardDetected => "GnuPG detected a card",
-        CardEvent::InsertionRequested => "GnuPG requested a card",
-        CardEvent::NoCardAvailable => "GnuPG reported no card available",
-        CardEvent::NoReaderAvailable => "GnuPG reported no card reader",
-        CardEvent::CardBusy => "GnuPG reported a busy card",
-        CardEvent::AgentBusy => "GnuPG agent is busy",
-    }
+fn card_event_title(event: CardEvent) -> String {
+    i18n::text(match event {
+        CardEvent::PinentryOpened => "card-event-pinentry-opened",
+        CardEvent::CardDetected => "card-event-detected",
+        CardEvent::InsertionRequested => "card-event-insertion-requested",
+        CardEvent::NoCardAvailable => "card-event-no-card-available",
+        CardEvent::NoReaderAvailable => "card-event-no-reader-available",
+        CardEvent::CardBusy => "card-event-card-busy",
+        CardEvent::AgentBusy => "card-event-agent-busy",
+    })
 }
 
-fn yubi_info_row(theme: &Theme, title: &'static str, detail: impl Into<SharedString>) -> gpui::Div {
+fn yubi_info_row(theme: &Theme, title: String, detail: impl Into<SharedString>) -> gpui::Div {
     let detail: SharedString = detail.into();
     div()
         .flex()
@@ -178,8 +178,12 @@ impl PassApp {
             let firmware = info
                 .firmware_version
                 .as_deref()
-                .map(|version| format!("Firmware {version}"))
-                .unwrap_or_else(|| "Connected to this computer".to_owned());
+                .map(|version| {
+                    let mut args = FluentArgs::new();
+                    args.set("version", version);
+                    i18n::text_with_args("smartcard-firmware-version", &args)
+                })
+                .unwrap_or_else(|| i18n::text("smartcard-connected-to-computer"));
             page = page.child(
                 div()
                     .w_full()
@@ -238,7 +242,7 @@ impl PassApp {
             rows = rows
                 .child(yubi_info_row(
                     &self.state.theme,
-                    "USB device",
+                    i18n::text("smartcard-usb-device"),
                     format!(
                         "{} · {:04x}:{:04x}",
                         usb.product, usb.vendor_id, usb.product_id
@@ -246,79 +250,65 @@ impl PassApp {
                 ))
                 .child(yubi_info_row(
                     &self.state.theme,
-                    "USB location",
+                    i18n::text("smartcard-usb-location"),
                     usb.location.clone(),
                 ));
             has_details = true;
         }
         if let Some(info) = &self.state.yubikey_info {
-            if let Some(device_type) = &info.device_type {
-                rows = rows.child(yubi_info_row(
-                    &self.state.theme,
-                    "Device",
-                    device_type.clone(),
-                ));
-                has_details = true;
-            }
-            if let Some(form_factor) = &info.form_factor {
-                rows = rows.child(yubi_info_row(
-                    &self.state.theme,
-                    "Form factor",
-                    form_factor.clone(),
-                ));
-                has_details = true;
-            }
-            if let Some(firmware_version) = &info.firmware_version {
-                rows = rows.child(yubi_info_row(
-                    &self.state.theme,
-                    "Firmware",
-                    firmware_version.clone(),
-                ));
-                has_details = true;
+            for (value, key) in [
+                (info.device_type.as_ref(), "smartcard-device"),
+                (info.form_factor.as_ref(), "smartcard-form-factor"),
+                (info.firmware_version.as_ref(), "smartcard-firmware"),
+            ] {
+                if let Some(value) = value {
+                    rows = rows.child(yubi_info_row(
+                        &self.state.theme,
+                        i18n::text(key),
+                        value.clone(),
+                    ));
+                    has_details = true;
+                }
             }
         }
         if let Some(details) = &self.state.yubikey_details {
             rows = rows.child(yubi_info_row(
                 &self.state.theme,
-                "Application",
+                i18n::text("smartcard-application"),
                 details.application.clone(),
             ));
             has_details = true;
-            if let Some(reader) = &details.reader {
-                rows = rows.child(yubi_info_row(&self.state.theme, "Reader", reader.clone()));
-            }
-            if let Some(version) = &details.version {
-                rows = rows.child(yubi_info_row(
-                    &self.state.theme,
-                    "Card version",
-                    version.clone(),
-                ));
-            }
-            if let Some(manufacturer) = &details.manufacturer {
-                rows = rows.child(yubi_info_row(
-                    &self.state.theme,
-                    "Manufacturer",
-                    manufacturer.clone(),
-                ));
+            for (value, key) in [
+                (details.reader.as_ref(), "smartcard-reader"),
+                (details.version.as_ref(), "smartcard-card-version"),
+                (details.manufacturer.as_ref(), "smartcard-manufacturer"),
+            ] {
+                if let Some(value) = value {
+                    rows = rows.child(yubi_info_row(
+                        &self.state.theme,
+                        i18n::text(key),
+                        value.clone(),
+                    ));
+                }
             }
             if !details.key_attributes.is_empty() {
                 rows = rows.child(yubi_info_row(
                     &self.state.theme,
-                    "Key algorithms",
+                    i18n::text("smartcard-key-algorithms"),
                     details.key_attributes.join(" · "),
                 ));
             }
             if let Some(retries) = details.pin_retries {
                 rows = rows.child(yubi_info_row(
                     &self.state.theme,
-                    "PIN retries",
+                    i18n::text("smartcard-pin-retries"),
                     format!("{} · {} · {}", retries[0], retries[1], retries[2]),
                 ));
             }
             if let Some(count) = details.signature_count {
                 rows = rows.child(yubi_info_row(
                     &self.state.theme,
-                    "Signature count",
+                    i18n::text("smartcard-signature-count"),
                     count.to_string(),
                 ));
             }
@@ -345,37 +335,35 @@ impl PassApp {
                         if self.state.yubikey_check.is_some()
                             || self.state.card_detail_retry_at.is_some()
                         {
-                            "Loading card details from GnuPG…"
+                            i18n::text("smartcard-loading-card-details")
                         } else {
-                            "GnuPG has not reported additional card details."
+                            i18n::text("smartcard-no-additional-details")
                         },
                     ),
             );
         }
-
         if let Some(record) = latest {
             page = page.child(
                 div()
                     .max_w(px(760.))
                     .text_size(px(11.))
                     .text_color(rgb(self.state.theme.colors.muted))
-                    .child(format!(
-                        "Recent activity: {} · {}",
-                        card_event_title(record.observation.event),
-                        yubi_operation_label(record.operation)
-                    )),
+                    .child({
+                        let mut args = FluentArgs::new();
+                        args.set("event", card_event_title(record.observation.event));
+                        args.set("operation", yubi_operation_label(record.operation));
+                        i18n::text_with_args("smartcard-recent-activity", &args)
+                    }),
             );
         }
-
         page.into_any_element()
     }
-
     pub(super) fn path_label(&self) -> String {
         if self.state.demo {
-            return "Fictional entries · in memory".into();
+            return i18n::text("smartcard-fictional-entries-in-memory");
         }
         self.state.path.as_ref().map_or_else(
-            || "No store selected".into(),
+            || i18n::text("smartcard-no-store-selected"),
             |path| {
                 path.to_string_lossy()
                     .chars()

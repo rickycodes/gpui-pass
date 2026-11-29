@@ -44,7 +44,7 @@ impl PassApp {
             return;
         }
         let Some(secret) = self.state.session.revealed(Instant::now()) else {
-            self.set_error("Reveal the entry before editing it.".into());
+            self.set_error(i18n::text("edit-entry-reveal-required"));
             cx.notify();
             return;
         };
@@ -107,12 +107,12 @@ impl PassApp {
             return;
         };
         let Some(store) = self.state.store.clone() else {
-            self.set_error("Open a password store before editing entries.".into());
+            self.set_error(i18n::text("edit-entry-store-required"));
             cx.notify();
             return;
         };
         let Some(revision) = self.state.edit_revision else {
-            self.set_error("Reopen and reveal the entry before saving.".into());
+            self.set_error(i18n::text("edit-entry-reopen-required"));
             cx.notify();
             return;
         };
@@ -199,7 +199,9 @@ impl PassApp {
             .justify_center()
             .bg(rgb(self.state.theme.colors.background))
             .child(
-                self.state.theme.panel()
+                self.state
+                    .theme
+                    .panel()
                     .w(px(520.))
                     .max_w(px(520.))
                     .p(px(32.))
@@ -218,22 +220,29 @@ impl PassApp {
                             .text_size(px(13.))
                             .line_height(px(21.))
                             .text_color(rgb(self.state.theme.colors.muted))
-                            .child("This removes the encrypted entry from the current store. It does not erase copies in Git history or backups."),
+                            .child(i18n::text("delete-entry-history-warning")),
                     )
                     .child(
                         div()
                             .flex()
                             .justify_end()
                             .gap(px(10.))
-                            .child(self.state.theme.button("cancel-delete", i18n::text("cancel"), false).on_click(
-                                cx.listener(|app, _, _, cx| {
-                                    app.state.confirming_delete = None;
-                                    cx.notify();
-                                }),
-                            ))
                             .child(
-                                self.state.theme
-                                    .destructive_button("confirm-delete", i18n::text("delete-entry"))
+                                self.state
+                                    .theme
+                                    .button("cancel-delete", i18n::text("cancel"), false)
+                                    .on_click(cx.listener(|app, _, _, cx| {
+                                        app.state.confirming_delete = None;
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                self.state
+                                    .theme
+                                    .destructive_button(
+                                        "confirm-delete",
+                                        i18n::text("delete-entry"),
+                                    )
                                     .on_click(cx.listener(|app, _, _, cx| app.confirm_delete(cx))),
                             ),
                     ),
@@ -366,7 +375,7 @@ impl PassApp {
             cx.notify();
             return;
         } else {
-            self.set_error("Open a password store before copying an entry.".into());
+            self.set_error(i18n::text("copy-entry-store-required"));
             return;
         }
         self.state.copy_pending = Some(PendingCopy {

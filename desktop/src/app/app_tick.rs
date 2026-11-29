@@ -60,8 +60,11 @@ impl PassApp {
                     }
                     if let Some(path) = self.state.persist_path_on_open.take() {
                         if let Err(error) = store_config::save_store_path(&path) {
-                            self.set_error(format!(
-                                "Store opened, but its location could not be saved: {error}"
+                            let mut args = FluentArgs::new();
+                            args.set("error", error.to_string());
+                            self.set_error(i18n::text_with_args(
+                                "opened-store-location-save-failed",
+                                &args,
                             ));
                         }
                     }
@@ -101,9 +104,7 @@ impl PassApp {
                         self.state.active,
                         Instant::now(),
                     ) {
-                        self.set_error(
-                            "Entry stayed hidden. Return to this window and reveal again.".into(),
-                        );
+                        self.set_error(i18n::text("entry-stayed-hidden"));
                     } else {
                         self.state.revealed_revision = revision;
                     }
@@ -187,7 +188,7 @@ impl PassApp {
                         self.state.saving_edit = false;
                         self.cancel_edit(cx);
                         self.state.session.select(Some(entry));
-                        self.set_message("Entry updated.".into());
+                        self.set_message(i18n::text("entry-updated"));
                         cx.notify();
                         return;
                     }

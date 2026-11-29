@@ -16,10 +16,7 @@ impl PassApp {
         } else {
             i18n::text("initialize-store")
         };
-        let recipient_hint = concat!(
-            "If no email is suggested, run `gpg --list-secret-keys --keyid-format LONG` and enter a key's email or ID. ",
-            "If no key is listed, create or import one first; gpui-pass doesn't manage keys."
-        );
+        let recipient_hint = i18n::text("gpg-recipient-setup-hint");
         let choices_open = self.state.onboarding_recipient_picker_open;
         let choice_count = self.state.onboarding_recipient_choices.len();
         let picker_bounds = self.state.onboarding_recipient_picker_bounds;
@@ -143,7 +140,7 @@ impl PassApp {
                     .text_size(px(14.))
                     .line_height(px(22.))
                     .text_color(rgb(self.state.theme.colors.muted))
-                    .child("This creates a standard pass store using existing GPG keys. No keys are generated, imported, or changed."),
+                    .child(i18n::text("onboarding-store-description")),
             )
             .child(
                 div()
@@ -207,17 +204,13 @@ impl PassApp {
                                 i18n::text("open-existing-store"),
                                 false,
                             )
-                            .on_click(cx.listener(|app, _, window, cx| {
-                                app.open_store(window, cx)
-                            })),
+                            .on_click(cx.listener(|app, _, window, cx| app.open_store(window, cx))),
                     )
                     .child(
                         self.state
                             .theme
                             .button("onboarding-initialize", initialize_label, true)
-                            .on_click(cx.listener(|app, _, _, cx| {
-                                app.initialize_onboarding(cx)
-                            })),
+                            .on_click(cx.listener(|app, _, _, cx| app.initialize_onboarding(cx))),
                     ),
             )
             .child(

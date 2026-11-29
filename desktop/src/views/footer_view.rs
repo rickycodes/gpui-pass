@@ -39,7 +39,12 @@ impl PassApp {
                 false,
             )
         } else if let Some(seconds) = self.state.clipboard.remaining_seconds(Instant::now()) {
-            let entry_name = self.state.clipboard.source().unwrap_or("entry");
+            let entry_name = self
+                .state
+                .clipboard
+                .source()
+                .map(str::to_owned)
+                .unwrap_or_else(|| i18n::text("generic-entry"));
             div()
                 .h(px(self.state.theme.spacing.chrome_height))
                 .flex_shrink_0()
@@ -59,7 +64,7 @@ impl PassApp {
                         .text_color(rgb(self.state.theme.colors.ink))
                         .child({
                             let mut args = FluentArgs::new();
-                            args.set("entry", entry_name);
+                            args.set("entry", entry_name.as_str());
                             i18n::text_with_args("copied-entry", &args)
                         })
                         .child(div().text_color(rgb(self.state.theme.colors.muted)).child({

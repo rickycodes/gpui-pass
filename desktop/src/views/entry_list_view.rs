@@ -63,7 +63,7 @@ impl PassApp {
                     .text_size(px(11.))
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(if entry.folder().is_empty() {
-                        "Root".to_owned()
+                        i18n::text("root-folder")
                     } else {
                         entry.folder().to_owned()
                     }),
@@ -213,11 +213,11 @@ impl PassApp {
                                 .text_size(px(13.))
                                 .text_color(rgb(self.state.theme.colors.muted))
                                 .child(if self.state.load.is_some() {
-                                    "Reading entry names…"
+                                    i18n::text("reading-entry-names")
                                 } else if self.state.query.is_empty() {
-                                    "No entries to show."
+                                    i18n::text("no-entries-to-show")
                                 } else {
-                                    "No matching entries.\nTry another search."
+                                    i18n::text("no-matching-entries")
                                 }),
                         )
                     }),

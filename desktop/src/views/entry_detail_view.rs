@@ -15,9 +15,9 @@ impl PassApp {
             .bg(rgb(self.state.theme.colors.surface));
         if let Some(entry) = entry {
             let folder = if entry.folder().is_empty() {
-                "Root"
+                i18n::text("root-folder")
             } else {
-                entry.folder()
+                entry.folder().to_owned()
             };
             detail = detail.child(
                 div()
@@ -86,11 +86,13 @@ impl PassApp {
                                 self.state.theme.colors.muted
                             }))
                             .child(if revealed.is_some() {
-                                format!("HIDES IN {:02}s", self.state.seconds)
+                                let mut args = FluentArgs::new();
+                                args.set("seconds", format!("{:02}", self.state.seconds));
+                                i18n::text_with_args("entry-hides-in", &args)
                             } else if pending {
-                                "UNLOCKING".into()
+                                i18n::text("entry-unlocking")
                             } else {
-                                "HIDDEN".into()
+                                i18n::text("entry-hidden")
                             }),
                     ),
             );
@@ -289,7 +291,7 @@ impl PassApp {
                         div()
                             .text_size(px(11.))
                             .text_color(rgb(self.state.theme.colors.muted))
-                            .child("Long content is truncated in this preview."),
+                            .child(i18n::text("long-content-truncated")),
                     );
                 }
             }

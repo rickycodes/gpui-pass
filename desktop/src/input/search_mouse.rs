@@ -83,8 +83,12 @@ impl PassApp {
                 .state
                 .session
                 .selected()
-                .map(|entry| format!("{} (selection)", entry.name()))
-                .unwrap_or_else(|| "selection".into());
+                .map(|entry| {
+                    let mut args = FluentArgs::new();
+                    args.set("entry", entry.name());
+                    i18n::text_with_args("selected-content-source", &args)
+                })
+                .unwrap_or_else(|| i18n::text("selection-source"));
             self.copy_to_clipboard(text, source, cx);
         }
     }

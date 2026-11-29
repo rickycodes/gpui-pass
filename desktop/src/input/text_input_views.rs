@@ -1,4 +1,4 @@
-use crate::{PassApp, search::input_byte_at_x};
+use crate::{PassApp, i18n, search::input_byte_at_x};
 use gpui::{Context, ElementInputHandler, Window, canvas, div, prelude::*, px, rgb};
 
 impl PassApp {
@@ -96,7 +96,7 @@ impl PassApp {
                 .child(
                     div()
                         .text_color(rgb(self.state.theme.colors.muted))
-                        .child("e.g. Email/example.com"),
+                        .child(i18n::text("composer-entry-name-placeholder")),
                 );
         } else {
             text = text
