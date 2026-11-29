@@ -70,7 +70,6 @@ impl PassApp {
                     }
                 }
                 Err(error) => {
-                    self.state.saving_edit = false;
                     if preview {
                         if let Some(path) = self.state.path.clone() {
                             self.open_onboarding(path, true, cx);
@@ -169,105 +168,84 @@ impl PassApp {
             self.state.seconds = seconds;
             cx.notify();
         }
-        if let Some(result) = self
-            .state
-            .saving
-            .as_ref()
-            .and_then(|(_, _, receiver)| receiver.try_recv().ok())
-        {
-            self.state.saving = None;
-            let was_edit = self.state.saving_edit;
-            let was_new_entry = self.state.saving_new_entry;
-            let was_generated = self.state.content_generated;
-            self.state.saving_new_entry = false;
-            self.state.content_generated = false;
-            match result {
-                Ok((entry, secret)) => {
-                    let name = entry.name().to_owned();
-                    if self.state.saving_edit {
-                        self.state.saving_edit = false;
-                        self.cancel_edit(cx);
-                        self.state.session.select(Some(entry));
-                        self.set_message(i18n::text("entry-updated"));
-                        cx.notify();
-                        return;
-                    }
-                    if let Some(index) = self
-                        .state
-                        .entries
-                        .iter()
-                        .position(|existing| existing.name() == name)
-                    {
-                        self.state.entries[index] = entry;
-                    } else {
-                        self.state.entries.push(entry);
-                    }
-                    self.state.entries.sort_by_cached_key(|entry| {
-                        (entry.name().to_lowercase(), entry.name().to_owned())
-                    });
-                    self.state.query.clear();
-                    self.state.selection = 0..0;
-                    self.state.marked = None;
-                    self.filter(cx);
-                    self.state.session.select(
-                        self.state
-                            .entries
-                            .iter()
-                            .find(|entry| entry.name() == name)
-                            .cloned(),
-                    );
-                    if was_new_entry {
-                        if was_generated {
-                            self.copy_to_clipboard(secret.expose().to_owned(), name.clone(), cx);
-                        }
-                        self.clear_create_entry();
-                        self.set_message(i18n::text("custom-entry-saved"));
-                    } else {
-                        self.clear_message();
-                    }
-                }
-                Err(error) => {
-                    self.state.saving_edit = false;
-                    self.state.saving_new_entry = false;
-                    if matches!(&error, Error::EntryConflict) && was_edit {
-                        self.state.edit_conflict = true;
-                        self.set_error(i18n::text("edit-conflict-notice"));
-                    } else if matches!(&error, Error::EntryConflict) {
-                        self.state.edit_conflict = false;
-                        self.set_error(i18n::text("overwrite-entry-conflict"));
-                    } else {
-                        self.state.edit_conflict = false;
-                        self.set_error(error.to_string());
-                    }
-                }
-            }
-            let close = self.state.close_after_save;
-            self.state.close_after_save = false;
-            if close {
-                self.close_composer(cx);
-            }
-            cx.notify();
-        }
-        let status = self
-            .state
-            .session
-            .pending_status()
-            .or_else(|| {
-                self.state
-                    .copy_pending
-                    .as_ref()
-                    .map(|pending| pending.progress.snapshot())
-            })
-            .or_else(|| {
-                self.state
-                    .saving
-                    .as_ref()
-                    .map(|(_, progress, _)| progress.snapshot())
-            });
+        self.poll_save(cx);
+        let status = self.state.operation_status();
         if self.state.last_operation_status != status {
             self.state.last_operation_status = status;
             cx.notify();
         }
+    }
+
+    fn poll_save(&mut self, cx: &mut Context<Self>) {
+        let Some(save) = &self.state.saving else {
+            return;
+        };
+        let result = match save.receiver.try_recv() {
+            Ok(result) => Some(result),
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => None,
+        };
+        let save = self.state.saving.take().expect("save was pending");
+        match result.transpose() {
+            Ok(Some((entry, _))) if save.kind == SaveKind::Edit => {
+                self.cancel_edit(cx);
+                self.state.session.select(Some(entry));
+                self.set_message(i18n::text("entry-updated"));
+            }
+            Ok(Some((entry, generated))) => {
+                let name = entry.name().to_owned();
+                if let Some(index) = self
+                    .state
+                    .entries
+                    .iter()
+                    .position(|existing| existing.name() == name)
+                {
+                    self.state.entries[index] = entry;
+                } else {
+                    self.state.entries.push(entry);
+                }
+                self.state.entries.sort_by_cached_key(|entry| {
+                    (entry.name().to_lowercase(), entry.name().to_owned())
+                });
+                self.state.query.clear();
+                self.state.selection = 0..0;
+                self.state.marked = None;
+                self.filter(cx);
+                self.state.session.select(
+                    self.state
+                        .entries
+                        .iter()
+                        .find(|entry| entry.name() == name)
+                        .cloned(),
+                );
+                if let Some(secret) = generated {
+                    self.copy_to_clipboard(secret.expose().to_owned(), name, cx);
+                }
+                self.clear_create_entry();
+                self.set_message(i18n::text("custom-entry-saved"));
+            }
+            Err(error) => {
+                let conflict = matches!(error, Error::EntryConflict);
+                self.state.edit_conflict =
+                    conflict && save.kind == SaveKind::Edit && self.state.editing_entry;
+                let message = if self.state.edit_conflict {
+                    i18n::text("edit-conflict-notice")
+                } else if conflict && save.kind != SaveKind::Edit {
+                    i18n::text("overwrite-entry-conflict")
+                } else {
+                    error.to_string()
+                };
+                self.set_error(message);
+            }
+            Ok(None) => {
+                self.state.edit_conflict = false;
+                self.set_error(i18n::text("entry-save-interrupted"));
+            }
+        }
+        if save.close_composer {
+            self.close_composer(cx);
+        }
+        cx.notify();
     }
 
     pub(crate) fn set_message(&mut self, message: String) {

@@ -98,6 +98,7 @@ opened-store-location-save-failed = Store opened, but its location could not be 
 initialized-store-location-save-failed = Store initialized, but its location could not be saved: { $error }
 entry-stayed-hidden = Entry stayed hidden. Return to this window and reveal again.
 entry-updated = Entry updated.
+entry-save-interrupted = The save stopped without reporting a result. Check the entry before trying again.
 canceling-entry-creation = Cancelling entry creation…
 edit-entry-reveal-required = Reveal the entry before editing it.
 edit-entry-store-required = Open a password store before editing entries.

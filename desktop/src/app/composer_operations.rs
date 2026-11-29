@@ -19,7 +19,6 @@ impl PassApp {
         self.state.custom_entry_name_marked = None;
         self.state.custom_entry_name_bounds = None;
         self.state.composer_content.zeroize();
-        self.state.content_generated = false;
         self.state.composer_mode = ComposerMode::New;
         self.reset_composer_cursor();
     }
@@ -54,7 +53,6 @@ impl PassApp {
     }
     pub(super) fn select_composer_mode(&mut self, mode: ComposerMode, cx: &mut Context<Self>) {
         self.state.composer_mode = mode;
-        self.state.content_generated = false;
         cx.notify();
     }
 
@@ -80,7 +78,6 @@ impl PassApp {
         match result {
             Ok(secret) => {
                 self.state.composer_content = Zeroizing::new(secret.expose().to_owned());
-                self.state.content_generated = true;
                 self.reset_composer_cursor();
                 cx.notify();
             }
@@ -92,11 +89,13 @@ impl PassApp {
     }
 
     pub(super) fn close_composer(&mut self, cx: &mut Context<Self>) {
-        if let Some((cancellation, _, _)) = &self.state.saving {
-            cancellation.cancel();
-            self.state.close_after_save = true;
-            self.set_message(i18n::text("canceling-entry-creation"));
-            cx.notify();
+        if let Some(save) = &mut self.state.saving {
+            if save.kind != SaveKind::Edit {
+                save.cancellation.cancel();
+                save.close_composer = true;
+                self.set_message(i18n::text("canceling-entry-creation"));
+                cx.notify();
+            }
             return;
         }
         self.state.navigation.close_composer();
@@ -138,7 +137,7 @@ impl PassApp {
                 self.state.confirming_overwrite = Some(OverwriteConfirmation { entry });
                 cx.notify();
             }
-            Err(Error::EntryNotFound) => self.start_entry_save(entry, None, false, cx),
+            Err(Error::EntryNotFound) => self.start_entry_save(entry, None, cx),
             Err(error) => {
                 self.set_error(error.to_string());
                 cx.notify();
@@ -146,11 +145,10 @@ impl PassApp {
         }
     }
 
-    pub(super) fn start_entry_save(
+    fn start_entry_save(
         &mut self,
         entry: Entry,
         revision: Option<EntryRevision>,
-        clear_form: bool,
         cx: &mut Context<Self>,
     ) {
         if self.state.saving.is_some() {
@@ -186,11 +184,13 @@ impl PassApp {
             cx.notify();
             return;
         };
-        if clear_form {
+        let kind = if revision.is_some() {
             self.clear_create_entry();
-        }
-        let cancellation = Cancellation::default();
-        let progress = OperationProgress::new(OperationStatus::working(
+            SaveKind::Replace { pass_default }
+        } else {
+            SaveKind::Create { pass_default }
+        };
+        let status = OperationStatus::working(
             if pass_default {
                 "Generating and encrypting entry"
             } else {
@@ -201,57 +201,32 @@ impl PassApp {
             } else {
                 "Your text stays in memory until GnuPG encrypts it."
             },
-        ));
-        let worker_cancel = cancellation.clone();
-        let worker_progress = progress.clone();
-        let (sender, receiver) = mpsc::sync_channel(1);
-        std::thread::spawn(move || {
-            let result = (|| {
-                if pass_default && revision.is_none() {
-                    let secret = gpg.generate_pass_default_entry(
-                        &store,
-                        &entry,
-                        &worker_cancel,
-                        &worker_progress,
+        );
+        self.state.saving = Some(PendingSave::start(kind, status, move |cancel, progress| {
+            if pass_default && revision.is_none() {
+                let secret = gpg.generate_pass_default_entry(&store, &entry, cancel, progress)?;
+                return Ok((entry, Some(secret)));
+            }
+            let secret = match secret {
+                Some(secret) => secret,
+                None => generate_pass_default_password()?,
+            };
+            if let Some(revision) = revision {
+                if pass_default {
+                    gpg.update_generated_entry_if_unchanged(
+                        &store, &entry, &secret, &revision, cancel, progress,
                     )?;
-                    return Ok((entry, secret));
-                }
-                let secret = match secret {
-                    Some(secret) => secret,
-                    None => generate_pass_default_password()?,
-                };
-                let result = if let Some(revision) = revision {
-                    if pass_default {
-                        gpg.update_generated_entry_if_unchanged(
-                            &store,
-                            &entry,
-                            &secret,
-                            &revision,
-                            &worker_cancel,
-                            &worker_progress,
-                        )
-                    } else {
-                        gpg.update_entry_if_unchanged(
-                            &store,
-                            &entry,
-                            &secret,
-                            &revision,
-                            &worker_cancel,
-                            &worker_progress,
-                        )
-                    }
                 } else {
-                    gpg.create_entry(&store, &entry, &secret, &worker_cancel, &worker_progress)
-                };
-                result.map(|()| (entry, secret))
-            })();
-            let _ = sender.send(result);
-        });
+                    gpg.update_entry_if_unchanged(
+                        &store, &entry, &secret, &revision, cancel, progress,
+                    )?;
+                }
+            } else {
+                gpg.create_entry(&store, &entry, &secret, cancel, progress)?;
+            }
+            Ok((entry, pass_default.then_some(secret)))
+        }));
         self.clear_message();
-        self.state.content_generated = pass_default;
-        self.state.saving_edit = false;
-        self.state.saving_new_entry = true;
-        self.state.saving = Some((cancellation, progress, receiver));
         cx.notify();
     }
 
@@ -272,6 +247,6 @@ impl PassApp {
                 return;
             }
         };
-        self.start_entry_save(pending.entry, Some(revision), true, cx);
+        self.start_entry_save(pending.entry, Some(revision), cx);
     }
 }

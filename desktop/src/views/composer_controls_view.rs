@@ -269,8 +269,8 @@ impl PassApp {
                     .on_click(cx.listener(|app, _, _, cx| app.generate_into_contents(cx))),
             );
         }
-        let save_label = if self.state.saving.is_some() {
-            if self.state.composer_mode == ComposerMode::PassDefault {
+        let save_label = if let Some(save) = &self.state.saving {
+            if save.kind.generates_password() {
                 i18n::text("custom-entry-generating")
             } else {
                 i18n::text("custom-entry-saving")

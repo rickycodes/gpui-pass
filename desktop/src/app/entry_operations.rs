@@ -6,10 +6,10 @@ impl PassApp {
             return;
         }
         let had_conflict = self.state.edit_conflict;
-        if self.state.saving_edit {
-            if let Some((cancel, _, _)) = &self.state.saving {
-                cancel.cancel();
-            }
+        if let Some(save) = &self.state.saving
+            && save.kind == SaveKind::Edit
+        {
+            save.cancellation.cancel();
         }
         self.state.editing_entry = false;
         self.state.edit_conflict = false;
@@ -134,29 +134,20 @@ impl PassApp {
                 return;
             }
         };
-        let cancellation = Cancellation::default();
-        let progress = OperationProgress::new(OperationStatus::working(
+        let status = OperationStatus::working(
             "Preparing entry update",
             "The updated content stays in memory until GnuPG encrypts it.",
+        );
+        self.state.saving = Some(PendingSave::start(
+            SaveKind::Edit,
+            status,
+            move |cancel, progress| {
+                gpg.update_entry_if_unchanged(
+                    &store, &entry, &secret, &revision, cancel, progress,
+                )?;
+                Ok((entry, None))
+            },
         ));
-        let worker_cancel = cancellation.clone();
-        let worker_progress = progress.clone();
-        let (sender, receiver) = mpsc::sync_channel(1);
-        std::thread::spawn(move || {
-            let result = gpg
-                .update_entry_if_unchanged(
-                    &store,
-                    &entry,
-                    &secret,
-                    &revision,
-                    &worker_cancel,
-                    &worker_progress,
-                )
-                .map(|()| (entry, secret));
-            let _ = sender.send(result);
-        });
-        self.state.saving_edit = true;
-        self.state.saving = Some((cancellation, progress, receiver));
         self.clear_message();
         cx.notify();
     }

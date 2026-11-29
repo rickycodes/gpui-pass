@@ -2,29 +2,13 @@ use super::*;
 
 impl PassApp {
     pub(super) fn footer(&self, cx: &mut Context<Self>) -> Div {
-        let status = self
-            .state
-            .session
-            .pending_status()
-            .or_else(|| {
-                self.state
-                    .copy_pending
-                    .as_ref()
-                    .map(|pending| pending.progress.snapshot())
-            })
-            .or_else(|| {
-                self.state
-                    .saving
-                    .as_ref()
-                    .map(|(_, progress, _)| progress.snapshot())
-            });
         if let Some(message) = &self.state.message {
             notification_bar(
                 &self.state.theme,
                 message.clone(),
                 self.state.message_is_error,
             )
-        } else if let Some(status) = status {
+        } else if let Some(status) = self.state.operation_status() {
             notification_bar(
                 &self.state.theme,
                 format!("{} · {}", status.title, status.detail),

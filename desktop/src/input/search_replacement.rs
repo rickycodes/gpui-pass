@@ -67,9 +67,6 @@ impl PassApp {
         text: &str,
         cx: &mut Context<Self>,
     ) -> Range<usize> {
-        if self.state.navigation.composer_open() {
-            self.state.content_generated = false;
-        }
         let range = range
             .map(|range| {
                 byte_at_utf16(self.state.composer_content.as_str(), range.start)

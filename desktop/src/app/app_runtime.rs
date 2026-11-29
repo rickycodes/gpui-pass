@@ -30,18 +30,14 @@ impl PassApp {
             app.state.copy_pending = None;
             app.state.session.hide();
             app.state.device_verification.cancel();
-            if let Some((cancel, _, _)) = &app.state.saving {
-                cancel.cancel();
-            }
+            app.state.saving = None;
             app.restore_pass_clipboard(cx);
             async {}
         })
         .detach();
         cx.on_release(|app, cx| {
             app.state.copy_pending = None;
-            if let Some((cancel, _, _)) = &app.state.saving {
-                cancel.cancel();
-            }
+            app.state.saving = None;
             app.restore_pass_clipboard(cx);
         })
         .detach();

@@ -65,7 +65,6 @@ pub(crate) struct AppState {
     pub(super) onboarding_recipient_edited: bool,
     pub(super) reveal: Option<(RevealRequest, Receiver<VersionedSecretResult>)>,
     pub(super) copy_pending: Option<PendingCopy>,
-    pub(super) content_generated: bool,
     pub(super) clipboard: ClipboardState,
     pub(super) clipboard_seconds: Option<u64>,
     pub(super) generation_words: usize,
@@ -109,11 +108,8 @@ pub(crate) struct AppState {
     pub(super) usb_yubikey_present: Option<bool>,
     pub(super) usb_last_scan: Option<Instant>,
     // Entry editing and transient UI notifications.
-    pub(super) close_after_save: bool,
     pub(super) editing_entry: bool,
     pub(super) editor_layout: Option<entry_editor::TextLayout>,
-    pub(super) saving_edit: bool,
-    pub(super) saving_new_entry: bool,
     pub(super) edit_conflict: bool,
     pub(super) revealed_revision: Option<EntryRevision>,
     pub(super) edit_revision: Option<EntryRevision>,
@@ -125,6 +121,17 @@ pub(crate) struct AppState {
 }
 
 impl AppState {
+    pub(super) fn operation_status(&self) -> Option<OperationStatus> {
+        self.session
+            .pending_status()
+            .or_else(|| {
+                self.copy_pending
+                    .as_ref()
+                    .map(|copy| copy.progress.snapshot())
+            })
+            .or_else(|| self.saving.as_ref().map(|save| save.progress.snapshot()))
+    }
+
     pub(super) fn new(
         options: Options,
         window: &Window,
@@ -178,7 +185,6 @@ impl AppState {
             onboarding_recipient_edited: false,
             reveal: None,
             copy_pending: None,
-            content_generated: false,
             clipboard: ClipboardState::default(),
             clipboard_seconds: None,
             generation_words: 3,
@@ -219,11 +225,8 @@ impl AppState {
             usb_watcher_retry_at: None,
             usb_yubikey_present: None,
             usb_last_scan: None,
-            close_after_save: false,
             editing_entry: false,
             editor_layout: None,
-            saving_edit: false,
-            saving_new_entry: false,
             edit_conflict: false,
             revealed_revision: None,
             edit_revision: None,

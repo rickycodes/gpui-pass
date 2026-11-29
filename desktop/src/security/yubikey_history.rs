@@ -21,9 +21,9 @@ impl PassApp {
                 })
             })
             .or_else(|| {
-                self.state.saving.as_ref().and_then(|(_, progress, _)| {
-                    progress.card_observation().map(|observation| {
-                        let operation = if self.state.saving_edit {
+                self.state.saving.as_ref().and_then(|save| {
+                    save.progress.card_observation().map(|observation| {
+                        let operation = if save.kind == SaveKind::Edit {
                             YubiOperation::SaveEdited
                         } else {
                             YubiOperation::SaveGenerated

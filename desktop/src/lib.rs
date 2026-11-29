@@ -180,8 +180,61 @@ type LoadedStore = Result<(Store, Vec<Entry>), Error>;
 type OnboardingResult = Result<(), Error>;
 
 type VersionedSecretResult = Result<(Secret, Option<EntryRevision>), Error>;
-type SaveResult = Result<(Entry, Secret), Error>;
-type PendingSave = (Cancellation, OperationProgress, Receiver<SaveResult>);
+type SaveResult = Result<(Entry, Option<Secret>), Error>;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SaveKind {
+    Edit,
+    Create { pass_default: bool },
+    Replace { pass_default: bool },
+}
+
+impl SaveKind {
+    fn generates_password(self) -> bool {
+        match self {
+            Self::Edit => false,
+            Self::Create { pass_default } | Self::Replace { pass_default } => pass_default,
+        }
+    }
+}
+
+struct PendingSave {
+    kind: SaveKind,
+    close_composer: bool,
+    cancellation: Cancellation,
+    progress: OperationProgress,
+    receiver: Receiver<SaveResult>,
+}
+
+impl PendingSave {
+    fn start(
+        kind: SaveKind,
+        status: OperationStatus,
+        work: impl FnOnce(&Cancellation, &OperationProgress) -> SaveResult + Send + 'static,
+    ) -> Self {
+        let cancellation = Cancellation::default();
+        let progress = OperationProgress::new(status);
+        let worker_cancel = cancellation.clone();
+        let worker_progress = progress.clone();
+        let (sender, receiver) = mpsc::sync_channel(1);
+        std::thread::spawn(move || {
+            let _ = sender.send(work(&worker_cancel, &worker_progress));
+        });
+        Self {
+            kind,
+            close_composer: false,
+            cancellation,
+            progress,
+            receiver,
+        }
+    }
+}
+
+impl Drop for PendingSave {
+    fn drop(&mut self) {
+        self.cancellation.cancel();
+    }
+}
 
 struct PendingCopy {
     entry: Entry,

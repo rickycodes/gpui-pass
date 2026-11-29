@@ -219,7 +219,12 @@ impl PassApp {
                                     .theme
                                     .button(
                                         "save-entry-edit",
-                                        if self.state.saving_edit {
+                                        if self
+                                            .state
+                                            .saving
+                                            .as_ref()
+                                            .is_some_and(|save| save.kind == SaveKind::Edit)
+                                        {
                                             i18n::text("saving-changes")
                                         } else {
                                             i18n::text("save-changes")
