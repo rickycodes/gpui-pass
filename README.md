@@ -222,7 +222,7 @@ See the [security boundary](SECURITY.md) for guarantees and limitations, and the
 
 Existing stores need no migration, database, recipient changes, or new entry schema. The app uses your normal keyring and agent but ignores `gpg.conf` to prevent plaintext redirection. It doesn't run extensions, accept `PASSWORD_STORE_GPG_OPTS`, or handle Git sync or commits.
 
-The reader omits symlinks, multiply linked files, and unsupported paths and filenames. It caps decrypted text at 1 MiB, entry count at 50,000, directory nodes at 100,000, and depth at 32 levels. The visual preview caps displayed content separately.
+The reader omits symlinks, multiply linked files, and unsupported paths and filenames. It caps decrypted text at 1 MiB, entry count at 50,000, directory nodes at 100,000, and depth at 32 levels. The visual preview shows up to 16 KiB without splitting UTF-8 characters. Copy still includes the complete entry.
 
 The `src/` backend handles store access, GnuPG, secret storage, and the reveal lifecycle. It's a separate Cargo package from the `desktop/` GPUI client, so backend tests don't require GPUI. Both packages have lockfiles. Secure file access and subprocess I/O use Unix APIs through `rustix`; non-Unix access fails closed. macOS, native Windows, and WSL are not currently supported.
 

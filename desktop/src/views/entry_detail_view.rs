@@ -1,10 +1,23 @@
 use super::*;
 
+const MAX_PREVIEW_BYTES: usize = 16 * 1024;
+
+fn split_preview(text: &str) -> (&str, &str) {
+    let mut end = text.len().min(MAX_PREVIEW_BYTES);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text.split_at(end)
+}
+
 impl PassApp {
     pub(super) fn details(&self, window: &Window, cx: &mut Context<Self>) -> gpui::AnyElement {
         let entry = self.state.session.selected();
         let now = Instant::now();
         let revealed = self.state.session.revealed(now);
+        let preview = revealed
+            .filter(|_| !self.state.editing_entry)
+            .map(|secret| split_preview(secret.expose()));
         let pending = self.state.session.is_pending();
         let mut detail = div()
             .flex_1()
@@ -106,15 +119,14 @@ impl PassApp {
                 .min_h(px(96.));
             if self.state.editing_entry {
                 password = password.child(self.composer_content_field(window, cx));
-            } else if let Some(secret) = revealed {
-                let text = secret.expose();
-                password = password.child(
+            } else if let Some((text, _)) = preview {
+                password = password.flex_shrink_0().child(
                     div()
                         .id("password-text")
                         .font_family(self.state.theme.mono_font)
                         .text_size(px(18.))
                         .line_height(px(26.))
-                        .child(text.chars().take(16_384).collect::<String>()),
+                        .child(text.to_owned()),
                 );
             } else {
                 password = password.child(
@@ -290,15 +302,13 @@ impl PassApp {
                         )
                     }),
             );
-            if let Some(secret) = revealed {
-                if secret.expose().len() > 16_384 {
-                    body = body.child(
-                        div()
-                            .text_size(px(11.))
-                            .text_color(rgb(self.state.theme.colors.muted))
-                            .child(i18n::text("long-content-truncated")),
-                    );
-                }
+            if preview.is_some_and(|(_, omitted)| !omitted.is_empty()) {
+                body = body.child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(rgb(self.state.theme.colors.muted))
+                        .child(i18n::text("long-content-truncated")),
+                );
             }
             detail = detail.child(body);
         } else {
@@ -356,5 +366,22 @@ impl PassApp {
             }
         }
         detail.into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_keeps_text_at_the_byte_limit_and_omits_partial_characters() {
+        let mut text = "é".repeat(MAX_PREVIEW_BYTES / 2 - 2);
+        text.push('🦀');
+        assert_eq!(split_preview(&text), (text.as_str(), ""));
+
+        text.insert(MAX_PREVIEW_BYTES - 4, 'x');
+        let (visible, omitted) = split_preview(&text);
+        assert_eq!(visible, &text[..MAX_PREVIEW_BYTES - 3]);
+        assert_eq!(omitted, "🦀");
     }
 }
