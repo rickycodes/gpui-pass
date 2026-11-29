@@ -23,6 +23,24 @@ pub const MAX_SECRET_BYTES: usize = 1024 * 1024;
 const MAX_CIPHERTEXT_BYTES: usize = 2 * MAX_SECRET_BYTES;
 const SIGNATURE_VERIFY_TIMEOUT: Duration = Duration::from_secs(15);
 
+const GPG_BASE_ARGS: &[&str] = &[
+    "--no-options",
+    "--batch",
+    "--no-tty",
+    "--no-auto-key-retrieve",
+    "--no-auto-key-import",
+];
+
+#[cfg(unix)]
+const GPG_STREAM_ARGS: &[&str] = &[
+    "--pinentry-mode",
+    "ask",
+    "--output",
+    "-",
+    "--status-fd",
+    "2",
+];
+
 struct TemporaryFiles(Vec<PathBuf>);
 
 impl Drop for TemporaryFiles {

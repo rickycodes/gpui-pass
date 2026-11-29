@@ -17,22 +17,11 @@ impl Gpg {
         }
         progress.update(ENCRYPTING);
         let mut command = Command::new(&self.executable);
-        command.args([
-            "--no-options",
-            "--batch",
-            "--no-tty",
-            "--pinentry-mode",
-            "ask",
-            "--no-auto-key-retrieve",
-            "--no-auto-key-import",
+        command.args(GPG_BASE_ARGS).args(GPG_STREAM_ARGS).args([
             "--no-encrypt-to",
             "--quiet",
             "--yes",
             "--compress-algo=none",
-            "--output",
-            "-",
-            "--status-fd",
-            "2",
         ]);
         for recipient in recipients {
             command.arg("--recipient").arg(recipient);

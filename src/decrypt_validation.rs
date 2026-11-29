@@ -6,15 +6,9 @@ impl Gpg {
             return Err(Error::MissingRecipients);
         }
         let mut command = Command::new(&self.executable);
-        command.args([
-            "--no-options",
-            "--batch",
-            "--no-tty",
-            "--no-auto-key-retrieve",
-            "--no-auto-key-import",
-            "--with-colons",
-            "--list-keys",
-        ]);
+        command
+            .args(GPG_BASE_ARGS)
+            .args(["--with-colons", "--list-keys"]);
         command.arg("--");
         for recipient in recipients {
             command.arg(recipient);
@@ -36,14 +30,9 @@ impl Gpg {
             return Err(Error::InvalidSigningKey);
         }
         let mut command = Command::new(&self.executable);
-        command.args([
-            "--no-options",
-            "--batch",
-            "--no-tty",
+        command.args(GPG_BASE_ARGS).args([
             "--pinentry-mode",
             "ask",
-            "--no-auto-key-retrieve",
-            "--no-auto-key-import",
             "--quiet",
             "--yes",
             "--output",
@@ -147,15 +136,8 @@ impl Gpg {
         drop(contents_file);
 
         let mut child = Command::new(&self.executable)
-            .args([
-                "--no-options",
-                "--batch",
-                "--no-tty",
-                "--no-auto-key-retrieve",
-                "--no-auto-key-import",
-                "--status-fd=1",
-                "--verify",
-            ])
+            .args(GPG_BASE_ARGS)
+            .args(["--status-fd=1", "--verify"])
             .arg(&signature_path)
             .arg(&contents_path)
             .stdin(Stdio::null())

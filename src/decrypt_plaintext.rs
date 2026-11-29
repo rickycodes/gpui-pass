@@ -14,20 +14,11 @@ impl Gpg {
         // and GNUPGHOME remain in effect, including existing YubiKey key stubs and PIN/touch policy.
         let mut child = ChildGuard(
             Command::new(&self.executable)
+                .args(GPG_BASE_ARGS)
+                .args(GPG_STREAM_ARGS)
                 .args([
-                    "--no-options",
-                    "--batch",
-                    "--no-tty",
-                    "--pinentry-mode",
-                    "ask",
-                    "--no-auto-key-retrieve",
-                    "--no-auto-key-import",
-                    "--output",
-                    "-",
                     "--max-output",
                     "1048576",
-                    "--status-fd",
-                    "2",
                     "--enable-progress-filter",
                     "--decrypt",
                 ])
