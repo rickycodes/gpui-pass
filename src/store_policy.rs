@@ -3,6 +3,41 @@ use super::*;
 pub(crate) const GPG_ID_FILE: &str = ".gpg-id";
 pub(crate) const GPG_ID_SIGNATURE_FILE: &str = ".gpg-id.sig";
 pub(crate) const MAX_RECIPIENTS_BYTES: usize = 65_536;
+const MAX_RECIPIENTS: usize = 256;
+const MAX_RECIPIENT_LEN: usize = 256;
+
+fn valid_recipient(recipient: &str) -> bool {
+    !recipient.is_empty()
+        && recipient.len() <= MAX_RECIPIENT_LEN
+        && !recipient
+            .chars()
+            .any(|c| c == '#' || c.is_whitespace() || c.is_control())
+}
+
+pub(super) fn serialize_recipients(recipients: &[String]) -> Result<String, Error> {
+    if recipients.is_empty() {
+        return Err(Error::MissingRecipients);
+    }
+    if recipients.len() > MAX_RECIPIENTS {
+        return Err(Error::InvalidRecipients);
+    }
+    let mut size = 0;
+    for recipient in recipients {
+        if !valid_recipient(recipient) {
+            return Err(Error::InvalidRecipients);
+        }
+        size += recipient.len() + 1;
+    }
+    if size > MAX_RECIPIENTS_BYTES {
+        return Err(Error::InvalidRecipients);
+    }
+    let mut contents = String::with_capacity(size);
+    for recipient in recipients {
+        contents.push_str(recipient);
+        contents.push('\n');
+    }
+    Ok(contents)
+}
 
 pub(crate) fn parse_recipients(text: &str) -> Result<Vec<String>, Error> {
     let mut recipients = Vec::new();
@@ -13,12 +48,12 @@ pub(crate) fn parse_recipients(text: &str) -> Result<Vec<String>, Error> {
             .unwrap_or_default()
             .split_whitespace()
         {
-            if recipient.len() > 256 || recipient.chars().any(char::is_control) {
+            if !valid_recipient(recipient) {
                 return Err(Error::InvalidRecipients);
             }
             if !recipients.iter().any(|existing| existing == recipient) {
                 recipients.push(recipient.to_owned());
-                if recipients.len() > 256 {
+                if recipients.len() > MAX_RECIPIENTS {
                     return Err(Error::InvalidRecipients);
                 }
             }

@@ -151,49 +151,17 @@ impl Store {
     ) -> Result<(), Error> {
         #[cfg(unix)]
         {
-            use rustix::{
-                fs::{AtFlags, Mode, OFlags, linkat, mkdirat, openat, renameat, unlinkat},
-                io::Errno,
-            };
+            use rustix::fs::{AtFlags, Mode, OFlags, linkat, openat, renameat, unlinkat};
+            use store_access::ParentMode;
 
-            let parts: Vec<_> = entry.relative_file().components().collect();
-            if parts.len() > MAX_DEPTH + 1 || parts.is_empty() {
-                return Err(Error::InvalidEntry);
-            }
-            let (parent_parts, file_name) = parts.split_at(parts.len() - 1);
-            let Component::Normal(file_name) = &file_name[0] else {
-                return Err(Error::InvalidEntry);
+            let mode = if expected.is_some() {
+                ParentMode::Existing
+            } else {
+                ParentMode::CreateMissing
             };
-            let mut parent = self.directory.try_clone()?;
-            for component in parent_parts {
-                let Component::Normal(name) = component else {
-                    return Err(Error::InvalidEntry);
-                };
-                let directory = match openat(
-                    &parent,
-                    *name,
-                    OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-                    Mode::empty(),
-                ) {
-                    Ok(directory) => directory,
-                    Err(error) if error == Errno::NOENT => {
-                        match mkdirat(&parent, *name, Mode::RWXU) {
-                            Ok(()) => {}
-                            Err(error) if error == Errno::EXIST => {}
-                            Err(_) => return Err(Error::Io(std::io::Error::from(error))),
-                        }
-                        openat(
-                            &parent,
-                            *name,
-                            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-                            Mode::empty(),
-                        )
-                        .map_err(|_| Error::InvalidEntry)?
-                    }
-                    Err(_) => return Err(Error::InvalidEntry),
-                };
-                parent = File::from(directory);
-            }
+            let parent = self.walk_entry_parent(entry, mode, drop)?;
+            let file_name = parent.name;
+            let parent = parent.directory();
 
             let _process_lock = ENTRY_WRITE_SERIALIZER
                 .lock()
@@ -212,7 +180,7 @@ impl Store {
             let temporary_os = std::ffi::OsStr::new(&temporary);
             let file = File::from(
                 openat(
-                    &parent,
+                    parent,
                     temporary_os,
                     OFlags::WRONLY
                         | OFlags::CREATE
@@ -240,13 +208,8 @@ impl Store {
                     // Check the current destination after taking the process
                     // write mutex; a concurrent app save may have replaced it.
                     let destination = File::from(
-                        openat(
-                            &parent,
-                            *file_name,
-                            OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
-                            Mode::empty(),
-                        )
-                        .map_err(std::io::Error::from)?,
+                        openat(parent, file_name, READ_FILE_FLAGS, Mode::empty())
+                            .map_err(std::io::Error::from)?,
                     );
                     if EntryRevision::from_file(&destination)
                         .map_err(|_| std::io::Error::other("entry conflict"))?
@@ -257,21 +220,21 @@ impl Store {
                             "entry conflict",
                         ));
                     }
-                    renameat(&parent, temporary_os, &parent, *file_name)
+                    renameat(parent, temporary_os, parent, file_name)
                         .map_err(std::io::Error::from)?;
                 } else {
-                    linkat(&parent, temporary_os, &parent, *file_name, AtFlags::empty())
+                    linkat(parent, temporary_os, parent, file_name, AtFlags::empty())
                         .map_err(std::io::Error::from)?;
                 }
                 if expected.is_none() {
-                    unlinkat(&parent, temporary_os, AtFlags::empty())
+                    unlinkat(parent, temporary_os, AtFlags::empty())
                         .map_err(std::io::Error::from)?;
                 }
                 parent.sync_all()?;
                 Ok::<(), std::io::Error>(())
             })();
             if let Err(error) = write_result {
-                let _ = unlinkat(&parent, temporary_os, AtFlags::empty());
+                let _ = unlinkat(parent, temporary_os, AtFlags::empty());
                 if error.kind() == std::io::ErrorKind::AlreadyExists {
                     return Err(if expected.is_some() {
                         Error::EntryConflict

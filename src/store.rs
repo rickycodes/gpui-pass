@@ -11,6 +11,17 @@ pub(crate) const MAX_DEPTH: usize = 32;
 #[cfg(unix)]
 pub(crate) static ENTRY_WRITE_SERIALIZER: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+#[cfg(unix)]
+const DIRECTORY_FLAGS: rustix::fs::OFlags = rustix::fs::OFlags::RDONLY
+    .union(rustix::fs::OFlags::DIRECTORY)
+    .union(rustix::fs::OFlags::NOFOLLOW)
+    .union(rustix::fs::OFlags::CLOEXEC);
+#[cfg(unix)]
+const READ_FILE_FLAGS: rustix::fs::OFlags = rustix::fs::OFlags::RDONLY
+    .union(rustix::fs::OFlags::NOFOLLOW)
+    .union(rustix::fs::OFlags::CLOEXEC)
+    .union(rustix::fs::OFlags::NONBLOCK);
+
 #[path = "store_access.rs"]
 mod store_access;
 #[path = "store_entry.rs"]
@@ -26,7 +37,9 @@ mod store_write;
 
 pub use store_access::Store;
 pub use store_entry::{ENTRY_SUFFIX, Entry, EntryRevision};
-pub(crate) use store_policy::{
-    GPG_ID_FILE, GPG_ID_SIGNATURE_FILE, MAX_RECIPIENTS_BYTES, RecipientPolicy, parse_recipients,
+pub(crate) use store_policy::RecipientPolicy;
+use store_policy::{
+    GPG_ID_FILE, GPG_ID_SIGNATURE_FILE, MAX_RECIPIENTS_BYTES, parse_recipients,
+    serialize_recipients,
 };
 pub use store_policy::{configured_signing_keys, default_store_path};

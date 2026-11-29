@@ -8,15 +8,16 @@ fn initialize_store(
     recipients: &[String],
     signing_keys: &[String],
 ) -> Result<(), Error> {
-    let gpg = Gpg::new(executable)?;
-    gpg.validate_recipients(recipients)?;
-    let contents = recipients.join("\n") + "\n";
-    let signature = if signing_keys.is_empty() {
-        None
-    } else {
-        Some(gpg.sign_detached(contents.as_bytes(), signing_keys)?)
-    };
-    Store::initialize(path, recipients, signature.as_deref()).map(|_| ())
+    Store::initialize(path, recipients, |contents| {
+        let gpg = Gpg::new(executable)?;
+        gpg.validate_recipients(recipients)?;
+        if signing_keys.is_empty() {
+            Ok(None)
+        } else {
+            gpg.sign_detached(contents, signing_keys).map(Some)
+        }
+    })
+    .map(|_| ())
 }
 
 impl PassApp {

@@ -84,7 +84,10 @@ fn roundtrips_a_real_pass_store_without_changing_existing_entries() {
         .unwrap()
         .join("app-initialized");
     let initialized_store =
-        Store::initialize(&initialized_root, &["root@example.test".to_owned()], None).unwrap();
+        Store::initialize(&initialized_root, &["root@example.test".to_owned()], |_| {
+            Ok(None)
+        })
+        .unwrap();
     let initialized_entry = Entry::from_relative_file("app/initialized.gpg").unwrap();
     let initialized_secret =
         Secret::from_bytes(Zeroizing::new(b"created-by-gpui-pass\n".to_vec())).unwrap();

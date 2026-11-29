@@ -3,6 +3,50 @@ use super::*;
 const MAX_ENTRIES: usize = 50_000;
 const MAX_NODES: usize = 100_000;
 
+#[cfg(unix)]
+pub(super) enum ParentMode {
+    Existing,
+    CreateMissing,
+    NearestExisting,
+}
+
+#[cfg(unix)]
+pub(super) struct EntryParent<'a> {
+    root: &'a File,
+    pub(super) directory: Option<File>,
+    pub(super) name: &'a std::ffi::OsStr,
+}
+
+#[cfg(unix)]
+impl EntryParent<'_> {
+    pub(super) fn directory(&self) -> &File {
+        self.directory.as_ref().unwrap_or(self.root)
+    }
+}
+
+#[cfg(unix)]
+pub(super) fn entry_access_error(error: rustix::io::Errno) -> Error {
+    if error == rustix::io::Errno::NOENT {
+        Error::EntryNotFound
+    } else {
+        Error::InvalidEntry
+    }
+}
+
+#[cfg(unix)]
+fn open_child_directory(parent: &File, name: &std::ffi::OsStr) -> rustix::io::Result<File> {
+    use rustix::fs::{Mode, openat};
+    openat(parent, name, DIRECTORY_FLAGS, Mode::empty()).map(File::from)
+}
+
+#[cfg(unix)]
+fn open_root_directory(path: &Path) -> Result<File, Error> {
+    use rustix::fs::{Mode, open};
+    open(path, DIRECTORY_FLAGS, Mode::empty())
+        .map(File::from)
+        .map_err(|error| Error::Io(error.into()))
+}
+
 #[derive(Clone)]
 pub struct Store {
     pub(crate) root: PathBuf,
@@ -13,17 +57,7 @@ impl Store {
     #[cfg(unix)]
     pub fn open(root: impl AsRef<Path>) -> Result<Self, Error> {
         let root = fs::canonicalize(root)?;
-        let directory = {
-            use rustix::fs::{Mode, OFlags, open};
-            File::from(
-                open(
-                    &root,
-                    OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-                    Mode::empty(),
-                )
-                .map_err(std::io::Error::from)?,
-            )
-        };
+        let directory = open_root_directory(&root)?;
         Ok(Self {
             root,
             directory: Arc::new(directory),
@@ -36,88 +70,88 @@ impl Store {
     }
 
     #[cfg(unix)]
-    pub fn initialize(
-        root: impl AsRef<Path>,
-        recipients: &[String],
-        signature: Option<&[u8]>,
-    ) -> Result<Self, Error> {
-        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-
-        if recipients.is_empty()
-            || recipients.iter().any(|recipient| {
-                recipient.is_empty()
-                    || recipient.len() > 256
-                    || recipient.chars().any(char::is_control)
-            })
-        {
-            return Err(Error::InvalidRecipients);
-        }
-        let root = root.as_ref();
-        let created_root = match fs::symlink_metadata(root) {
-            Ok(metadata) => {
-                if metadata.file_type().is_symlink() || !metadata.is_dir() {
-                    return Err(Error::InvalidEntry);
-                }
-                if fs::read_dir(root)?.next().transpose()?.is_some() {
-                    return Err(Error::StoreNotEmpty);
-                }
-                false
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                fs::create_dir_all(root)?;
-                true
-            }
-            Err(error) => return Err(Error::Io(error)),
+    pub(super) fn walk_entry_parent<'a>(
+        &'a self,
+        entry: &'a Entry,
+        mode: ParentMode,
+        mut retain_ancestor: impl FnMut(File),
+    ) -> Result<EntryParent<'a>, Error> {
+        use rustix::{
+            fs::{Mode, mkdirat},
+            io::Errno,
         };
-        fs::set_permissions(root, fs::Permissions::from_mode(0o700))?;
 
-        let id_path = root.join(GPG_ID_FILE);
-        let signature_path = root.join(GPG_ID_SIGNATURE_FILE);
-        let result = (|| {
-            let mut id = fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(&id_path)?;
-            for recipient in recipients {
-                writeln!(id, "{recipient}")?;
-            }
-            id.sync_all()?;
-            if let Some(signature) = signature {
-                let mut file = fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .mode(0o600)
-                    .open(&signature_path)?;
-                file.write_all(signature)?;
-                file.sync_all()?;
-            }
-            Self::open(root)
-        })();
-        if result.is_err() {
-            let _ = fs::remove_file(&signature_path);
-            let _ = fs::remove_file(&id_path);
-            if created_root {
-                let _ = fs::remove_dir(root);
+        let mut parts = entry.relative_file().components();
+        let Some(Component::Normal(name)) = parts.next_back() else {
+            return Err(Error::InvalidEntry);
+        };
+        if parts.clone().count() > MAX_DEPTH {
+            return Err(Error::InvalidEntry);
+        }
+        let mut parent = EntryParent {
+            root: &self.directory,
+            directory: None,
+            name,
+        };
+        for part in parts {
+            let Component::Normal(name) = part else {
+                return Err(Error::InvalidEntry);
+            };
+            let current = parent.directory();
+            let child = match open_child_directory(current, name) {
+                Ok(child) => child,
+                Err(Errno::NOENT) => match mode {
+                    ParentMode::Existing => return Err(Error::EntryNotFound),
+                    ParentMode::NearestExisting => break,
+                    ParentMode::CreateMissing => {
+                        match mkdirat(current, name, Mode::RWXU) {
+                            Ok(()) | Err(Errno::EXIST) => {}
+                            Err(error) => return Err(Error::Io(error.into())),
+                        }
+                        open_child_directory(current, name).map_err(entry_access_error)?
+                    }
+                },
+                Err(error) => return Err(entry_access_error(error)),
+            };
+            if let Some(previous) = parent.directory.replace(child) {
+                retain_ancestor(previous);
             }
         }
-        result
+        Ok(parent)
     }
 
-    #[cfg(not(unix))]
-    pub fn initialize(_: impl AsRef<Path>, _: &[String], _: Option<&[u8]>) -> Result<Self, Error> {
-        Err(Error::UnsupportedPlatform)
-    }
+    #[cfg(unix)]
+    pub(super) fn open_initial_directory(root: &Path) -> Result<Self, Error> {
+        use rustix::fs::Dir;
+        use std::os::unix::fs::DirBuilderExt;
 
-    pub fn has_root_recipient_policy(&self) -> Result<bool, Error> {
-        match fs::symlink_metadata(self.root.join(GPG_ID_FILE)) {
-            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
-                Err(Error::InvalidRecipients)
+        let directory = match open_root_directory(root) {
+            Ok(directory) => directory,
+            Err(Error::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
+                fs::DirBuilder::new()
+                    .recursive(true)
+                    .mode(0o700)
+                    .create(root)?;
+                open_root_directory(root)?
             }
-            Ok(_) => Ok(true),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
-            Err(error) => Err(Error::Io(error)),
+            Err(Error::Io(error))
+                if matches!(error.kind(), std::io::ErrorKind::NotADirectory)
+                    || error.raw_os_error() == Some(rustix::io::Errno::LOOP.raw_os_error()) =>
+            {
+                return Err(Error::InvalidEntry);
+            }
+            Err(error) => return Err(error),
+        };
+        for item in Dir::read_from(&directory).map_err(std::io::Error::from)? {
+            let item = item.map_err(std::io::Error::from)?;
+            if !matches!(item.file_name().to_bytes(), b"." | b"..") {
+                return Err(Error::StoreNotEmpty);
+            }
         }
+        Ok(Self {
+            root: fs::canonicalize(root)?,
+            directory: Arc::new(directory),
+        })
     }
 
     pub fn root(&self) -> &Path {
@@ -164,16 +198,8 @@ impl Store {
             );
             let path = relative.join(name);
             if file_type == FileType::Directory {
-                use rustix::fs::{Mode, OFlags, openat};
-                let child = File::from(
-                    openat(
-                        directory,
-                        name,
-                        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-                        Mode::empty(),
-                    )
-                    .map_err(|_| Error::InvalidEntry)?,
-                );
+                let child =
+                    open_child_directory(directory, name).map_err(|_| Error::InvalidEntry)?;
                 self.visit(&child, &path, depth + 1, nodes, entries)?;
             } else if file_type == FileType::RegularFile
                 && path.extension().is_some_and(|e| e == "gpg")
@@ -202,17 +228,30 @@ impl Store {
         Err(Error::UnsupportedPlatform)
     }
 
+    #[cfg(unix)]
     pub(crate) fn open_entry(&self, entry: &Entry) -> Result<File, Error> {
-        let file = self.open_relative(entry.relative_file(), false)?;
+        use rustix::fs::{Mode, openat};
+        use std::os::unix::fs::MetadataExt;
+
+        let parent = self.walk_entry_parent(entry, ParentMode::Existing, drop)?;
+        let file = File::from(
+            openat(
+                parent.directory(),
+                parent.name,
+                READ_FILE_FLAGS,
+                Mode::empty(),
+            )
+            .map_err(entry_access_error)?,
+        );
         let metadata = file.metadata()?;
-        // Reject hard links too: a store entry should not alias another user's file.
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::MetadataExt;
-            if !metadata.is_file() || metadata.nlink() != 1 {
-                return Err(Error::InvalidEntry);
-            }
+        if !metadata.is_file() || metadata.nlink() != 1 {
+            return Err(Error::InvalidEntry);
         }
         Ok(file)
+    }
+
+    #[cfg(not(unix))]
+    pub(crate) fn open_entry(&self, _: &Entry) -> Result<File, Error> {
+        Err(Error::UnsupportedPlatform)
     }
 }

@@ -100,7 +100,10 @@ fn initializes_a_pass_store_without_overwriting_existing_data() {
             "alice@example.com".to_owned(),
             "backup@example.com".to_owned(),
         ],
-        Some(b"signature"),
+        |contents| {
+            assert_eq!(contents, b"alice@example.com\nbackup@example.com\n");
+            Ok(Some(b"signature".to_vec()))
+        },
     )
     .unwrap();
     assert!(store.has_root_recipient_policy().unwrap());
@@ -110,17 +113,38 @@ fn initializes_a_pass_store_without_overwriting_existing_data() {
     );
     assert_eq!(fs::read(root.join(".gpg-id.sig")).unwrap(), b"signature");
     assert!(matches!(
-        Store::initialize(&root, &["other@example.com".to_owned()], None),
+        Store::initialize(&root, &["other@example.com".to_owned()], |_| Ok(None)),
         Err(Error::StoreNotEmpty)
     ));
 
     let existing = dir.path().join("empty-store");
     fs::create_dir(&existing).unwrap();
-    Store::initialize(&existing, &["alice@example.com".to_owned()], None).unwrap();
+    Store::initialize(&existing, &["alice@example.com".to_owned()], |_| Ok(None)).unwrap();
     assert_eq!(
         fs::read(existing.join(".gpg-id")).unwrap(),
         b"alice@example.com\n"
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn initialization_rejects_unreadable_policy_before_signing_or_creating() {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("new-store");
+    for recipients in [
+        vec!["alice bob".to_owned()],
+        vec!["alice#comment".to_owned()],
+        (0..257).map(|i| format!("key-{i}")).collect(),
+        (0..256).map(|i| format!("{i:0256}")).collect(),
+    ] {
+        assert!(matches!(
+            Store::initialize(&root, &recipients, |_| panic!(
+                "invalid policy sent for signing"
+            )),
+            Err(Error::InvalidRecipients),
+        ));
+        assert!(!root.exists());
+    }
 }
 
 #[cfg(unix)]

@@ -56,6 +56,8 @@ gpui-pass opens your configured store on launch. If setup appears:
 - **Use an existing store:** Click **Open existing store** and select its folder.
 - **Create a store:** Use **Choose location…** to pick or create an empty folder, then choose a GPG recipient. If there's one choice with an email, gpui-pass fills it in. Otherwise, pick a key from the scrollable list to fill in its fingerprint, or enter an email or key ID manually. Click **Initialize store** to write the new store's `.gpg-id`.
 
+If `PASSWORD_STORE_SIGNING_KEY` is set, setup also writes a detached signature for the new `.gpg-id`. Setup refuses non-empty folders and leaves existing policy files untouched.
+
 Not sure which key to use? Run `gpg --list-secret-keys --keyid-format LONG`. If it lists no key, create or import one with GnuPG first; gpui-pass doesn't manage keys.
 
 <details>

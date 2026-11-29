@@ -488,11 +488,19 @@ mod tests {
         let root = directory.path().join("store");
         fs::create_dir(&root).unwrap();
         fs::write(root.join("original.gpg"), b"original").unwrap();
+        fs::write(root.join(".gpg-id"), b"original-recipient\n").unwrap();
         let store = Store::open(&root).unwrap();
         fs::rename(&root, directory.path().join("moved")).unwrap();
         fs::create_dir(&root).unwrap();
         fs::write(root.join("replacement.gpg"), b"replacement").unwrap();
         assert_eq!(store.entries().unwrap()[0].name(), "original");
+        assert!(store.has_root_recipient_policy().unwrap());
+        assert!(
+            !Store::open(&root)
+                .unwrap()
+                .has_root_recipient_policy()
+                .unwrap()
+        );
         assert!(
             store
                 .open_entry(&Entry::from_relative_file("replacement.gpg").unwrap())
