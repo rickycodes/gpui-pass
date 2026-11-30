@@ -15,6 +15,7 @@ pub(crate) enum State {
     #[default]
     Idle,
     Pending,
+    NotDetected,
     Verified,
     Untrusted,
     Unsupported,
@@ -31,6 +32,7 @@ impl State {
         crate::i18n::text(match self {
             Self::Idle => "device-verification-idle",
             Self::Pending => "device-verification-pending",
+            Self::NotDetected => "device-verification-not-detected",
             Self::Verified => "device-verification-verified",
             Self::Untrusted => "device-verification-untrusted",
             Self::Unsupported => "device-verification-unsupported",
@@ -209,6 +211,7 @@ fn parse_result(token: &str) -> State {
         "verified" => State::Verified,
         "untrusted" => State::Untrusted,
         "unsupported" => State::Unsupported,
+        "not_detected" => State::NotDetected,
         "unavailable" => State::Unavailable,
         "multiple" => State::Multiple,
         "timeout" => State::TimedOut,
@@ -232,6 +235,7 @@ mod tests {
             assert_eq!(parse_result(text), State::Failed);
         }
         assert_eq!(parse_result("verified\n"), State::Verified);
+        assert_eq!(parse_result("not_detected"), State::NotDetected);
     }
 
     #[test]

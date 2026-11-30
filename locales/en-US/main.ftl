@@ -152,6 +152,7 @@ device-verification-verified = Verified — trusted Yubico device attestation.
 device-verification-untrusted = Could not verify this device’s attestation against the bundled Yubico certificates.
 device-verification-unsupported = This device does not support the FIDO U2F attestation check.
 device-verification-unavailable = Verification needs FIDO HID access, Python fido2, and OpenSSL 3 on Linux.
+device-verification-not-detected = No matching YubiKey was found over FIDO HID. Reconnect the key and try again.
 device-verification-multiple = Multiple matching keys found. Connect only the device you want to verify.
 device-verification-timed-out = Verification timed out. Try again and touch your YubiKey when it blinks.
 device-verification-failed = Verification could not complete. Check the device connection and try again.

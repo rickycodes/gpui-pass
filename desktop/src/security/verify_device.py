@@ -53,7 +53,7 @@ def run(product_id, roots, intermediates):
 
     candidates = [d for d in list_descriptors() if d.vid == 0x1050 and d.pid == product_id]
     if not candidates:
-        return "unavailable"
+        return "not_detected"
     if len(candidates) != 1:
         return "multiple"
     descriptor = candidates[0]
