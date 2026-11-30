@@ -1,4 +1,12 @@
-use std::{collections::BTreeMap, path::Path, process::Command};
+use std::{
+    collections::BTreeMap,
+    path::Path,
+    process::{Command, Stdio},
+    time::Duration,
+};
+
+const RECIPIENT_DISCOVERY_TIMEOUT: Duration = Duration::from_secs(15);
+const RECIPIENT_DISCOVERY_OUTPUT_LIMIT: usize = 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct RecipientChoice {
@@ -14,7 +22,19 @@ struct SecretKey {
 }
 
 pub(crate) fn discover_recipients(executable: &Path) -> Vec<RecipientChoice> {
-    let Ok(output) = Command::new(executable)
+    discover_recipients_with_limits(
+        executable,
+        RECIPIENT_DISCOVERY_TIMEOUT,
+        RECIPIENT_DISCOVERY_OUTPUT_LIMIT,
+    )
+}
+
+fn discover_recipients_with_limits(
+    executable: &Path,
+    timeout: Duration,
+    output_limit: usize,
+) -> Vec<RecipientChoice> {
+    let Ok(child) = Command::new(executable)
         .args([
             "--no-options",
             "--batch",
@@ -23,8 +43,13 @@ pub(crate) fn discover_recipients(executable: &Path) -> Vec<RecipientChoice> {
             "--fingerprint",
             "--list-secret-keys",
         ])
-        .output()
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
     else {
+        return Vec::new();
+    };
+    let Ok(output) = crate::process_output::collect_with_limit(child, timeout, output_limit) else {
         return Vec::new();
     };
     if !output.status.success() {
@@ -287,6 +312,65 @@ mod tests {
             email_from_uid(&decode_colon_field("Alice%20%3Calice%40example.com%3E").unwrap())
                 .as_deref(),
             Some("alice@example.com")
+        );
+    }
+
+    #[cfg(unix)]
+    struct FakeGpg(std::path::PathBuf);
+
+    #[cfg(unix)]
+    impl Drop for FakeGpg {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[cfg(unix)]
+    fn fake_gpg(body: &str) -> FakeGpg {
+        use std::os::unix::fs::PermissionsExt;
+        static NEXT_ID: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let directory = std::env::temp_dir().join(format!(
+            "gpui-pass-key-discovery-{}-{}",
+            std::process::id(),
+            NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        std::fs::create_dir(&directory).unwrap();
+        std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let executable = directory.join("gpg");
+        std::fs::write(
+            &executable,
+            format!("#!/usr/bin/python3\nimport sys, time\n{body}\n"),
+        )
+        .unwrap();
+        std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
+        FakeGpg(directory)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn key_discovery_stops_hung_and_oversized_gpg_output() {
+        use std::time::Instant;
+
+        let hung = fake_gpg("time.sleep(30)");
+        let started = Instant::now();
+        assert!(
+            discover_recipients_with_limits(
+                &hung.0.join("gpg"),
+                Duration::from_millis(100),
+                RECIPIENT_DISCOVERY_OUTPUT_LIMIT,
+            )
+            .is_empty()
+        );
+        assert!(started.elapsed() < Duration::from_secs(3));
+
+        let noisy = fake_gpg("sys.stdout.buffer.write(b'x' * 1048577)");
+        assert!(
+            discover_recipients_with_limits(
+                &noisy.0.join("gpg"),
+                RECIPIENT_DISCOVERY_TIMEOUT,
+                RECIPIENT_DISCOVERY_OUTPUT_LIMIT,
+            )
+            .is_empty()
         );
     }
 }

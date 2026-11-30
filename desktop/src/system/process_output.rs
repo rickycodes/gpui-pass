@@ -17,6 +17,15 @@ impl Drop for ChildGuard {
 
 #[cfg(unix)]
 pub fn collect(child: Child, timeout: Duration) -> io::Result<Output> {
+    collect_with_limit(child, timeout, OUTPUT_LIMIT)
+}
+
+#[cfg(unix)]
+pub fn collect_with_limit(
+    child: Child,
+    timeout: Duration,
+    output_limit: usize,
+) -> io::Result<Output> {
     use rustix::fs::{OFlags, fcntl_setfl};
     use std::io::Read;
     let mut child = ChildGuard(child);
@@ -53,7 +62,7 @@ pub fn collect(child: Child, timeout: Duration) -> io::Result<Output> {
             match pipe.read(&mut chunk) {
                 Ok(0) => *done = true,
                 Ok(count) => {
-                    if bytes.len() + count > OUTPUT_LIMIT {
+                    if bytes.len() + count > output_limit {
                         return Err(io::Error::other("metadata output limit"));
                     }
                     bytes.extend_from_slice(&chunk[..count]);
@@ -83,7 +92,12 @@ pub fn collect(child: Child, timeout: Duration) -> io::Result<Output> {
 }
 
 #[cfg(not(unix))]
-pub fn collect(child: Child, _: Duration) -> io::Result<Output> {
+pub fn collect(child: Child, timeout: Duration) -> io::Result<Output> {
+    collect_with_limit(child, timeout, OUTPUT_LIMIT)
+}
+
+#[cfg(not(unix))]
+pub fn collect_with_limit(child: Child, _: Duration, _: usize) -> io::Result<Output> {
     let _guard = ChildGuard(child);
     Err(io::ErrorKind::Unsupported.into())
 }
