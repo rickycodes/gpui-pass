@@ -2,7 +2,7 @@ use crate::{
     Entry, EntryRevision, Error, GeneratorOptions, OperationProgress, Store,
     generate_memorable_password,
     gpg_status::{CHECK_KEY, ENCRYPTING, StatusReader, UNLOCKING},
-    store::RecipientPolicy,
+    store::{MAX_RECIPIENTS_BYTES, RecipientPolicy},
 };
 use std::{
     fmt,

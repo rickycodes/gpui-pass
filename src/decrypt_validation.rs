@@ -8,13 +8,23 @@ impl Gpg {
         let mut command = Command::new(&self.executable);
         command
             .args(GPG_BASE_ARGS)
-            .args(["--with-colons", "--list-keys"]);
-        command.arg("--");
-        for recipient in recipients {
-            command.arg(recipient);
-        }
-        let output = command.output().map_err(|_| Error::InvalidRecipients)?;
-        if output.status.success() {
+            .args(["--with-colons", "--list-keys"])
+            .arg("--")
+            .args(recipients)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        let status = wait_for_child(
+            command.spawn().map_err(|_| Error::InvalidRecipients)?,
+            self.timeout,
+        )
+        .map_err(|error| {
+            if error.kind() == io::ErrorKind::TimedOut {
+                Error::TimedOut
+            } else {
+                Error::InvalidRecipients
+            }
+        })?;
+        if status.success() {
             Ok(())
         } else {
             Err(Error::InvalidRecipients)
@@ -41,7 +51,7 @@ impl Gpg {
         for key in signing_keys {
             command.arg("--default-key").arg(key);
         }
-        let mut child = command
+        let child = command
             .arg("--detach-sign")
             .arg("--")
             .stdin(Stdio::piped())
@@ -49,32 +59,14 @@ impl Gpg {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|_| Error::SigningFailed)?;
-        child
-            .stdin
-            .take()
-            .ok_or(Error::SigningFailed)?
-            .write_all(contents)
-            .map_err(|_| Error::SigningFailed)?;
-        let started = Instant::now();
-        loop {
-            match child.try_wait() {
-                Ok(Some(_)) => break,
-                Ok(None) if started.elapsed() < self.timeout => {
-                    thread::sleep(Duration::from_millis(10));
+        let output = collect_gpg_output(child, contents, self.timeout, MAX_RECIPIENTS_BYTES)
+            .map_err(|error| {
+                if error.kind() == io::ErrorKind::TimedOut {
+                    Error::TimedOut
+                } else {
+                    Error::SigningFailed
                 }
-                Ok(None) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(Error::TimedOut);
-                }
-                Err(_) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(Error::SigningFailed);
-                }
-            }
-        }
-        let output = child.wait_with_output().map_err(|_| Error::SigningFailed)?;
+            })?;
         if output.status.success() && !output.stdout.is_empty() {
             Ok(output.stdout)
         } else {
@@ -135,36 +127,22 @@ impl Gpg {
         contents_file.sync_all()?;
         drop(contents_file);
 
-        let mut child = Command::new(&self.executable)
+        let child = Command::new(&self.executable)
             .args(GPG_BASE_ARGS)
             .args(["--status-fd=1", "--verify"])
             .arg(&signature_path)
             .arg(&contents_path)
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .map_err(Error::Io)?;
-        let started = Instant::now();
-        loop {
-            match child.try_wait() {
-                Ok(Some(_)) => break,
-                Ok(None) if started.elapsed() < SIGNATURE_VERIFY_TIMEOUT => {
-                    thread::sleep(Duration::from_millis(10));
-                }
-                Ok(None) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(Error::TimedOut);
-                }
-                Err(error) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(Error::Io(error));
-                }
-            }
-        }
-        let output = child.wait_with_output()?;
+        let output = collect_gpg_output(child, &[], SIGNATURE_VERIFY_TIMEOUT, MAX_RECIPIENTS_BYTES)
+            .map_err(|error| match error.kind() {
+                io::ErrorKind::TimedOut => Error::TimedOut,
+                io::ErrorKind::InvalidData => Error::InvalidRecipientSignature,
+                _ => Error::Io(error),
+            })?;
         if !output.status.success() {
             return Err(Error::InvalidRecipientSignature);
         }
@@ -186,5 +164,179 @@ impl Gpg {
     #[cfg(not(unix))]
     fn verify_recipient_signature(&self, _: &[u8], _: &[u8], _: &[String]) -> Result<(), Error> {
         Err(Error::UnsupportedPlatform)
+    }
+}
+fn wait_for_child(child: Child, timeout: Duration) -> io::Result<std::process::ExitStatus> {
+    let mut child = ChildGuard(child);
+    let started = Instant::now();
+    loop {
+        if started.elapsed() >= timeout {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        if let Some(status) = child.0.try_wait()? {
+            return Ok(status);
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[cfg(unix)]
+fn collect_gpg_output(
+    child: Child,
+    input: &[u8],
+    timeout: Duration,
+    output_limit: usize,
+) -> io::Result<std::process::Output> {
+    use rustix::fs::{OFlags, fcntl_setfl};
+
+    let mut child = ChildGuard(child);
+    let mut stdin = Some(
+        child
+            .0
+            .stdin
+            .take()
+            .ok_or_else(|| io::Error::other("missing GnuPG stdin"))?,
+    );
+    let mut stdout = child
+        .0
+        .stdout
+        .take()
+        .ok_or_else(|| io::Error::other("missing GnuPG stdout"))?;
+    fcntl_setfl(stdin.as_ref().expect("stdin exists"), OFlags::NONBLOCK)
+        .map_err(io::Error::from)?;
+    fcntl_setfl(&stdout, OFlags::NONBLOCK).map_err(io::Error::from)?;
+
+    let started = Instant::now();
+    let mut written = 0;
+    let mut output = Vec::new();
+    let mut eof = false;
+    loop {
+        if started.elapsed() >= timeout {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        let mut progress = false;
+        if let Some(pipe) = stdin.as_mut() {
+            if written < input.len() {
+                let end = input.len().min(written + 8192);
+                match pipe.write(&input[written..end]) {
+                    Ok(0) => return Err(io::Error::new(io::ErrorKind::WriteZero, "GnuPG stdin")),
+                    Ok(count) => {
+                        written += count;
+                        progress = true;
+                    }
+                    Err(error)
+                        if matches!(
+                            error.kind(),
+                            io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                        ) => {}
+                    Err(error) => return Err(error),
+                }
+            }
+            if written == input.len() {
+                stdin = None;
+            }
+        }
+        if !eof {
+            let mut chunk = [0; 8192];
+            match stdout.read(&mut chunk) {
+                Ok(0) => eof = true,
+                Ok(count) => {
+                    if output.len().saturating_add(count) > output_limit {
+                        return Err(io::ErrorKind::InvalidData.into());
+                    }
+                    output.extend_from_slice(&chunk[..count]);
+                    progress = true;
+                }
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                    ) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        if let Some(status) = child.0.try_wait()? {
+            if eof && stdin.is_none() {
+                return Ok(std::process::Output {
+                    status,
+                    stdout: output,
+                    stderr: Vec::new(),
+                });
+            }
+        }
+        if !progress {
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn collect_gpg_output(
+    child: Child,
+    _: &[u8],
+    _: Duration,
+    _: usize,
+) -> io::Result<std::process::Output> {
+    let _child = ChildGuard(child);
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::{fs, os::unix::fs::PermissionsExt};
+    use tempfile::{TempDir, tempdir};
+
+    fn fake_gpg(body: &str) -> (TempDir, Gpg) {
+        let directory = tempdir().unwrap();
+        let script = directory.path().join("gpg");
+        fs::write(
+            &script,
+            format!("#!/usr/bin/python3\nimport sys, time\n{body}\n"),
+        )
+        .unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o700)).unwrap();
+        (directory, Gpg::new(script).unwrap())
+    }
+
+    #[test]
+    fn recipient_validation_discards_diagnostics_and_times_out() {
+        let (_directory, gpg) = fake_gpg(
+            "sys.stdout.buffer.write(b'x' * 1000000)\nsys.stderr.buffer.write(b'y' * 1000000)",
+        );
+        assert!(gpg.validate_recipients(&["recipient".into()]).is_ok());
+
+        let (_directory, mut gpg) = fake_gpg("time.sleep(10)");
+        gpg.timeout = Duration::from_millis(80);
+        assert!(matches!(
+            gpg.validate_recipients(&["recipient".into()]),
+            Err(Error::TimedOut)
+        ));
+    }
+
+    #[test]
+    fn signing_deadline_covers_input_and_caps_signature_output() {
+        let (_directory, gpg) =
+            fake_gpg("sys.stdin.buffer.read()\nsys.stdout.buffer.write(b'x' * 65537)");
+        assert!(matches!(
+            gpg.sign_detached(b"policy", &["signing-key".into()]),
+            Err(Error::SigningFailed)
+        ));
+
+        let (_directory, mut gpg) = fake_gpg("time.sleep(10)");
+        gpg.timeout = Duration::from_millis(80);
+        assert!(matches!(
+            gpg.sign_detached(&vec![b'x'; MAX_RECIPIENTS_BYTES], &["signing-key".into()]),
+            Err(Error::TimedOut)
+        ));
+    }
+
+    #[test]
+    fn signature_verification_caps_status_output() {
+        let (_directory, gpg) = fake_gpg("sys.stdout.buffer.write(b'x' * 65537)");
+        assert!(matches!(
+            gpg.verify_recipient_signature(b"policy", b"signature", &["A".repeat(40)]),
+            Err(Error::InvalidRecipientSignature)
+        ));
     }
 }

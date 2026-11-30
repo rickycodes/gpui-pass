@@ -37,9 +37,6 @@ mod store_write;
 
 pub use store_access::Store;
 pub use store_entry::{ENTRY_SUFFIX, Entry, EntryRevision};
-pub(crate) use store_policy::RecipientPolicy;
-use store_policy::{
-    GPG_ID_FILE, GPG_ID_SIGNATURE_FILE, MAX_RECIPIENTS_BYTES, parse_recipients,
-    serialize_recipients,
-};
+use store_policy::{GPG_ID_FILE, GPG_ID_SIGNATURE_FILE, parse_recipients, serialize_recipients};
+pub(crate) use store_policy::{MAX_RECIPIENTS_BYTES, RecipientPolicy};
 pub use store_policy::{configured_signing_keys, default_store_path};
