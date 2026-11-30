@@ -451,6 +451,11 @@ mod card_detection_tests {
             check_card_status(&executable, 0).connection,
             YubiConnection::Unavailable
         );
+        fixture("sys.stderr.write('x'*100000); sys.exit(2)");
+        assert_eq!(
+            check_card_status(&executable, 0).connection,
+            YubiConnection::Unavailable
+        );
         fs::remove_dir_all(root).unwrap();
     }
 

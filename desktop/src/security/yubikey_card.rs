@@ -28,9 +28,14 @@ pub(crate) fn check_card_status(executable: &std::path::Path, probe_id: u64) -> 
     let started = Instant::now();
     let output = match process_output::collect(child, Duration::from_secs(5)) {
         Ok(output) => output,
-        Err(_) => {
+        Err(error) => {
+            let connection = classify_process_error(error.kind());
+            trace!(
+                "probe.output_error id={probe_id} kind={:?} classification={connection:?}",
+                error.kind()
+            );
             return CardProbeResult {
-                connection: YubiConnection::Busy,
+                connection,
                 details: None,
             };
         }
@@ -109,6 +114,13 @@ pub(crate) fn check_card_status(executable: &std::path::Path, probe_id: u64) -> 
     }
 }
 
+fn classify_process_error(kind: std::io::ErrorKind) -> YubiConnection {
+    match kind {
+        std::io::ErrorKind::TimedOut => YubiConnection::Busy,
+        _ => YubiConnection::Unavailable,
+    }
+}
+
 // GnuPG documents CARDCTRL values 3–6 in doc/DETAILS. CARDCTRL 4 is
 // ambiguous in current GnuPG source: it is also emitted for generic SERIALNO
 // failures, so leave it to the diagnostic fallback.
@@ -136,4 +148,24 @@ fn card_control_connection(stderr: &str) -> Option<YubiConnection> {
         connection = Some(status);
     }
     connection
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_gpg_timeouts_are_classified_as_busy() {
+        assert_eq!(
+            classify_process_error(std::io::ErrorKind::TimedOut),
+            YubiConnection::Busy
+        );
+        for kind in [
+            std::io::ErrorKind::Other,
+            std::io::ErrorKind::PermissionDenied,
+            std::io::ErrorKind::Unsupported,
+        ] {
+            assert_eq!(classify_process_error(kind), YubiConnection::Unavailable);
+        }
+    }
 }
