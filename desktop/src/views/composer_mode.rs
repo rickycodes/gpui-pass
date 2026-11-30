@@ -14,4 +14,5 @@ pub(super) const CREATE_PANEL_MIN_HEIGHT: f32 = 560.;
 
 pub(super) struct OverwriteConfirmation {
     pub(super) entry: Entry,
+    pub(super) revision: EntryRevision,
 }

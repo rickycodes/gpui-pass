@@ -133,8 +133,8 @@ impl PassApp {
             return;
         };
         match store.entry_revision(&entry) {
-            Ok(_) => {
-                self.state.confirming_overwrite = Some(OverwriteConfirmation { entry });
+            Ok(revision) => {
+                self.state.confirming_overwrite = Some(OverwriteConfirmation { entry, revision });
                 cx.notify();
             }
             Err(Error::EntryNotFound) => self.start_entry_save(entry, None, cx),
@@ -185,7 +185,6 @@ impl PassApp {
             return;
         };
         let kind = if revision.is_some() {
-            self.clear_create_entry();
             SaveKind::Replace { pass_default }
         } else {
             SaveKind::Create { pass_default }
@@ -234,19 +233,6 @@ impl PassApp {
         let Some(pending) = self.state.confirming_overwrite.take() else {
             return;
         };
-        let Some(store) = self.state.store.as_ref() else {
-            self.set_error(i18n::text("custom-entry-store-required"));
-            cx.notify();
-            return;
-        };
-        let revision = match store.entry_revision(&pending.entry) {
-            Ok(revision) => revision,
-            Err(error) => {
-                self.set_error(error.to_string());
-                cx.notify();
-                return;
-            }
-        };
-        self.start_entry_save(pending.entry, Some(revision), cx);
+        self.start_entry_save(pending.entry, Some(pending.revision), cx);
     }
 }
