@@ -114,7 +114,7 @@ pub(crate) struct CardWatcher {
 }
 
 pub(crate) enum UsbCardEvent {
-    Presence(bool),
+    Devices(HashSet<String>),
     Failed,
 }
 

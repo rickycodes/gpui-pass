@@ -118,13 +118,7 @@ impl PassApp {
         let thread_child = child.clone();
         let (sender, events) = mpsc::channel();
         let mut known_devices = connected_yubikey_usb_paths();
-        let initially_present = !known_devices.is_empty();
-        let previous_presence = self.state.usb_yubikey_present;
-        if previous_presence != Some(initially_present)
-            && (initially_present || previous_presence == Some(true))
-        {
-            self.apply_yubikey_usb_presence(initially_present, cx);
-        }
+        self.apply_yubikey_usb_devices(known_devices.clone(), cx);
 
         std::thread::spawn(move || {
             let mut reader = BufReader::new(stdout);
@@ -138,10 +132,8 @@ impl PassApp {
                         break;
                     }
                     Ok(_) if line.trim().is_empty() => {
-                        if let Some(present) =
-                            update_yubikey_usb_presence(&event, &mut known_devices)
-                        {
-                            let _ = sender.send(UsbCardEvent::Presence(present));
+                        if update_yubikey_usb_presence(&event, &mut known_devices).is_some() {
+                            let _ = sender.send(UsbCardEvent::Devices(known_devices.clone()));
                         }
                         event.clear();
                     }

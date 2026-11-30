@@ -1,6 +1,7 @@
 use crate::diagnostics::trace;
 use std::{
     cell::Cell,
+    collections::HashSet,
     sync::{
         atomic::{AtomicU64, Ordering},
         mpsc::{Receiver, TryRecvError},
@@ -13,6 +14,7 @@ static NEXT_PROBE: AtomicU64 = AtomicU64::new(1);
 #[derive(Default)]
 pub(crate) struct CardRefresh {
     presence: Option<bool>,
+    usb_devices: Option<HashSet<String>>,
     generation: u64,
     misses: u8,
 }
@@ -21,9 +23,28 @@ impl CardRefresh {
     pub fn observe(&mut self, present: bool) {
         if self.presence != Some(present) {
             self.presence = Some(present);
-            self.generation = self.generation.wrapping_add(1);
-            self.misses = 0;
+            self.identity_changed();
         }
+    }
+
+    pub fn observe_usb_devices(&mut self, devices: &HashSet<String>) -> bool {
+        let identity_changed = self
+            .usb_devices
+            .as_ref()
+            .is_some_and(|known| known != devices);
+        self.usb_devices = Some(devices.clone());
+        let presence_changed = self.presence != Some(!devices.is_empty());
+        if presence_changed {
+            self.observe(!devices.is_empty());
+        } else if identity_changed {
+            self.identity_changed();
+        }
+        presence_changed || identity_changed
+    }
+
+    pub fn identity_changed(&mut self) {
+        self.generation = self.generation.wrapping_add(1);
+        self.misses = 0;
     }
 
     pub fn generation(&self) -> u64 {
@@ -159,6 +180,23 @@ mod tests {
             probe.poll(&refresh),
             Some(ProbeResult::Current("details"))
         ));
+    }
+    #[test]
+    fn changed_usb_device_set_invalidates_old_probe_even_when_presence_remains() {
+        let mut refresh = CardRefresh::default();
+        let first = ["port-a".into(), "port-b".into()].into();
+        assert!(refresh.observe_usb_devices(&first));
+        let (sender, receiver) = mpsc::channel();
+        let old = CardProbe::new("fixture", refresh.generation(), receiver);
+
+        let remaining = ["port-b".into()].into();
+        assert!(refresh.observe_usb_devices(&remaining));
+        sender.send("old card details").unwrap();
+        assert!(matches!(old.poll(&refresh), Some(ProbeResult::Stale)));
+
+        let generation = refresh.generation();
+        assert!(!refresh.observe_usb_devices(&remaining));
+        assert_eq!(refresh.generation(), generation);
     }
 
     #[test]

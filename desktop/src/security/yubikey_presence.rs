@@ -30,18 +30,25 @@ impl PassApp {
         }
     }
 
-    pub(crate) fn apply_yubikey_usb_presence(&mut self, present: bool, cx: &mut Context<Self>) {
-        // sysfs and udev can report the same transition. Do not reset retry
-        // state or start another probe for a duplicate event.
-        if self.state.usb_yubikey_present == Some(present) {
+    pub(crate) fn apply_yubikey_usb_devices(
+        &mut self,
+        devices: HashSet<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let identity_changed = self.state.card_refresh.observe_usb_devices(&devices);
+        let present = !devices.is_empty();
+        let previous = self.state.usb_yubikey_present;
+        if previous == Some(present) && !identity_changed {
             return;
         }
         self.state.usb_yubikey_present = Some(present);
-        self.state.card_refresh.observe(present);
         trace!(
             "card.presence source=usb present={present} generation={}",
             self.state.card_refresh.generation()
         );
+        if identity_changed && previous == Some(present) {
+            self.clear_cached_card_identity(cx);
+        }
         if present {
             self.state.card_detail_retry_at = None;
             self.state.usb_reader_details = usb_reader_for_card(None, true);
@@ -53,6 +60,14 @@ impl PassApp {
             self.state.card_detail_retry_at = None;
         }
         self.apply_card_presence_hint(present, cx);
+    }
+
+    fn clear_cached_card_identity(&mut self, cx: &mut Context<Self>) {
+        self.state.yubikey_details = None;
+        self.state.yubikey_info = None;
+        self.state.device_verification.invalidate();
+        self.state.card_detail_retry_at = None;
+        cx.notify();
     }
 
     pub(crate) fn poll_yubikey_connection(&mut self, cx: &mut Context<Self>) {
@@ -67,11 +82,8 @@ impl PassApp {
                 .is_none_or(|last| last.elapsed() >= USB_PRESENCE_SCAN_INTERVAL)
             {
                 self.state.usb_last_scan = Some(Instant::now());
-                let present = !connected_yubikey_usb_paths().is_empty();
-                let previous = self.state.usb_yubikey_present;
-                if previous != Some(present) && (present || previous == Some(true)) {
-                    self.apply_yubikey_usb_presence(present, cx);
-                }
+                let devices = connected_yubikey_usb_paths();
+                self.apply_yubikey_usb_devices(devices, cx);
             }
         }
         let usb_events = self
@@ -82,8 +94,8 @@ impl PassApp {
             .unwrap_or_default();
         for event in usb_events {
             match event {
-                UsbCardEvent::Presence(present) => {
-                    self.apply_yubikey_usb_presence(present, cx);
+                UsbCardEvent::Devices(devices) => {
+                    self.apply_yubikey_usb_devices(devices, cx);
                 }
                 UsbCardEvent::Failed => {
                     trace!("watcher.failed kind=usb");
@@ -134,6 +146,10 @@ impl PassApp {
                         // A live USB event is authoritative for a YubiKey's physical
                         // presence; scdaemon can report a stale removal during reconnect.
                         if present || self.state.usb_yubikey_present != Some(true) {
+                            if present && self.state.usb_yubikey_present == Some(true) {
+                                self.state.card_refresh.identity_changed();
+                                self.clear_cached_card_identity(cx);
+                            }
                             self.apply_card_presence_hint(present, cx);
                         }
                     }
