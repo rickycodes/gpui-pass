@@ -195,15 +195,23 @@ impl PassApp {
             self.state.yubikey_check = None;
             self.state.yubikey_last_checked = Some(Instant::now());
             self.state.card_refresh_pending = false;
-            let result = match completion {
-                ProbeResult::Current(result) => Some(result),
-                ProbeResult::Stale | ProbeResult::Disconnected => None,
-            };
-            if let Some(result) = result {
-                self.apply_card_probe(result, cx);
-            } else {
-                trace!("[card-detect] Discarding obsolete or disconnected probe");
-                self.start_yubikey_check();
+            match completion {
+                ProbeResult::Current(result) => {
+                    self.state.card_refresh.probe_completed();
+                    self.apply_card_probe(result, cx);
+                }
+                ProbeResult::Stale => {
+                    trace!("[card-detect] Discarding obsolete probe");
+                    self.start_yubikey_check();
+                }
+                ProbeResult::Disconnected => {
+                    let delay = self.state.card_refresh.disconnected_retry_delay();
+                    self.state.card_probe_retry_at = Some(Instant::now() + delay);
+                    trace!(
+                        "[card-detect] Probe worker disconnected; retrying in {}ms",
+                        delay.as_millis()
+                    );
+                }
             }
         }
         if self.state.card_watcher.is_none()
@@ -227,6 +235,15 @@ impl PassApp {
             && self.state.card_refresh_pending
         {
             self.state.card_refresh_pending = false;
+            self.start_yubikey_check();
+        }
+        if self.state.yubikey_check.is_none()
+            && self
+                .state
+                .card_probe_retry_at
+                .is_some_and(|retry_at| retry_at <= Instant::now())
+        {
+            self.state.card_probe_retry_at = None;
             self.start_yubikey_check();
         }
         if self.state.usb_yubikey_present == Some(true)

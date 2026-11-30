@@ -17,6 +17,7 @@ pub(crate) struct CardRefresh {
     usb_devices: Option<HashSet<String>>,
     generation: u64,
     misses: u8,
+    disconnected_workers: u8,
 }
 
 impl CardRefresh {
@@ -45,6 +46,7 @@ impl CardRefresh {
     pub fn identity_changed(&mut self) {
         self.generation = self.generation.wrapping_add(1);
         self.misses = 0;
+        self.disconnected_workers = 0;
     }
 
     pub fn generation(&self) -> u64 {
@@ -52,19 +54,31 @@ impl CardRefresh {
     }
 
     pub fn retry_delay(&mut self) -> Duration {
-        let delay = match self.misses {
-            0 => Duration::from_millis(250),
-            1 => Duration::from_millis(500),
-            2 => Duration::from_secs(1),
-            _ => Duration::from_secs(3),
-        };
-        self.misses = self.misses.saturating_add(1);
-        delay
+        next_retry_delay(&mut self.misses)
+    }
+
+    pub fn disconnected_retry_delay(&mut self) -> Duration {
+        next_retry_delay(&mut self.disconnected_workers)
+    }
+
+    pub fn probe_completed(&mut self) {
+        self.disconnected_workers = 0;
     }
 
     pub fn completed(&mut self) {
         self.misses = 0;
     }
+}
+
+fn next_retry_delay(attempts: &mut u8) -> Duration {
+    let delay = match *attempts {
+        0 => Duration::from_millis(250),
+        1 => Duration::from_millis(500),
+        2 => Duration::from_secs(1),
+        _ => Duration::from_secs(3),
+    };
+    *attempts = attempts.saturating_add(1);
+    delay
 }
 
 pub(crate) enum ProbeResult<T> {
@@ -131,12 +145,20 @@ impl<T> CardProbe<T> {
                 None
             }
             Err(TryRecvError::Disconnected) => {
+                let current = self.generation == refresh.generation();
                 trace!(
-                    "probe.disconnected id={} elapsed_ms={}",
+                    "probe.disconnected id={} generation={} current_generation={} accepted={} elapsed_ms={}",
                     self.id,
+                    self.generation,
+                    refresh.generation(),
+                    current,
                     self.started.elapsed().as_millis()
                 );
-                Some(ProbeResult::Disconnected)
+                Some(if current {
+                    ProbeResult::Disconnected
+                } else {
+                    ProbeResult::Stale
+                })
             }
         }
     }
@@ -225,5 +247,37 @@ mod tests {
             probe.poll(&refresh),
             Some(ProbeResult::Disconnected)
         ));
+    }
+    #[test]
+    fn disconnected_worker_retries_back_off_and_reset_after_recovery() {
+        let mut refresh = CardRefresh::default();
+        assert_eq!(
+            refresh.disconnected_retry_delay(),
+            Duration::from_millis(250)
+        );
+        assert_eq!(
+            refresh.disconnected_retry_delay(),
+            Duration::from_millis(500)
+        );
+        assert_eq!(refresh.disconnected_retry_delay(), Duration::from_secs(1));
+        for _ in 0..300 {
+            assert_eq!(refresh.disconnected_retry_delay(), Duration::from_secs(3));
+        }
+        refresh.probe_completed();
+        assert_eq!(
+            refresh.disconnected_retry_delay(),
+            Duration::from_millis(250)
+        );
+    }
+
+    #[test]
+    fn disconnected_stale_probe_is_discarded_without_backoff() {
+        let mut refresh = CardRefresh::default();
+        refresh.observe(true);
+        let (sender, receiver) = mpsc::channel::<()>();
+        let probe = CardProbe::new("fixture", refresh.generation(), receiver);
+        refresh.observe(false);
+        drop(sender);
+        assert!(matches!(probe.poll(&refresh), Some(ProbeResult::Stale)));
     }
 }

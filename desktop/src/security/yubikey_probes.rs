@@ -34,6 +34,8 @@ impl PassApp {
         let executable = self.state.gpg.clone();
         let (sender, receiver) = mpsc::sync_channel(1);
         self.state.card_refresh_pending = false;
+        self.state.card_detail_retry_at = None;
+        self.state.card_probe_retry_at = None;
         let probe = CardProbe::new("gpg", self.state.card_refresh.generation(), receiver);
         let probe_id = probe.id();
         self.state.yubikey_check = Some(probe);

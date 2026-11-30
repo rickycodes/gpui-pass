@@ -84,6 +84,7 @@ impl PassApp {
             || self.state.device_verification.running()
             || self.state.yubikey_check.is_some()
             || self.state.yubikey_info_check.is_some()
+            || self.state.card_probe_retry_at.is_some()
         {
             constants::ACTIVE_POLL_INTERVAL
         } else if cfg!(target_os = "linux")

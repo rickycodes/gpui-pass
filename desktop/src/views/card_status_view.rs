@@ -334,6 +334,7 @@ impl PassApp {
                     .child(
                         if self.state.yubikey_check.is_some()
                             || self.state.card_detail_retry_at.is_some()
+                            || self.state.card_probe_retry_at.is_some()
                         {
                             i18n::text("smartcard-loading-card-details")
                         } else {
