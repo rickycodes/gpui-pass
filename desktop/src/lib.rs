@@ -370,7 +370,7 @@ mod card_detection_tests {
 
     #[cfg(unix)]
     #[test]
-    fn status_query_requests_a_reader_rescan_and_handles_no_cards() {
+    fn status_query_rescans_and_classifies_common_failures() {
         use std::{fs, os::unix::fs::PermissionsExt};
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -394,6 +394,30 @@ mod card_detection_tests {
         let result = check_card_status(&executable, 0);
         assert_eq!(result.connection, YubiConnection::NotDetected);
         assert!(result.details.is_none());
+        fixture(
+            "print('gpg: selecting card failed: No such device', file=sys.stderr); sys.exit(2)",
+        );
+        assert_eq!(
+            check_card_status(&executable, 0).connection,
+            YubiConnection::NotDetected
+        );
+        fixture("print('gpg: OpenPGP card is locked', file=sys.stderr); sys.exit(2)");
+        assert_eq!(
+            check_card_status(&executable, 0).connection,
+            YubiConnection::Busy
+        );
+        fixture("print('gpg: No reader found', file=sys.stderr); sys.exit(2)");
+        assert_eq!(
+            check_card_status(&executable, 0).connection,
+            YubiConnection::NoReader
+        );
+        fixture(
+            "print(\"gpg: can't connect to the agent: IPC connect call failed\", file=sys.stderr); sys.exit(2)",
+        );
+        assert_eq!(
+            check_card_status(&executable, 0).connection,
+            YubiConnection::Unavailable
+        );
         fs::remove_dir_all(root).unwrap();
     }
 
