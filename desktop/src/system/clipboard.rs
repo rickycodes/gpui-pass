@@ -1,7 +1,12 @@
 //! One timed clipboard lease shared by entry, generated, and editor copies.
 use gpui::ClipboardItem;
-use std::time::{Duration, Instant};
+use std::{
+    sync::atomic::{AtomicU64, Ordering},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
 use zeroize::Zeroizing;
+
+static NEXT_CLIPBOARD_ID: AtomicU64 = AtomicU64::new(0);
 
 pub const DEFAULT_CLIPBOARD_DURATION: Duration = Duration::from_secs(45);
 
@@ -12,6 +17,7 @@ pub struct ClipboardState {
 
 struct Lease {
     expected: Zeroizing<String>,
+    identity: String,
     previous: Option<ClipboardItem>,
     source: String,
     deadline: Instant,
@@ -49,9 +55,11 @@ impl ClipboardState {
             Some(lease) if owns(&lease, current.as_ref()) => lease.previous,
             _ => current,
         };
-        let item = ClipboardItem::new_string(content.clone());
+        let identity = clipboard_identity();
+        let item = ClipboardItem::new_string_with_metadata(content.clone(), identity.clone());
         self.lease = Some(Lease {
             expected: Zeroizing::new(content),
+            identity,
             previous,
             source,
             deadline,
@@ -82,9 +90,26 @@ impl ClipboardState {
     }
 }
 
+fn clipboard_identity() -> String {
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    format!(
+        "gpui-pass-clipboard-{}-{timestamp:x}-{}",
+        std::process::id(),
+        NEXT_CLIPBOARD_ID.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
 fn owns(lease: &Lease, current: Option<&ClipboardItem>) -> bool {
-    current
-        .and_then(|item| item.text())
+    let Some(item) = current else {
+        return false;
+    };
+    if item.metadata() != Some(&lease.identity) {
+        return false;
+    }
+    item.text()
         .map(Zeroizing::new)
         .is_some_and(|text| text.as_str() == lease.expected.as_str())
 }
@@ -135,6 +160,25 @@ mod tests {
         assert!(
             state
                 .poll(Some(ClipboardItem::new_string("new content".into())), now)
+                .is_none()
+        );
+        assert!(!state.active());
+    }
+
+    #[test]
+    fn identical_external_copy_is_not_mistaken_for_our_lease() {
+        let now = Instant::now();
+        let mut state = ClipboardState::default();
+        state.copy(
+            "secret".into(),
+            "A".into(),
+            None,
+            now + Duration::from_secs(5),
+        );
+
+        assert!(
+            state
+                .poll(Some(ClipboardItem::new_string("secret".into())), now)
                 .is_none()
         );
         assert!(!state.active());

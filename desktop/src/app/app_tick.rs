@@ -153,7 +153,8 @@ impl PassApp {
         }
         let now = Instant::now();
         let clipboard_seconds = self.state.clipboard.remaining_seconds(now);
-        if self.state.clipboard_seconds != clipboard_seconds {
+        // Wayland ignores clipboard writes from unfocused windows; retain the lease until focus returns.
+        if self.state.active && self.state.clipboard_seconds != clipboard_seconds {
             if let Some(item) = self.state.clipboard.poll(cx.read_from_clipboard(), now) {
                 cx.write_to_clipboard(item);
             }
