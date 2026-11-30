@@ -44,27 +44,23 @@ pub(crate) fn check_card_status(executable: &std::path::Path, probe_id: u64) -> 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     let combined_output = format!("{stdout}\n{stderr}");
-    match parse_card_status(&combined_output) {
-        ParsedCardStatus::Detected(details) => {
-            return CardProbeResult {
-                connection: YubiConnection::Connected,
-                details: Some(details),
-            };
-        }
-        ParsedCardStatus::NotDetected if output.status.success() => {
-            return CardProbeResult {
-                connection: YubiConnection::NotDetected,
-                details: None,
-            };
-        }
-        // The all form can successfully return no records when no card was found.
-        ParsedCardStatus::Unrecognized if output.status.success() => {
-            return CardProbeResult {
-                connection: YubiConnection::NotDetected,
-                details: None,
-            };
-        }
-        ParsedCardStatus::NotDetected | ParsedCardStatus::Unrecognized => {}
+    if let ParsedCardStatus::Detected(details) = parse_card_status(&combined_output) {
+        return CardProbeResult {
+            connection: YubiConnection::Connected,
+            details: Some(details),
+        };
+    }
+    if let Some(connection) = card_control_connection(&stderr) {
+        return CardProbeResult {
+            connection,
+            details: None,
+        };
+    }
+    if output.status.success() {
+        return CardProbeResult {
+            connection: YubiConnection::NotDetected,
+            details: None,
+        };
     }
 
     // Diagnostics are consulted only to classify failures and are never retained or displayed.
@@ -110,5 +106,22 @@ pub(crate) fn check_card_status(executable: &std::path::Path, probe_id: u64) -> 
     CardProbeResult {
         connection,
         details: None,
+    }
+}
+
+// GnuPG documents CARDCTRL values 3–6 in doc/DETAILS as detected, no card,
+// no reader, and no card support, respectively.
+fn card_control_connection(stderr: &str) -> Option<YubiConnection> {
+    let code = stderr
+        .lines()
+        .filter_map(|line| line.strip_prefix("[GNUPG:] CARDCTRL "))
+        .filter_map(|record| record.split_whitespace().next())
+        .last()?;
+    match code {
+        "3" => Some(YubiConnection::Connected),
+        "4" => Some(YubiConnection::NotDetected),
+        "5" => Some(YubiConnection::NoReader),
+        "6" => Some(YubiConnection::Unavailable),
+        _ => None,
     }
 }

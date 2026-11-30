@@ -370,7 +370,7 @@ mod card_detection_tests {
 
     #[cfg(unix)]
     #[test]
-    fn status_query_rescans_and_classifies_common_failures() {
+    fn status_query_rescans_and_classifies_status_codes_and_diagnostics() {
         use std::{fs, os::unix::fs::PermissionsExt};
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -394,6 +394,25 @@ mod card_detection_tests {
         let result = check_card_status(&executable, 0);
         assert_eq!(result.connection, YubiConnection::NotDetected);
         assert!(result.details.is_none());
+        fixture("print('[GNUPG:] CARDCTRL 3', file=sys.stderr); sys.exit(0)");
+        let result = check_card_status(&executable, 0);
+        assert_eq!(result.connection, YubiConnection::Connected);
+        assert!(result.details.is_none());
+        fixture("print('[GNUPG:] CARDCTRL 4', file=sys.stderr); sys.exit(2)");
+        assert_eq!(
+            check_card_status(&executable, 0).connection,
+            YubiConnection::NotDetected
+        );
+        fixture("print('[GNUPG:] CARDCTRL 5', file=sys.stderr); sys.exit(2)");
+        assert_eq!(
+            check_card_status(&executable, 0).connection,
+            YubiConnection::NoReader
+        );
+        fixture("print('[GNUPG:] CARDCTRL 6', file=sys.stderr); sys.exit(2)");
+        assert_eq!(
+            check_card_status(&executable, 0).connection,
+            YubiConnection::Unavailable
+        );
         fixture(
             "print('gpg: selecting card failed: No such device', file=sys.stderr); sys.exit(2)",
         );
