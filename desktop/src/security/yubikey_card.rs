@@ -109,19 +109,31 @@ pub(crate) fn check_card_status(executable: &std::path::Path, probe_id: u64) -> 
     }
 }
 
-// GnuPG documents CARDCTRL values 3–6 in doc/DETAILS as detected, no card,
-// no reader, and no card support, respectively.
+// GnuPG documents CARDCTRL values 3–6 in doc/DETAILS. CARDCTRL 4 is
+// ambiguous in current GnuPG source: it is also emitted for generic SERIALNO
+// failures, so leave it to the diagnostic fallback.
 fn card_control_connection(stderr: &str) -> Option<YubiConnection> {
-    let code = stderr
-        .lines()
-        .filter_map(|line| line.strip_prefix("[GNUPG:] CARDCTRL "))
-        .filter_map(|record| record.split_whitespace().next())
-        .last()?;
-    match code {
-        "3" => Some(YubiConnection::Connected),
-        "4" => Some(YubiConnection::NotDetected),
-        "5" => Some(YubiConnection::NoReader),
-        "6" => Some(YubiConnection::Unavailable),
-        _ => None,
+    let mut connection: Option<YubiConnection> = None;
+    for line in stderr.lines() {
+        let Some(record) = line.strip_prefix("[GNUPG:] CARDCTRL ") else {
+            continue;
+        };
+        let Some(code) = record.split_whitespace().next() else {
+            continue;
+        };
+        let status = match code {
+            "3" => Some(YubiConnection::Connected),
+            "5" => Some(YubiConnection::NoReader),
+            "6" => Some(YubiConnection::Unavailable),
+            _ => None,
+        };
+        let Some(status) = status else {
+            continue;
+        };
+        if connection.is_some_and(|known| known != status) {
+            return None;
+        }
+        connection = Some(status);
     }
+    connection
 }

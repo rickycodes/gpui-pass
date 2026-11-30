@@ -401,7 +401,7 @@ mod card_detection_tests {
         fixture("print('[GNUPG:] CARDCTRL 4', file=sys.stderr); sys.exit(2)");
         assert_eq!(
             check_card_status(&executable, 0).connection,
-            YubiConnection::NotDetected
+            YubiConnection::Unavailable
         );
         fixture("print('[GNUPG:] CARDCTRL 5', file=sys.stderr); sys.exit(2)");
         assert_eq!(
@@ -409,6 +409,20 @@ mod card_detection_tests {
             YubiConnection::NoReader
         );
         fixture("print('[GNUPG:] CARDCTRL 6', file=sys.stderr); sys.exit(2)");
+        assert_eq!(
+            check_card_status(&executable, 0).connection,
+            YubiConnection::Unavailable
+        );
+        fixture(
+            "print('[GNUPG:] CARDCTRL 3', file=sys.stderr); print('[GNUPG:] CARDCTRL 5', file=sys.stderr); sys.exit(2)",
+        );
+        assert_eq!(
+            check_card_status(&executable, 0).connection,
+            YubiConnection::Unavailable
+        );
+        fixture(
+            "print('[GNUPG:] CARDCTRL 5', file=sys.stderr); print('[GNUPG:] CARDCTRL 3', file=sys.stderr); sys.exit(2)",
+        );
         assert_eq!(
             check_card_status(&executable, 0).connection,
             YubiConnection::Unavailable
