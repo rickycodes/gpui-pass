@@ -43,6 +43,7 @@ impl PassApp {
         .detach();
         app.refresh(cx);
         if !app.skips_external_services() {
+            #[cfg(not(target_os = "linux"))]
             app.start_card_watcher();
             app.start_usb_card_watcher(cx);
             if app.state.card_check.is_none() {

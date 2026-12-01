@@ -257,6 +257,9 @@ impl PassApp {
             self.state.card_detail_retry_at = None;
             self.start_card_check();
         }
+        // Linux uses udev for YubiKey hotplug. Avoid repeated GnuPG status
+        // probes when the persistent GnuPG watcher is disabled.
+        #[cfg(not(target_os = "linux"))]
         if self.state.card_watcher_supported != Some(true)
             && self.state.card_check.is_none()
             && self.state.yubikey_info_check.is_none()

@@ -83,16 +83,15 @@ readability; 300 lines is a guideline, not a target that justifies fragmentation
 
 ### GnuPG smart-card coexistence
 
-The app currently keeps a GnuPG smart-card watcher alive and performs
-background `--card-status all` probes. These can contend with an external
-GnuPG operation, such as Git commit signing, and may leave `gpg-agent` or
-`scdaemon` needing a card replug before the operation succeeds. This is a
-post-v1 reliability follow-up, not a v1 feature requirement.
+On Linux, the app uses udev/USB presence for YubiKey hotplug and does not start
+the persistent GnuPG `SCD DEVINFO --watch` process. It retains a bounded
+one-shot `--card-status all` check at startup and when a YubiKey appears.
+Generic CCID-reader card insertion/removal is not observed live, so its
+displayed status can remain stale until the next check. This trades live
+generic-reader status for reduced contention with external GnuPG operations.
 
-- On Linux, prefer the existing udev/USB watcher for card insertion and
-  removal instead of maintaining a persistent GnuPG smart-card connection.
-- Keep GnuPG status probes one-shot and only run them when card details are
-  needed; avoid unnecessary probes during app crypto operations.
+The code change is in place; maintainer validation remains:
+
 - Verify coexistence with Git signing, including repeated insert/remove and
   concurrent app/external GnuPG workflows.
 
