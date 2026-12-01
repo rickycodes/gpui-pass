@@ -3,30 +3,30 @@ use super::*;
 impl PassApp {
     pub(crate) fn apply_card_presence_hint(&mut self, present: bool, cx: &mut Context<Self>) {
         let connection = if present {
-            YubiConnection::Connected
+            CardConnection::Connected
         } else {
-            YubiConnection::NotDetected
+            CardConnection::NotDetected
         };
         if self.state.usb_yubikey_present != Some(true) {
             self.state.card_refresh.observe(present);
         }
-        if self.state.yubikey_connection != connection {
-            self.state.yubikey_connection = connection;
-            self.state.yubikey_details = None;
+        if self.state.card_connection != connection {
+            self.state.card_connection = connection;
+            self.state.card_details = None;
             if !present {
                 self.state.device_verification.invalidate();
                 self.state.navigation.card_unavailable();
             }
             cx.notify();
         }
-        if self.state.yubikey_check.is_some()
+        if self.state.card_check.is_some()
             || self.state.yubikey_info_check.is_some()
             || self.state.reveal.is_some()
             || self.state.saving.is_some()
         {
             self.state.card_refresh_pending = true;
         } else {
-            self.start_yubikey_check();
+            self.start_card_check();
         }
     }
 
@@ -63,14 +63,14 @@ impl PassApp {
     }
 
     fn clear_cached_card_identity(&mut self, cx: &mut Context<Self>) {
-        self.state.yubikey_details = None;
+        self.state.card_details = None;
         self.state.yubikey_info = None;
         self.state.device_verification.invalidate();
         self.state.card_detail_retry_at = None;
         cx.notify();
     }
 
-    pub(crate) fn poll_yubikey_connection(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn poll_card_connection(&mut self, cx: &mut Context<Self>) {
         #[cfg(target_os = "linux")]
         {
             // Watcher liveness does not guarantee event delivery. Reconcile
@@ -116,7 +116,7 @@ impl PassApp {
                 self.state.reveal.is_some(),
                 self.state.saving.is_some(),
                 self.state.device_verification.running(),
-                self.state.yubikey_details.is_some()
+                self.state.card_details.is_some()
             );
         }
         if paused {
@@ -154,10 +154,10 @@ impl PassApp {
                         }
                     }
                     if present.is_none() {
-                        if self.state.yubikey_check.is_some() {
+                        if self.state.card_check.is_some() {
                             self.state.card_refresh_pending = true;
                         } else {
-                            self.start_yubikey_check();
+                            self.start_card_check();
                         }
                     }
                 }
@@ -188,12 +188,12 @@ impl PassApp {
         }
         if let Some(completion) = self
             .state
-            .yubikey_check
+            .card_check
             .as_ref()
             .and_then(|probe| probe.poll(&self.state.card_refresh))
         {
-            self.state.yubikey_check = None;
-            self.state.yubikey_last_checked = Some(Instant::now());
+            self.state.card_check = None;
+            self.state.card_last_checked = Some(Instant::now());
             self.state.card_refresh_pending = false;
             match completion {
                 ProbeResult::Current(result) => {
@@ -202,7 +202,7 @@ impl PassApp {
                 }
                 ProbeResult::Stale => {
                     trace!("[card-detect] Discarding obsolete probe");
-                    self.start_yubikey_check();
+                    self.start_card_check();
                 }
                 ProbeResult::Disconnected => {
                     let delay = self.state.card_refresh.disconnected_retry_delay();
@@ -230,44 +230,44 @@ impl PassApp {
         {
             self.start_usb_card_watcher(cx);
         }
-        if self.state.yubikey_check.is_none()
+        if self.state.card_check.is_none()
             && self.state.yubikey_info_check.is_none()
             && self.state.card_refresh_pending
         {
             self.state.card_refresh_pending = false;
-            self.start_yubikey_check();
+            self.start_card_check();
         }
-        if self.state.yubikey_check.is_none()
+        if self.state.card_check.is_none()
             && self
                 .state
                 .card_probe_retry_at
                 .is_some_and(|retry_at| retry_at <= Instant::now())
         {
             self.state.card_probe_retry_at = None;
-            self.start_yubikey_check();
+            self.start_card_check();
         }
         if self.state.usb_yubikey_present == Some(true)
-            && self.state.yubikey_details.is_none()
-            && self.state.yubikey_check.is_none()
+            && self.state.card_details.is_none()
+            && self.state.card_check.is_none()
             && self
                 .state
                 .card_detail_retry_at
                 .is_some_and(|retry_at| retry_at <= Instant::now())
         {
             self.state.card_detail_retry_at = None;
-            self.start_yubikey_check();
+            self.start_card_check();
         }
         if self.state.card_watcher_supported != Some(true)
-            && self.state.yubikey_check.is_none()
+            && self.state.card_check.is_none()
             && self.state.yubikey_info_check.is_none()
             && !(self.state.usb_card_watcher.is_some()
                 && self.state.usb_yubikey_present == Some(true))
             && self
                 .state
-                .yubikey_last_checked
+                .card_last_checked
                 .is_none_or(|last| last.elapsed() >= Duration::from_secs(3))
         {
-            self.start_yubikey_check();
+            self.start_card_check();
             cx.notify();
         }
     }

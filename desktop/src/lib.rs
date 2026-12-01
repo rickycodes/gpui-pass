@@ -34,6 +34,8 @@ mod app_state;
 mod app_view;
 #[path = "ui/brand.rs"]
 mod brand;
+#[path = "security/card_detection.rs"]
+mod card_detection;
 #[path = "views/card_status_view.rs"]
 mod card_status_view;
 #[path = "views/composer_controls_view.rs"]
@@ -84,9 +86,11 @@ mod theme;
 mod titlebar_view;
 #[path = "ui/window_control_glyph.rs"]
 mod window_control_glyph;
-#[path = "security/yubikey_detection.rs"]
-mod yubikey_detection;
 use app_state::{AppState, SidebarRow};
+use card_detection::{
+    CardConnection, CardDetails, CardProbeResult, CardRecord, CardWatcher, UsbCardWatcher,
+    UsbReaderDetails, YubiKeyInfo,
+};
 use composer_mode::{ComposerMode, OverwriteConfirmation};
 use fluent_bundle::FluentArgs;
 use gpui::{
@@ -117,10 +121,6 @@ use std::{
 };
 use theme::Theme;
 use window_control_glyph::window_control_glyph;
-use yubikey_detection::{
-    CardDetails, CardProbeResult, CardWatcher, UsbCardWatcher, UsbReaderDetails, YubiConnection,
-    YubiKeyInfo, YubiRecord,
-};
 use zeroize::{Zeroize, Zeroizing};
 
 struct Options {
@@ -337,7 +337,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod card_detection_tests {
-    use super::yubikey_detection::{
+    use super::card_detection::{
         ParsedCardStatus, check_card_status, parse_card_status, update_yubikey_usb_presence,
     };
     use super::*;
@@ -390,76 +390,76 @@ mod card_detection_tests {
             "print('Reader:Fixture:\\napplication type: OpenPGP\\nversion:0304:\\nvendor:0000:Generic Card Co:')",
         );
         let result = check_card_status(&executable, 0);
-        assert_eq!(result.connection, YubiConnection::Connected);
+        assert_eq!(result.connection, CardConnection::Connected);
         let details = result.details.unwrap();
         assert_eq!(details.reader.as_deref(), Some("Fixture"));
         assert_eq!(details.application, "OpenPGP");
         assert_eq!(details.manufacturer.as_deref(), Some("Generic Card Co"));
         fixture("sys.exit(0)");
         let result = check_card_status(&executable, 0);
-        assert_eq!(result.connection, YubiConnection::NotDetected);
+        assert_eq!(result.connection, CardConnection::NotDetected);
         assert!(result.details.is_none());
         fixture("print('[GNUPG:] CARDCTRL 3', file=sys.stderr); sys.exit(0)");
         let result = check_card_status(&executable, 0);
-        assert_eq!(result.connection, YubiConnection::Connected);
+        assert_eq!(result.connection, CardConnection::Connected);
         assert!(result.details.is_none());
         fixture("print('[GNUPG:] CARDCTRL 4', file=sys.stderr); sys.exit(2)");
         assert_eq!(
             check_card_status(&executable, 0).connection,
-            YubiConnection::Unavailable
+            CardConnection::Unavailable
         );
         fixture("print('[GNUPG:] CARDCTRL 5', file=sys.stderr); sys.exit(2)");
         assert_eq!(
             check_card_status(&executable, 0).connection,
-            YubiConnection::NoReader
+            CardConnection::NoReader
         );
         fixture("print('[GNUPG:] CARDCTRL 6', file=sys.stderr); sys.exit(2)");
         assert_eq!(
             check_card_status(&executable, 0).connection,
-            YubiConnection::Unavailable
+            CardConnection::Unavailable
         );
         fixture(
             "print('[GNUPG:] CARDCTRL 3', file=sys.stderr); print('[GNUPG:] CARDCTRL 5', file=sys.stderr); sys.exit(2)",
         );
         assert_eq!(
             check_card_status(&executable, 0).connection,
-            YubiConnection::Unavailable
+            CardConnection::Unavailable
         );
         fixture(
             "print('[GNUPG:] CARDCTRL 5', file=sys.stderr); print('[GNUPG:] CARDCTRL 3', file=sys.stderr); sys.exit(2)",
         );
         assert_eq!(
             check_card_status(&executable, 0).connection,
-            YubiConnection::Unavailable
+            CardConnection::Unavailable
         );
         fixture(
             "print('gpg: selecting card failed: No such device', file=sys.stderr); sys.exit(2)",
         );
         assert_eq!(
             check_card_status(&executable, 0).connection,
-            YubiConnection::NotDetected
+            CardConnection::NotDetected
         );
         fixture("print('gpg: OpenPGP card is locked', file=sys.stderr); sys.exit(2)");
         assert_eq!(
             check_card_status(&executable, 0).connection,
-            YubiConnection::Busy
+            CardConnection::Busy
         );
         fixture("print('gpg: No reader found', file=sys.stderr); sys.exit(2)");
         assert_eq!(
             check_card_status(&executable, 0).connection,
-            YubiConnection::NoReader
+            CardConnection::NoReader
         );
         fixture(
             "print(\"gpg: can't connect to the agent: IPC connect call failed\", file=sys.stderr); sys.exit(2)",
         );
         assert_eq!(
             check_card_status(&executable, 0).connection,
-            YubiConnection::Unavailable
+            CardConnection::Unavailable
         );
         fixture("sys.stderr.write('x'*100000); sys.exit(2)");
         assert_eq!(
             check_card_status(&executable, 0).connection,
-            YubiConnection::Unavailable
+            CardConnection::Unavailable
         );
         fs::remove_dir_all(root).unwrap();
     }

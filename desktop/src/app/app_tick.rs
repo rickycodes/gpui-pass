@@ -34,8 +34,8 @@ impl PassApp {
             cx.notify();
         }
         if !self.skips_external_services() {
-            self.capture_yubikey_status(cx);
-            self.poll_yubikey_connection(cx);
+            self.capture_card_status(cx);
+            self.poll_card_connection(cx);
         }
         if let Some(result) = self
             .state

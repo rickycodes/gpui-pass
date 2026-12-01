@@ -86,7 +86,7 @@ impl PassApp {
                 )
             })
             .when(
-                self.state.yubikey_connection == YubiConnection::Connected,
+                self.state.card_connection == CardConnection::Connected,
                 |header| {
                     header.child(
                         self.state

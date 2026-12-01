@@ -45,8 +45,8 @@ impl PassApp {
         if !app.skips_external_services() {
             app.start_card_watcher();
             app.start_usb_card_watcher(cx);
-            if app.state.yubikey_check.is_none() {
-                app.start_yubikey_check();
+            if app.state.card_check.is_none() {
+                app.start_card_check();
             }
         }
         cx.spawn(async move |entity, cx| {
@@ -82,7 +82,7 @@ impl PassApp {
             || self.state.saving.is_some()
             || self.state.load.is_some()
             || self.state.device_verification.running()
-            || self.state.yubikey_check.is_some()
+            || self.state.card_check.is_some()
             || self.state.yubikey_info_check.is_some()
             || self.state.card_probe_retry_at.is_some()
         {

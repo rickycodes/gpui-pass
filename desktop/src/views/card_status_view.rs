@@ -1,4 +1,4 @@
-use super::yubikey_detection::{YubiOperation, yubikey_product_image};
+use super::card_detection::{CardOperation, yubikey_product_image};
 use super::*;
 
 fn card_event_title(event: CardEvent) -> String {
@@ -40,12 +40,12 @@ fn yubi_info_row(theme: &Theme, title: String, detail: impl Into<SharedString>) 
         )
 }
 
-fn yubi_operation_label(operation: YubiOperation) -> String {
+fn card_operation_label(operation: CardOperation) -> String {
     match operation {
-        YubiOperation::Reveal => i18n::text("reveal-entry"),
-        YubiOperation::Copy => i18n::text("copy-entry"),
-        YubiOperation::SaveEdited => i18n::text("save-edited-entry"),
-        YubiOperation::SaveGenerated => i18n::text("save-generated-entry"),
+        CardOperation::Reveal => i18n::text("reveal-entry"),
+        CardOperation::Copy => i18n::text("copy-entry"),
+        CardOperation::SaveEdited => i18n::text("save-edited-entry"),
+        CardOperation::SaveGenerated => i18n::text("save-generated-entry"),
     }
 }
 
@@ -61,7 +61,7 @@ impl PassApp {
             || self.state.copy_pending.is_some()
             || self.state.saving.is_some()
             || self.state.yubikey_info_check.is_some()
-            || self.state.yubikey_check.is_some()
+            || self.state.card_check.is_some()
         {
             self.state.device_verification.busy();
         } else if let Some(usb) = self
@@ -87,8 +87,8 @@ impl PassApp {
         cx.notify();
     }
 
-    pub(super) fn yubikey_view(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let latest = self.state.yubikey_history.front().copied();
+    pub(super) fn card_status_view(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let latest = self.state.card_history.front().copied();
         let is_yubikey = self
             .state
             .usb_reader_details
@@ -97,7 +97,7 @@ impl PassApp {
             || self.state.yubikey_info.is_some()
             || self
                 .state
-                .yubikey_details
+                .card_details
                 .as_ref()
                 .and_then(|details| details.manufacturer.as_ref())
                 .is_some_and(|manufacturer| manufacturer.eq_ignore_ascii_case("Yubico"));
@@ -265,7 +265,7 @@ impl PassApp {
                 }
             }
         }
-        if let Some(details) = &self.state.yubikey_details {
+        if let Some(details) = &self.state.card_details {
             rows = rows.child(yubi_info_row(
                 &self.state.theme,
                 i18n::text("smartcard-application"),
@@ -317,8 +317,8 @@ impl PassApp {
                     .child(rows),
             );
         }
-        if self.state.yubikey_connection == YubiConnection::Connected
-            && self.state.yubikey_details.is_none()
+        if self.state.card_connection == CardConnection::Connected
+            && self.state.card_details.is_none()
         {
             page = page.child(
                 div()
@@ -326,7 +326,7 @@ impl PassApp {
                     .text_size(px(12.))
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(
-                        if self.state.yubikey_check.is_some()
+                        if self.state.card_check.is_some()
                             || self.state.card_detail_retry_at.is_some()
                             || self.state.card_probe_retry_at.is_some()
                         {
@@ -346,7 +346,7 @@ impl PassApp {
                     .child({
                         let mut args = FluentArgs::new();
                         args.set("event", card_event_title(record.observation.event));
-                        args.set("operation", yubi_operation_label(record.operation));
+                        args.set("operation", card_operation_label(record.operation));
                         i18n::text_with_args("smartcard-recent-activity", &args)
                     }),
             );

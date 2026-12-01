@@ -1,7 +1,7 @@
 use super::*;
 
 impl PassApp {
-    pub(crate) fn capture_yubikey_status(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn capture_card_status(&mut self, cx: &mut Context<Self>) {
         let observation = self
             .state
             .reveal
@@ -10,23 +10,23 @@ impl PassApp {
                 request
                     .progress
                     .card_observation()
-                    .map(|observation| (observation, YubiOperation::Reveal))
+                    .map(|observation| (observation, CardOperation::Reveal))
             })
             .or_else(|| {
                 self.state.copy_pending.as_ref().and_then(|pending| {
                     pending
                         .progress
                         .card_observation()
-                        .map(|observation| (observation, YubiOperation::Copy))
+                        .map(|observation| (observation, CardOperation::Copy))
                 })
             })
             .or_else(|| {
                 self.state.saving.as_ref().and_then(|save| {
                     save.progress.card_observation().map(|observation| {
                         let operation = if save.kind == SaveKind::Edit {
-                            YubiOperation::SaveEdited
+                            CardOperation::SaveEdited
                         } else {
-                            YubiOperation::SaveGenerated
+                            CardOperation::SaveGenerated
                         };
                         (observation, operation)
                     })
@@ -37,17 +37,17 @@ impl PassApp {
         };
         if self
             .state
-            .last_yubikey_observation
+            .last_card_observation
             .is_some_and(|last| observation.observed_at <= last)
         {
             return;
         }
-        self.state.last_yubikey_observation = Some(observation.observed_at);
-        self.state.yubikey_history.push_front(YubiRecord {
+        self.state.last_card_observation = Some(observation.observed_at);
+        self.state.card_history.push_front(CardRecord {
             observation,
             operation,
         });
-        self.state.yubikey_history.truncate(12);
+        self.state.card_history.truncate(12);
         cx.notify();
     }
 }

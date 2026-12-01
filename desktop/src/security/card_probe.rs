@@ -19,7 +19,7 @@ pub(crate) fn check_card_status(executable: &std::path::Path, probe_id: u64) -> 
         .spawn()
     else {
         return CardProbeResult {
-            connection: YubiConnection::Unavailable,
+            connection: CardConnection::Unavailable,
             details: None,
         };
     };
@@ -51,7 +51,7 @@ pub(crate) fn check_card_status(executable: &std::path::Path, probe_id: u64) -> 
     let combined_output = format!("{stdout}\n{stderr}");
     if let ParsedCardStatus::Detected(details) = parse_card_status(&combined_output) {
         return CardProbeResult {
-            connection: YubiConnection::Connected,
+            connection: CardConnection::Connected,
             details: Some(details),
         };
     }
@@ -63,7 +63,7 @@ pub(crate) fn check_card_status(executable: &std::path::Path, probe_id: u64) -> 
     }
     if output.status.success() {
         return CardProbeResult {
-            connection: YubiConnection::NotDetected,
+            connection: CardConnection::NotDetected,
             details: None,
         };
     }
@@ -89,11 +89,11 @@ pub(crate) fn check_card_status(executable: &std::path::Path, probe_id: u64) -> 
         || diagnostic.contains("can't connect to the agent")
         || diagnostic.contains("cannot connect to the agent")
     {
-        YubiConnection::Unavailable
+        CardConnection::Unavailable
     } else if diagnostic.contains("busy") || diagnostic.contains("locked") {
-        YubiConnection::Busy
+        CardConnection::Busy
     } else if diagnostic.contains("no reader") || diagnostic.contains("reader not found") {
-        YubiConnection::NoReader
+        CardConnection::NoReader
     } else if [
         "no such device",
         "no card",
@@ -104,9 +104,9 @@ pub(crate) fn check_card_status(executable: &std::path::Path, probe_id: u64) -> 
     .iter()
     .any(|message| diagnostic.contains(message))
     {
-        YubiConnection::NotDetected
+        CardConnection::NotDetected
     } else {
-        YubiConnection::Unavailable
+        CardConnection::Unavailable
     };
     CardProbeResult {
         connection,
@@ -114,18 +114,18 @@ pub(crate) fn check_card_status(executable: &std::path::Path, probe_id: u64) -> 
     }
 }
 
-fn classify_process_error(kind: std::io::ErrorKind) -> YubiConnection {
+fn classify_process_error(kind: std::io::ErrorKind) -> CardConnection {
     match kind {
-        std::io::ErrorKind::TimedOut => YubiConnection::Busy,
-        _ => YubiConnection::Unavailable,
+        std::io::ErrorKind::TimedOut => CardConnection::Busy,
+        _ => CardConnection::Unavailable,
     }
 }
 
 // GnuPG documents CARDCTRL values 3–6 in doc/DETAILS. CARDCTRL 4 is
 // ambiguous in current GnuPG source: it is also emitted for generic SERIALNO
 // failures, so leave it to the diagnostic fallback.
-fn card_control_connection(stderr: &str) -> Option<YubiConnection> {
-    let mut connection: Option<YubiConnection> = None;
+fn card_control_connection(stderr: &str) -> Option<CardConnection> {
+    let mut connection: Option<CardConnection> = None;
     for line in stderr.lines() {
         let Some(record) = line.strip_prefix("[GNUPG:] CARDCTRL ") else {
             continue;
@@ -134,9 +134,9 @@ fn card_control_connection(stderr: &str) -> Option<YubiConnection> {
             continue;
         };
         let status = match code {
-            "3" => Some(YubiConnection::Connected),
-            "5" => Some(YubiConnection::NoReader),
-            "6" => Some(YubiConnection::Unavailable),
+            "3" => Some(CardConnection::Connected),
+            "5" => Some(CardConnection::NoReader),
+            "6" => Some(CardConnection::Unavailable),
             _ => None,
         };
         let Some(status) = status else {
@@ -158,14 +158,14 @@ mod tests {
     fn only_gpg_timeouts_are_classified_as_busy() {
         assert_eq!(
             classify_process_error(std::io::ErrorKind::TimedOut),
-            YubiConnection::Busy
+            CardConnection::Busy
         );
         for kind in [
             std::io::ErrorKind::Other,
             std::io::ErrorKind::PermissionDenied,
             std::io::ErrorKind::Unsupported,
         ] {
-            assert_eq!(classify_process_error(kind), YubiConnection::Unavailable);
+            assert_eq!(classify_process_error(kind), CardConnection::Unavailable);
         }
     }
 }

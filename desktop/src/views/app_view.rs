@@ -13,7 +13,7 @@ impl Render for PassApp {
         } else if self.state.navigation.composer_open() {
             self.composer_view(window, cx)
         } else if self.state.navigation.page() == Page::CardDetails {
-            self.yubikey_view(cx)
+            self.card_status_view(cx)
         } else {
             div()
                 .flex()
