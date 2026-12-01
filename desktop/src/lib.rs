@@ -370,7 +370,7 @@ mod card_detection_tests {
 
     #[cfg(unix)]
     #[test]
-    fn status_query_rescans_and_classifies_status_codes_and_diagnostics() {
+    fn status_query_detects_generic_openpgp_card_and_classifies_status_codes() {
         use std::{fs, os::unix::fs::PermissionsExt};
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -386,10 +386,15 @@ mod card_detection_tests {
             fs::write(&executable, format!("#!/usr/bin/python3\nimport sys\nassert sys.argv[-2:] == ['--card-status', 'all']\n{body}\n")).unwrap();
             fs::set_permissions(&executable, fs::Permissions::from_mode(0o700)).unwrap();
         };
-        fixture("print('Reader:Fixture:\\nversion:0304:')");
+        fixture(
+            "print('Reader:Fixture:\\napplication type: OpenPGP\\nversion:0304:\\nvendor:0000:Generic Card Co:')",
+        );
         let result = check_card_status(&executable, 0);
         assert_eq!(result.connection, YubiConnection::Connected);
-        assert_eq!(result.details.unwrap().reader.as_deref(), Some("Fixture"));
+        let details = result.details.unwrap();
+        assert_eq!(details.reader.as_deref(), Some("Fixture"));
+        assert_eq!(details.application, "OpenPGP");
+        assert_eq!(details.manufacturer.as_deref(), Some("Generic Card Co"));
         fixture("sys.exit(0)");
         let result = check_card_status(&executable, 0);
         assert_eq!(result.connection, YubiConnection::NotDetected);
