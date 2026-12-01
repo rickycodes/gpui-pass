@@ -61,16 +61,7 @@ impl PassApp {
                         if line.contains("DEVINFO_STATUS") {
                             ready = true;
                             let _ = sender.send(CardWatchEvent::Ready);
-                            let words = line.split_whitespace().collect::<Vec<_>>();
-                            let present = words
-                                .iter()
-                                .position(|word| *word == "DEVINFO_STATUS")
-                                .and_then(|index| words.get(index + 1))
-                                .and_then(|status| match *status {
-                                    "new" => Some(true),
-                                    "removal" => Some(false),
-                                    _ => None,
-                                });
+                            let present = card_presence_from_watcher_line(&line);
                             let _ = sender.send(CardWatchEvent::Status(present));
                         }
                         if line.starts_with("ERR ") {
@@ -151,4 +142,36 @@ impl PassApp {
 
     #[cfg(not(target_os = "linux"))]
     pub(crate) fn start_usb_card_watcher(&mut self, _cx: &mut Context<Self>) {}
+}
+
+fn card_presence_from_watcher_line(line: &str) -> Option<bool> {
+    line.split_whitespace()
+        .skip_while(|word| *word != "DEVINFO_STATUS")
+        .nth(1)
+        .and_then(|status| match status {
+            "new" => Some(true),
+            "removal" => Some(false),
+            _ => None,
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::card_presence_from_watcher_line;
+
+    #[test]
+    fn gpg_watcher_reports_single_card_insertion_and_removal() {
+        assert_eq!(
+            card_presence_from_watcher_line("SCD DEVINFO_STATUS new"),
+            Some(true)
+        );
+        assert_eq!(
+            card_presence_from_watcher_line("SCD DEVINFO_STATUS removal"),
+            Some(false)
+        );
+        assert_eq!(
+            card_presence_from_watcher_line("SCD DEVINFO_STATUS unknown"),
+            None
+        );
+    }
 }
