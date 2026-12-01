@@ -259,6 +259,9 @@ These are exploratory and not current targets:
 
 - Extract read-only USB/udev CCID detection into a standalone FOSS crate after checking existing Rust crates and defining a useful, narrow API. It must not open PC/SC or take over GnuPG card access.
 - Search decrypted entry contents, only with clear opt-in behavior and a reviewed secret-lifetime model.
+- Support GnuPG/pass and Age/Passage as distinct store backends, selected when
+  opening or creating a store. Preserve each format's file and recipient
+  conventions; treat migration between them as a separate, explicit workflow.
 
 ## v1 scope boundaries
 
