@@ -51,7 +51,7 @@ impl PassApp {
         }
         if present {
             self.state.card_detail_retry_at = None;
-            self.state.usb_reader_details = usb_reader_for_card(None, true);
+            self.state.usb_reader_details = usb_reader_for_yubikey(None);
         } else {
             self.state.device_verification.invalidate();
             self.state.usb_reader_details = None;

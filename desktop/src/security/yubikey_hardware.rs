@@ -1,3 +1,4 @@
+use super::card_hardware::connected_ccid_usb_readers;
 use super::*;
 
 pub(crate) fn yubikey_product_image(device_type: Option<&str>) -> Option<Arc<Image>> {
@@ -65,63 +66,8 @@ pub(crate) fn query_yubikey_info(probe_id: u64) -> YubiKeyInfo {
     info
 }
 
-pub(crate) fn usb_reader_for_card(reader: Option<&str>, yubico: bool) -> Option<UsbReaderDetails> {
-    let reader = normalize_usb_label(reader.unwrap_or_default());
-    let devices = std::fs::read_dir("/sys/bus/usb/devices").ok()?;
-    let mut readers = Vec::new();
-    for entry in devices.flatten() {
-        let path = entry.path();
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        let Some((bus, port)) = name.split_once('-') else {
-            continue;
-        };
-        if bus.is_empty() || port.is_empty() {
-            continue;
-        }
-
-        if !is_ccid_usb_device(&path) {
-            continue;
-        }
-
-        let vendor_id = std::fs::read_to_string(path.join("idVendor"))
-            .ok()
-            .and_then(|value| u16::from_str_radix(value.trim(), 16).ok());
-        let product_id = std::fs::read_to_string(path.join("idProduct"))
-            .ok()
-            .and_then(|value| u16::from_str_radix(value.trim(), 16).ok());
-        let (Some(vendor_id), Some(product_id)) = (vendor_id, product_id) else {
-            continue;
-        };
-        let product = std::fs::read_to_string(path.join("product")).unwrap_or_default();
-        let product = safe_card_text(product.trim());
-        let manufacturer = std::fs::read_to_string(path.join("manufacturer")).unwrap_or_default();
-        let manufacturer = safe_card_text(manufacturer.trim());
-        let display_name = if manufacturer.is_empty()
-            || normalize_usb_label(&product).starts_with(&normalize_usb_label(&manufacturer))
-        {
-            product.clone()
-        } else {
-            format!("{manufacturer} {product}")
-        };
-        let normalized_product = normalize_usb_label(&product);
-        let normalized_display_name = normalize_usb_label(&display_name);
-        let reader_match = !reader.is_empty()
-            && normalized_product.len() >= 4
-            && (reader.contains(&normalized_product) || reader.contains(&normalized_display_name));
-        let location = format!("Bus {bus} · port {port}");
-        readers.push((
-            UsbReaderDetails {
-                product: display_name,
-                vendor_id,
-                product_id,
-                location,
-            },
-            reader_match,
-        ));
-    }
-
+pub(crate) fn usb_reader_for_yubikey(reader: Option<&str>) -> Option<UsbReaderDetails> {
+    let mut readers = connected_ccid_usb_readers(reader);
     let mut matching = readers
         .iter()
         .filter(|(_, reader_match)| *reader_match)
@@ -131,15 +77,13 @@ pub(crate) fn usb_reader_for_card(reader: Option<&str>, yubico: bool) -> Option<
         return matching.pop().cloned();
     }
 
-    if yubico {
-        let mut yubico_readers = readers
-            .iter()
-            .filter(|(details, _)| details.vendor_id == 0x1050)
-            .map(|(details, _)| details)
-            .collect::<Vec<_>>();
-        if yubico_readers.len() == 1 {
-            return yubico_readers.pop().cloned();
-        }
+    let mut yubico_readers = readers
+        .iter()
+        .filter(|(details, _)| details.vendor_id == 0x1050)
+        .map(|(details, _)| details)
+        .collect::<Vec<_>>();
+    if yubico_readers.len() == 1 {
+        return yubico_readers.pop().cloned();
     }
 
     if readers.len() == 1 {
@@ -147,14 +91,4 @@ pub(crate) fn usb_reader_for_card(reader: Option<&str>, yubico: bool) -> Option<
     }
 
     None
-}
-
-pub(crate) fn is_ccid_usb_device(path: &std::path::Path) -> bool {
-    let Ok(interfaces) = std::fs::read_dir(path) else {
-        return false;
-    };
-    interfaces.flatten().any(|interface| {
-        std::fs::read_to_string(interface.path().join("bInterfaceClass"))
-            .is_ok_and(|class| class.trim().eq_ignore_ascii_case("0b"))
-    })
 }
