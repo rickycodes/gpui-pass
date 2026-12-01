@@ -117,13 +117,7 @@ impl PassApp {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(8.))
-                            .child(self.state.theme.page_title(i18n::text("smartcard-status"))),
-                    )
+                    .child(self.state.theme.page_title(i18n::text("smartcard-status")))
                     .child(
                         div()
                             .flex()
