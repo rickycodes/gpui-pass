@@ -97,7 +97,7 @@ class AttestationTests(unittest.TestCase):
         descriptor = types.SimpleNamespace(vid=0x1234, pid=0x0406)
         with patch("fido2.hid.list_descriptors", return_value=[descriptor]), \
                 patch("fido2.hid.open_connection") as opened:
-            self.assertEqual(HELPER["run"](0x0406, b"roots", b"intermediates"), "unavailable")
+            self.assertEqual(HELPER["run"](0x0406, b"roots", b"intermediates"), "not_detected")
             opened.assert_not_called()
 
 
