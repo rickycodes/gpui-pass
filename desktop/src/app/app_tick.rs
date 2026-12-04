@@ -88,6 +88,7 @@ impl PassApp {
             }
             cx.notify();
         }
+        self.poll_store_changes(cx);
         if let Some(result) = self
             .state
             .reveal

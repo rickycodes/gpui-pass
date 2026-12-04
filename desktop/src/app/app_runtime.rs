@@ -117,6 +117,8 @@ impl PassApp {
         if self.state.onboarding.is_some() {
             return;
         }
+        self.state.store_change_scan = None;
+        self.state.store_change_scan_at = None;
         self.cancel_edit(cx);
         self.state.confirming_delete = None;
         if self.state.load.is_some() {

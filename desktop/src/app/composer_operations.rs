@@ -201,6 +201,7 @@ impl PassApp {
                 "Your text stays in memory until GnuPG encrypts it."
             },
         );
+        self.invalidate_store_change_scan();
         self.state.saving = Some(PendingSave::start(kind, status, move |cancel, progress| {
             if pass_default && revision.is_none() {
                 let secret = gpg.generate_pass_default_entry(&store, &entry, cancel, progress)?;

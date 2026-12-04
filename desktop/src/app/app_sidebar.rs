@@ -17,6 +17,15 @@ impl FolderTree {
     }
 }
 
+pub(super) fn matching_entry_indices(entries: &[Entry], query: &str) -> Vec<usize> {
+    let terms: Vec<_> = query.split_whitespace().map(str::to_lowercase).collect();
+    entries
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entry)| entry.matches_terms(&terms).then_some(index))
+        .collect()
+}
+
 impl PassApp {
     pub(crate) fn filter(&mut self, cx: &mut Context<Self>) {
         self.state.sidebar_scroll.cancel();
@@ -29,19 +38,7 @@ impl PassApp {
         self.state.copy_pending = None;
         self.state.reveal = None;
         self.clear_message();
-        let terms: Vec<_> = self
-            .state
-            .query
-            .split_whitespace()
-            .map(str::to_lowercase)
-            .collect();
-        self.state.filtered = self
-            .state
-            .entries
-            .iter()
-            .enumerate()
-            .filter_map(|(i, entry)| entry.matches_terms(&terms).then_some(i))
-            .collect();
+        self.state.filtered = matching_entry_indices(&self.state.entries, &self.state.query);
         let first = self
             .state
             .filtered
@@ -103,7 +100,7 @@ impl PassApp {
         }
     }
 
-    fn rebuild_sidebar_rows(&mut self) {
+    pub(super) fn rebuild_sidebar_rows(&mut self) {
         let mut tree = FolderTree::default();
         for index in &self.state.filtered {
             Self::insert_entry(&mut tree, &self.state.entries[*index], *index);

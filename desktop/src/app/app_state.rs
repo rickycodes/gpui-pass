@@ -16,6 +16,10 @@ pub(super) struct OnboardingState {
     pub(super) path: PathBuf,
     pub(super) preview: bool,
 }
+pub(crate) struct StoreChangeSnapshot {
+    pub(crate) entries: Vec<Entry>,
+    pub(crate) selected_revision: Option<(Entry, Option<EntryRevision>)>,
+}
 
 pub(crate) struct AppState {
     // Store and entry browsing.
@@ -53,6 +57,8 @@ pub(crate) struct AppState {
     pub(super) preview_store_load: bool,
     pub(super) loading_demo: bool,
     pub(super) load: Option<Receiver<LoadedStore>>,
+    pub(super) store_change_scan: Option<Receiver<Result<StoreChangeSnapshot, Error>>>,
+    pub(super) store_change_scan_at: Option<Instant>,
     pub(super) store_picker_open: bool,
     pub(super) persist_path_on_open: Option<PathBuf>,
     pub(super) onboarding: Option<OnboardingState>,
@@ -175,6 +181,8 @@ impl AppState {
             loading_demo: options.loading_demo,
             preview_store_load: false,
             load: None,
+            store_change_scan: None,
+            store_change_scan_at: None,
             store_picker_open: false,
             persist_path_on_open: None,
             onboarding: None,

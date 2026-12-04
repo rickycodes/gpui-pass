@@ -138,6 +138,7 @@ impl PassApp {
             "Preparing entry update",
             "The updated content stays in memory until GnuPG encrypts it.",
         );
+        self.invalidate_store_change_scan();
         self.state.saving = Some(PendingSave::start(
             SaveKind::Edit,
             status,
@@ -156,6 +157,7 @@ impl PassApp {
         let Some(entry) = self.state.confirming_delete.take() else {
             return;
         };
+        self.invalidate_store_change_scan();
         let result = self
             .state
             .store

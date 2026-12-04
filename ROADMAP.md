@@ -40,6 +40,8 @@ Implemented:
 - Initialize a new pass-compatible store from existing GPG recipient IDs through
   one onboarding surface. Missing stores open onboarding; valid stores bypass it.
   The same flow is available as a non-destructive `--onboarding-demo` preview.
+- Detect external store changes, refresh the entry list without losing selection,
+  and hide a revealed secret or flag an edit conflict when its ciphertext changes.
 
 ## v1.0.0 verification record
 
@@ -205,7 +207,6 @@ QR payloads, QR import/scanning, OTP-specific parsing, and QR export to files.
 
 - Move and duplicate entries, with recipient-policy-aware re-encryption.
 - Complete the Fluent migration and add maintained translations.
-- Awareness of external store changes.
 - Folder navigation refinements such as expand/collapse all and
   breadcrumbs for deeply nested paths.
 - Search refinements such as fuzzy matching, full-path matching, and

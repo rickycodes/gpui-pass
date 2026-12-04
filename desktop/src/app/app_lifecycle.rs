@@ -8,3 +8,5 @@ mod app_runtime;
 mod app_sidebar;
 #[path = "app_tick.rs"]
 mod app_tick;
+#[path = "store_changes.rs"]
+mod store_changes;
