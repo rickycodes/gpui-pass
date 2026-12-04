@@ -7,7 +7,7 @@ impl PassApp {
         } else {
             CardConnection::NotDetected
         };
-        if self.state.usb_yubikey_present != Some(true) {
+        if self.state.yubikey_usb_watcher.present != Some(true) {
             self.state.card_refresh.observe(present);
         }
         if self.state.card_connection != connection {
@@ -37,11 +37,11 @@ impl PassApp {
     ) {
         let identity_changed = self.state.card_refresh.observe_usb_devices(&devices);
         let present = !devices.is_empty();
-        let previous = self.state.usb_yubikey_present;
+        let previous = self.state.yubikey_usb_watcher.present;
         if previous == Some(present) && !identity_changed {
             return;
         }
-        self.state.usb_yubikey_present = Some(present);
+        self.state.yubikey_usb_watcher.present = Some(present);
         trace!(
             "card.presence source=usb present={present} generation={}",
             self.state.card_refresh.generation()
@@ -78,17 +78,19 @@ impl PassApp {
             // event cannot leave an unplugged key marked as connected.
             if self
                 .state
-                .usb_last_scan
+                .yubikey_usb_watcher
+                .last_scan
                 .is_none_or(|last| last.elapsed() >= USB_PRESENCE_SCAN_INTERVAL)
             {
-                self.state.usb_last_scan = Some(Instant::now());
+                self.state.yubikey_usb_watcher.last_scan = Some(Instant::now());
                 let devices = connected_yubikey_usb_paths();
                 self.apply_yubikey_usb_devices(devices, cx);
             }
         }
         let usb_events = self
             .state
-            .usb_card_watcher
+            .yubikey_usb_watcher
+            .watcher
             .as_ref()
             .map(|watcher| watcher.events.try_iter().collect::<Vec<_>>())
             .unwrap_or_default();
@@ -99,8 +101,9 @@ impl PassApp {
                 }
                 UsbCardEvent::Failed => {
                     trace!("watcher.failed kind=usb");
-                    self.state.usb_card_watcher = None;
-                    self.state.usb_watcher_retry_at = Some(Instant::now() + Duration::from_secs(2));
+                    self.state.yubikey_usb_watcher.watcher = None;
+                    self.state.yubikey_usb_watcher.retry_at =
+                        Some(Instant::now() + Duration::from_secs(2));
                 }
             }
         }
@@ -124,29 +127,30 @@ impl PassApp {
         }
         let watch_events = self
             .state
-            .card_watcher
+            .gpg_card_watcher
+            .watcher
             .as_ref()
             .map(|watcher| watcher.events.try_iter().collect::<Vec<_>>())
             .unwrap_or_default();
         for event in watch_events {
             match event {
                 CardWatchEvent::Ready => {
-                    if self.state.card_watcher_supported != Some(true) {
+                    if self.state.gpg_card_watcher.supported != Some(true) {
                         trace!("watcher.ready kind=gpg");
                     }
-                    self.state.card_watcher_supported = Some(true);
+                    self.state.gpg_card_watcher.supported = Some(true);
                 }
                 CardWatchEvent::Status(present) => {
                     trace!(
                         "card.presence source=gpg present={present:?} usb_present={:?}",
-                        self.state.usb_yubikey_present
+                        self.state.yubikey_usb_watcher.present
                     );
-                    self.state.card_watcher_supported = Some(true);
+                    self.state.gpg_card_watcher.supported = Some(true);
                     if let Some(present) = present {
                         // A live USB event is authoritative for a YubiKey's physical
                         // presence; scdaemon can report a stale removal during reconnect.
-                        if present || self.state.usb_yubikey_present != Some(true) {
-                            if present && self.state.usb_yubikey_present == Some(true) {
+                        if present || self.state.yubikey_usb_watcher.present != Some(true) {
+                            if present && self.state.yubikey_usb_watcher.present == Some(true) {
                                 self.state.card_refresh.identity_changed();
                                 self.clear_cached_card_identity(cx);
                             }
@@ -163,9 +167,9 @@ impl PassApp {
                 }
                 CardWatchEvent::Failed => {
                     trace!("watcher.failed kind=gpg");
-                    self.state.card_watcher_supported = Some(false);
-                    self.state.card_watcher = None;
-                    self.state.card_watcher_retry_at =
+                    self.state.gpg_card_watcher.supported = Some(false);
+                    self.state.gpg_card_watcher.watcher = None;
+                    self.state.gpg_card_watcher.retry_at =
                         Some(Instant::now() + Duration::from_secs(2));
                 }
             }
@@ -178,7 +182,7 @@ impl PassApp {
         {
             self.state.yubikey_info_check = None;
             if let ProbeResult::Current(info) = completion {
-                if self.state.usb_yubikey_present == Some(true)
+                if self.state.yubikey_usb_watcher.present == Some(true)
                     && self.state.yubikey_info.as_ref() != Some(&info)
                 {
                     self.state.yubikey_info = Some(info);
@@ -214,18 +218,20 @@ impl PassApp {
                 }
             }
         }
-        if self.state.card_watcher.is_none()
+        if self.state.gpg_card_watcher.watcher.is_none()
             && self
                 .state
-                .card_watcher_retry_at
+                .gpg_card_watcher
+                .retry_at
                 .is_some_and(|retry_at| retry_at <= Instant::now())
         {
             self.start_card_watcher();
         }
-        if self.state.usb_card_watcher.is_none()
+        if self.state.yubikey_usb_watcher.watcher.is_none()
             && self
                 .state
-                .usb_watcher_retry_at
+                .yubikey_usb_watcher
+                .retry_at
                 .is_some_and(|retry_at| retry_at <= Instant::now())
         {
             self.start_usb_card_watcher(cx);
@@ -246,7 +252,7 @@ impl PassApp {
             self.state.card_probe_retry_at = None;
             self.start_card_check();
         }
-        if self.state.usb_yubikey_present == Some(true)
+        if self.state.yubikey_usb_watcher.present == Some(true)
             && self.state.card_details.is_none()
             && self.state.card_check.is_none()
             && self
@@ -260,11 +266,11 @@ impl PassApp {
         // Linux uses udev for YubiKey hotplug. Avoid repeated GnuPG status
         // probes when the persistent GnuPG watcher is disabled.
         #[cfg(not(target_os = "linux"))]
-        if self.state.card_watcher_supported != Some(true)
+        if self.state.gpg_card_watcher.supported != Some(true)
             && self.state.card_check.is_none()
             && self.state.yubikey_info_check.is_none()
-            && !(self.state.usb_card_watcher.is_some()
-                && self.state.usb_yubikey_present == Some(true))
+            && !(self.state.yubikey_usb_watcher.watcher.is_some()
+                && self.state.yubikey_usb_watcher.present == Some(true))
             && self
                 .state
                 .card_last_checked

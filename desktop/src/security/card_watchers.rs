@@ -26,14 +26,14 @@ impl PassApp {
             .stderr(Stdio::null())
             .spawn()
         else {
-            self.state.card_watcher_supported = Some(false);
-            self.state.card_watcher_retry_at = Some(Instant::now() + Duration::from_secs(2));
+            self.state.gpg_card_watcher.supported = Some(false);
+            self.state.gpg_card_watcher.retry_at = Some(Instant::now() + Duration::from_secs(2));
             return;
         };
         let Some(stdout) = child.stdout.take() else {
             let _ = child.kill();
-            self.state.card_watcher_supported = Some(false);
-            self.state.card_watcher_retry_at = Some(Instant::now() + Duration::from_secs(2));
+            self.state.gpg_card_watcher.supported = Some(false);
+            self.state.gpg_card_watcher.retry_at = Some(Instant::now() + Duration::from_secs(2));
             return;
         };
 
@@ -83,8 +83,8 @@ impl PassApp {
                 let _ = child.wait();
             }
         });
-        self.state.card_watcher = Some(CardWatcher { child, events });
-        self.state.card_watcher_retry_at = None;
+        self.state.gpg_card_watcher.watcher = Some(CardWatcher { child, events });
+        self.state.gpg_card_watcher.retry_at = None;
     }
 
     #[cfg(target_os = "linux")]
@@ -96,12 +96,12 @@ impl PassApp {
             .stderr(Stdio::null())
             .spawn()
         else {
-            self.state.usb_watcher_retry_at = Some(Instant::now() + Duration::from_secs(2));
+            self.state.yubikey_usb_watcher.retry_at = Some(Instant::now() + Duration::from_secs(2));
             return;
         };
         let Some(stdout) = child.stdout.take() else {
             let _ = child.kill();
-            self.state.usb_watcher_retry_at = Some(Instant::now() + Duration::from_secs(2));
+            self.state.yubikey_usb_watcher.retry_at = Some(Instant::now() + Duration::from_secs(2));
             return;
         };
 
@@ -136,8 +136,8 @@ impl PassApp {
                 let _ = child.wait();
             }
         });
-        self.state.usb_card_watcher = Some(UsbCardWatcher { child, events });
-        self.state.usb_watcher_retry_at = None;
+        self.state.yubikey_usb_watcher.watcher = Some(UsbCardWatcher { child, events });
+        self.state.yubikey_usb_watcher.retry_at = None;
     }
 
     #[cfg(not(target_os = "linux"))]

@@ -57,7 +57,7 @@ impl PassApp {
             || self.state.saving.is_some()
             || self.state.yubikey_info.is_some()
             || self.state.yubikey_info_check.is_some()
-            || self.state.usb_yubikey_present != Some(true)
+            || self.state.yubikey_usb_watcher.present != Some(true)
             || !self
                 .state
                 .usb_reader_details
@@ -81,7 +81,7 @@ impl PassApp {
             result.connection,
             result.details.is_some()
         );
-        if self.state.usb_yubikey_present == Some(true)
+        if self.state.yubikey_usb_watcher.present == Some(true)
             && (result.connection != CardConnection::Connected || result.details.is_none())
         {
             // A miss during enumeration does not invalidate physical presence or

@@ -89,8 +89,8 @@ impl PassApp {
         {
             constants::ACTIVE_POLL_INTERVAL
         } else if cfg!(target_os = "linux")
-            || self.state.card_watcher.is_some()
-            || self.state.usb_card_watcher.is_some()
+            || self.state.gpg_card_watcher.watcher.is_some()
+            || self.state.yubikey_usb_watcher.watcher.is_some()
         {
             // Drain hotplug events promptly and reconcile USB presence even if
             // a watcher stays alive without delivering a removal notification.

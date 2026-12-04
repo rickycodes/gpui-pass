@@ -112,6 +112,21 @@ impl StoreChangeState {
     }
 }
 
+#[derive(Default)]
+pub(super) struct GpgCardWatcherState {
+    pub(super) watcher: Option<CardWatcher>,
+    pub(super) supported: Option<bool>,
+    pub(super) retry_at: Option<Instant>,
+}
+
+#[derive(Default)]
+pub(super) struct YubiKeyUsbWatcherState {
+    pub(super) watcher: Option<UsbCardWatcher>,
+    pub(super) retry_at: Option<Instant>,
+    pub(super) present: Option<bool>,
+    pub(super) last_scan: Option<Instant>,
+}
+
 pub(crate) struct AppState {
     // Store and entry browsing.
     pub(super) theme: Theme,
@@ -180,15 +195,10 @@ pub(crate) struct AppState {
     pub(super) device_verification: DeviceVerification,
     pub(super) verification_state_seen: VerificationState,
     pub(super) verification_notification_until: Option<Instant>,
-    pub(super) card_watcher: Option<CardWatcher>,
-    pub(super) card_watcher_supported: Option<bool>,
-    pub(super) card_watcher_retry_at: Option<Instant>,
+    pub(super) gpg_card_watcher: GpgCardWatcherState,
     pub(super) card_refresh_pending: bool,
     pub(super) card_poll_paused: bool,
-    pub(super) usb_card_watcher: Option<UsbCardWatcher>,
-    pub(super) usb_watcher_retry_at: Option<Instant>,
-    pub(super) usb_yubikey_present: Option<bool>,
-    pub(super) usb_last_scan: Option<Instant>,
+    pub(super) yubikey_usb_watcher: YubiKeyUsbWatcherState,
     // Entry editing and transient UI notifications.
     pub(super) editing_entry: bool,
     pub(super) editor_layout: Option<entry_editor::TextLayout>,
@@ -284,15 +294,10 @@ impl AppState {
             device_verification: DeviceVerification::default(),
             verification_state_seen: VerificationState::Idle,
             verification_notification_until: None,
-            card_watcher: None,
-            card_watcher_supported: None,
-            card_watcher_retry_at: None,
+            gpg_card_watcher: GpgCardWatcherState::default(),
             card_refresh_pending: false,
             card_poll_paused: false,
-            usb_card_watcher: None,
-            usb_watcher_retry_at: None,
-            usb_yubikey_present: None,
-            usb_last_scan: None,
+            yubikey_usb_watcher: YubiKeyUsbWatcherState::default(),
             editing_entry: false,
             editor_layout: None,
             edit_conflict: false,
