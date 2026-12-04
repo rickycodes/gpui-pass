@@ -97,7 +97,7 @@ impl PassApp {
             constants::ACTIVE_POLL_INTERVAL
         } else if self.state.session.revealed(Instant::now()).is_some()
             || self.state.clipboard.active()
-            || self.state.message_until.is_some()
+            || self.state.notification.is_some()
         {
             constants::UI_TIMER_INTERVAL
         } else {

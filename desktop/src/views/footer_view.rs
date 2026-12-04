@@ -2,11 +2,11 @@ use super::*;
 
 impl PassApp {
     pub(super) fn footer(&self, cx: &mut Context<Self>) -> Div {
-        if let Some(message) = &self.state.message {
+        if let Some(notification) = &self.state.notification {
             notification_bar(
                 &self.state.theme,
-                message.clone(),
-                self.state.message_is_error,
+                notification.message.clone(),
+                notification.kind == NotificationKind::Error,
             )
         } else if let Some(status) = self.state.operation_status() {
             notification_bar(

@@ -86,7 +86,10 @@ mod theme;
 mod titlebar_view;
 #[path = "ui/window_control_glyph.rs"]
 mod window_control_glyph;
-use app_state::{AppState, SidebarRow, StoreChangeSnapshot, StoreChangeWatcher};
+use app_state::{
+    AppState, NotificationKind, SidebarRow, StoreChangeSnapshot, StoreChangeWatcher,
+    TransientNotification,
+};
 use card_detection::{
     CardConnection, CardDetails, CardProbeResult, CardRecord, CardWatcher, UsbCardWatcher,
     UsbReaderDetails, YubiKeyInfo,

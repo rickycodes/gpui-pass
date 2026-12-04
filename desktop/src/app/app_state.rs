@@ -20,6 +20,17 @@ pub(crate) struct StoreChangeSnapshot {
     pub(crate) entries: Vec<Entry>,
     pub(crate) selected_revision: Option<(Entry, Option<EntryRevision>)>,
 }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum NotificationKind {
+    Info,
+    Error,
+}
+pub(super) struct TransientNotification {
+    pub(super) message: String,
+    pub(super) kind: NotificationKind,
+    pub(super) expires_at: Instant,
+}
 pub(crate) struct StoreChangeWatcher {
     pub(crate) _watcher: notify::RecommendedWatcher,
     pub(crate) events: Receiver<()>,
@@ -128,9 +139,7 @@ pub(crate) struct AppState {
     pub(super) edit_conflict: bool,
     pub(super) revealed_revision: Option<EntryRevision>,
     pub(super) edit_revision: Option<EntryRevision>,
-    pub(super) message: Option<String>,
-    pub(super) message_is_error: bool,
-    pub(super) message_until: Option<Instant>,
+    pub(super) notification: Option<TransientNotification>,
     pub(super) seconds: u64,
     pub(super) last_operation_status: Option<OperationStatus>,
 }
@@ -251,9 +260,7 @@ impl AppState {
             edit_conflict: false,
             revealed_revision: None,
             edit_revision: None,
-            message: None,
-            message_is_error: false,
-            message_until: None,
+            notification: None,
             seconds: 0,
             last_operation_status: None,
         }

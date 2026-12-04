@@ -144,16 +144,16 @@ impl PassApp {
             }
             cx.notify();
         }
+        let now = Instant::now();
         if self
             .state
-            .message_until
-            .is_some_and(|until| Instant::now() >= until)
+            .notification
+            .as_ref()
+            .is_some_and(|notification| now >= notification.expires_at)
         {
-            self.state.message = None;
-            self.state.message_until = None;
+            self.state.notification = None;
             cx.notify();
         }
-        let now = Instant::now();
         let clipboard_seconds = self.state.clipboard.remaining_seconds(now);
         // Wayland ignores clipboard writes from unfocused windows; retain the lease until focus returns.
         if self.state.active && self.state.clipboard_seconds != clipboard_seconds {
@@ -252,20 +252,22 @@ impl PassApp {
     }
 
     pub(crate) fn set_message(&mut self, message: String) {
-        self.state.message = Some(message);
-        self.state.message_is_error = false;
-        self.state.message_until = Some(Instant::now() + constants::NOTIFICATION_TIMEOUT);
+        self.set_notification(message, NotificationKind::Info);
     }
 
     pub(crate) fn set_error(&mut self, message: String) {
-        self.state.message = Some(message);
-        self.state.message_is_error = true;
-        self.state.message_until = Some(Instant::now() + constants::NOTIFICATION_TIMEOUT);
+        self.set_notification(message, NotificationKind::Error);
+    }
+
+    fn set_notification(&mut self, message: String, kind: NotificationKind) {
+        self.state.notification = Some(TransientNotification {
+            message,
+            kind,
+            expires_at: Instant::now() + constants::NOTIFICATION_TIMEOUT,
+        });
     }
 
     pub(crate) fn clear_message(&mut self) {
-        self.state.message = None;
-        self.state.message_is_error = false;
-        self.state.message_until = None;
+        self.state.notification = None;
     }
 }
