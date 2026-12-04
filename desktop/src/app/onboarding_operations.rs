@@ -23,16 +23,10 @@ fn initialize_store(
 impl PassApp {
     pub(super) fn open_onboarding(&mut self, path: PathBuf, preview: bool, cx: &mut Context<Self>) {
         self.clear_create_entry();
-        self.state.onboarding = Some(OnboardingState { path, preview });
-        self.state.onboarding_pending = None;
-        self.state.onboarding_recipient_pending = None;
-        self.state.onboarding_recipient_edited = false;
-        self.state.onboarding_recipient_choices.clear();
-        self.state.onboarding_recipient_picker_open = false;
-        self.state.onboarding_recipient_picker_bounds = None;
+        let mut onboarding = OnboardingState::new(path, preview);
         if preview {
             if self.state.onboarding_demo {
-                self.state.onboarding_recipient_choices = (1..=10)
+                onboarding.recipient_choices = (1..=10)
                     .map(|index| {
                         let email = format!("key{index}@example.invalid");
                         recipient_suggestion::RecipientChoice {
@@ -54,56 +48,59 @@ impl PassApp {
                 let choices = recipient_suggestion::discover_recipients(&executable);
                 let _ = sender.send(choices);
             });
-            self.state.onboarding_recipient_pending = Some(receiver);
+            onboarding.recipient_pending = Some(receiver);
         }
+        self.state.onboarding = Some(onboarding);
         self.clear_message();
         cx.notify();
     }
 
     pub(super) fn poll_onboarding_recipient(&mut self, cx: &mut Context<Self>) {
-        let Some(choices) = self
-            .state
-            .onboarding_recipient_pending
-            .as_ref()
-            .and_then(|receiver| receiver.try_recv().ok())
+        let Some((choices, pending, edited)) =
+            self.state.onboarding.as_mut().and_then(|onboarding| {
+                let choices = onboarding.recipient_pending.as_ref()?.try_recv().ok()?;
+                onboarding.recipient_pending = None;
+                Some((
+                    choices,
+                    onboarding.pending.is_some(),
+                    onboarding.recipient_edited,
+                ))
+            })
         else {
             return;
         };
-        self.state.onboarding_recipient_pending = None;
-        if self.state.onboarding.is_none()
-            || self.state.onboarding_pending.is_some()
-            || choices.is_empty()
-        {
+        if pending || choices.is_empty() {
             return;
         }
         if let Some(email) = recipient_suggestion::single_email_suggestion(&choices) {
-            if !self.state.onboarding_recipient_edited {
+            if !edited {
                 self.replace_custom_entry_name(None, email, cx);
             }
-        } else {
-            self.state.onboarding_recipient_choices = choices;
+        } else if let Some(onboarding) = self.state.onboarding.as_mut() {
+            onboarding.recipient_choices = choices;
             cx.notify();
         }
     }
 
     pub(super) fn select_onboarding_recipient(&mut self, index: usize, cx: &mut Context<Self>) {
-        if self.state.onboarding_pending.is_some() {
-            return;
-        }
         let Some(fingerprint) = self
             .state
-            .onboarding_recipient_choices
-            .get(index)
+            .onboarding
+            .as_ref()
+            .filter(|onboarding| onboarding.pending.is_none())
+            .and_then(|onboarding| onboarding.recipient_choices.get(index))
             .map(|choice| choice.fingerprint.clone())
         else {
             return;
         };
-        self.state.onboarding_recipient_picker_open = false;
+        if let Some(onboarding) = self.state.onboarding.as_mut() {
+            onboarding.recipient_picker_open = false;
+        }
         self.replace_custom_entry_name(None, &fingerprint, cx);
     }
+
     pub(super) fn finish_onboarding_preview(&mut self, cx: &mut Context<Self>) {
         self.state.onboarding = None;
-        self.state.onboarding_pending = None;
         self.state.onboarding_demo = false;
         self.state.demo = true;
         self.state.demo_empty_store = true;
@@ -113,13 +110,20 @@ impl PassApp {
     }
 
     pub(super) fn initialize_onboarding(&mut self, cx: &mut Context<Self>) {
-        if self.state.onboarding_pending.is_some() || self.state.store_picker_open {
+        if self.state.store_picker_open
+            || self
+                .state
+                .onboarding
+                .as_ref()
+                .is_none_or(|onboarding| onboarding.pending.is_some())
+        {
             return;
         }
         let Some(onboarding) = self.state.onboarding.as_ref() else {
             return;
         };
         let preview = onboarding.preview;
+        let path = onboarding.path.clone();
         let recipients: Vec<_> = self
             .state
             .custom_entry_name
@@ -135,9 +139,10 @@ impl PassApp {
             self.finish_onboarding_preview(cx);
             return;
         }
-        self.state.onboarding_recipient_pending = None;
-        self.state.onboarding_recipient_choices.clear();
-        let path = onboarding.path.clone();
+        if let Some(onboarding) = self.state.onboarding.as_mut() {
+            onboarding.recipient_pending = None;
+            onboarding.recipient_choices.clear();
+        }
         let executable = self.state.gpg.clone();
         let (sender, receiver) = mpsc::sync_channel(1);
         std::thread::spawn(move || {
@@ -148,28 +153,29 @@ impl PassApp {
             let _ = sender.send(result);
         });
         self.clear_message();
-        self.state.onboarding_pending = Some(receiver);
+        self.state
+            .onboarding
+            .as_mut()
+            .expect("onboarding remains active")
+            .pending = Some(receiver);
         cx.notify();
     }
 
     pub(super) fn poll_onboarding(&mut self, cx: &mut Context<Self>) {
-        let Some(result) = self
-            .state
-            .onboarding_pending
-            .as_ref()
-            .and_then(|receiver| receiver.try_recv().ok())
-        else {
+        let Some(result) = self.state.onboarding.as_mut().and_then(|onboarding| {
+            let result = onboarding.pending.as_ref()?.try_recv().ok()?;
+            onboarding.pending = None;
+            Some(result)
+        }) else {
             return;
         };
-        self.state.onboarding_pending = None;
         match result {
             Ok(()) => {
                 let path = self
                     .state
                     .onboarding
-                    .as_ref()
-                    .map(|onboarding| onboarding.path.clone());
-                self.state.onboarding = None;
+                    .take()
+                    .map(|onboarding| onboarding.path);
                 self.state.custom_entry_name.clear();
                 self.state.custom_entry_name_input.reset();
                 self.state.path = path.clone();

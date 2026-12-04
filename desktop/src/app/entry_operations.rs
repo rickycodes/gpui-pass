@@ -380,7 +380,6 @@ impl PassApp {
         }
         self.state.load = None;
         self.state.onboarding = None;
-        self.state.onboarding_pending = None;
         self.clear_create_entry();
         self.state.onboarding_demo = false;
         self.state.demo = false;
@@ -392,7 +391,13 @@ impl PassApp {
     }
 
     pub(super) fn open_store(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.state.saving.is_some() || self.state.onboarding_pending.is_some() {
+        if self.state.saving.is_some()
+            || self
+                .state
+                .onboarding
+                .as_ref()
+                .is_some_and(|onboarding| onboarding.pending.is_some())
+        {
             return;
         }
         let preview = self
@@ -409,7 +414,12 @@ impl PassApp {
     }
 
     pub(super) fn choose_store_location(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.state.onboarding.is_none() || self.state.onboarding_pending.is_some() {
+        if self
+            .state
+            .onboarding
+            .as_ref()
+            .is_none_or(|onboarding| onboarding.pending.is_some())
+        {
             return;
         }
         self.pick_store_folder("choose-store-location", window, cx, |app, path, cx| {

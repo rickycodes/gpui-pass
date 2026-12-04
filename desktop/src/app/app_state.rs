@@ -48,6 +48,28 @@ impl TextInputState {
 pub(super) struct OnboardingState {
     pub(super) path: PathBuf,
     pub(super) preview: bool,
+    pub(super) pending: Option<Receiver<OnboardingResult>>,
+    pub(super) recipient_pending:
+        Option<Receiver<Vec<crate::recipient_suggestion::RecipientChoice>>>,
+    pub(super) recipient_choices: Vec<crate::recipient_suggestion::RecipientChoice>,
+    pub(super) recipient_picker_open: bool,
+    pub(super) recipient_picker_bounds: Option<Bounds<gpui::Pixels>>,
+    pub(super) recipient_edited: bool,
+}
+
+impl OnboardingState {
+    pub(super) fn new(path: PathBuf, preview: bool) -> Self {
+        Self {
+            path,
+            preview,
+            pending: None,
+            recipient_pending: None,
+            recipient_choices: Vec::new(),
+            recipient_picker_open: false,
+            recipient_picker_bounds: None,
+            recipient_edited: false,
+        }
+    }
 }
 pub(crate) struct StoreChangeSnapshot {
     pub(crate) entries: Vec<Entry>,
@@ -126,13 +148,6 @@ pub(crate) struct AppState {
     pub(super) store_picker_open: bool,
     pub(super) persist_path_on_open: Option<PathBuf>,
     pub(super) onboarding: Option<OnboardingState>,
-    pub(super) onboarding_pending: Option<Receiver<OnboardingResult>>,
-    pub(super) onboarding_recipient_pending:
-        Option<Receiver<Vec<crate::recipient_suggestion::RecipientChoice>>>,
-    pub(super) onboarding_recipient_choices: Vec<crate::recipient_suggestion::RecipientChoice>,
-    pub(super) onboarding_recipient_picker_open: bool,
-    pub(super) onboarding_recipient_picker_bounds: Option<Bounds<gpui::Pixels>>,
-    pub(super) onboarding_recipient_edited: bool,
     pub(super) reveal: Option<(RevealRequest, Receiver<VersionedSecretResult>)>,
     pub(super) copy_pending: Option<PendingCopy>,
     pub(super) clipboard: ClipboardState,
@@ -239,12 +254,6 @@ impl AppState {
             store_picker_open: false,
             persist_path_on_open: None,
             onboarding: None,
-            onboarding_pending: None,
-            onboarding_recipient_pending: None,
-            onboarding_recipient_choices: Vec::new(),
-            onboarding_recipient_picker_open: false,
-            onboarding_recipient_picker_bounds: None,
-            onboarding_recipient_edited: false,
             reveal: None,
             copy_pending: None,
             clipboard: ClipboardState::default(),

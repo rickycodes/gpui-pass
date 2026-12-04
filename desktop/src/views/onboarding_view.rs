@@ -9,7 +9,7 @@ impl PassApp {
         let Some(onboarding) = self.state.onboarding.as_ref() else {
             return div().into_any_element();
         };
-        let pending = self.state.onboarding_pending.is_some();
+        let pending = onboarding.pending.is_some();
         let preview = onboarding.preview;
         let initialize_label = if pending {
             i18n::text("initializing")
@@ -17,9 +17,9 @@ impl PassApp {
             i18n::text("initialize-store")
         };
         let recipient_hint = i18n::text("gpg-recipient-setup-hint");
-        let choices_open = self.state.onboarding_recipient_picker_open;
-        let choice_count = self.state.onboarding_recipient_choices.len();
-        let picker_bounds = self.state.onboarding_recipient_picker_bounds;
+        let choices_open = onboarding.recipient_picker_open;
+        let choice_count = onboarding.recipient_choices.len();
+        let picker_bounds = onboarding.recipient_picker_bounds;
         let picker_width = picker_bounds.map_or(px(596.), |bounds| bounds.size.width);
         let recipient_picker_label = if choices_open {
             i18n::text("gpg-recipient-hide-choices")
@@ -35,8 +35,9 @@ impl PassApp {
             .button("onboarding-recipient-picker", recipient_picker_label, false)
             .w(px(260.))
             .on_click(cx.listener(|app, _, _, cx| {
-                app.state.onboarding_recipient_picker_open =
-                    !app.state.onboarding_recipient_picker_open;
+                if let Some(onboarding) = app.state.onboarding.as_mut() {
+                    onboarding.recipient_picker_open = !onboarding.recipient_picker_open;
+                }
                 cx.notify();
                 cx.stop_propagation();
             }));
@@ -52,8 +53,10 @@ impl PassApp {
                     |_, _, _| (),
                     move |bounds, (), _, cx| {
                         picker_entity.update(cx, |app, cx| {
-                            if app.state.onboarding_recipient_picker_bounds != Some(bounds) {
-                                app.state.onboarding_recipient_picker_bounds = Some(bounds);
+                            if let Some(onboarding) = app.state.onboarding.as_mut()
+                                && onboarding.recipient_picker_bounds != Some(bounds)
+                            {
+                                onboarding.recipient_picker_bounds = Some(bounds);
                                 cx.notify();
                             }
                         });
@@ -75,7 +78,7 @@ impl PassApp {
             .border_color(rgb(self.state.theme.colors.border))
             .bg(rgb(self.state.theme.colors.surface));
         if choices_open {
-            for (index, choice) in self.state.onboarding_recipient_choices.iter().enumerate() {
+            for (index, choice) in onboarding.recipient_choices.iter().enumerate() {
                 let label = choice.label.clone();
                 let fingerprint = choice.fingerprint.clone();
                 let hover_color = self.state.theme.colors.hover;
@@ -222,8 +225,10 @@ impl PassApp {
         div()
             .id("onboarding-window")
             .on_click(cx.listener(|app, _, _, cx| {
-                if app.state.onboarding_recipient_picker_open {
-                    app.state.onboarding_recipient_picker_open = false;
+                if let Some(onboarding) = app.state.onboarding.as_mut()
+                    && onboarding.recipient_picker_open
+                {
+                    onboarding.recipient_picker_open = false;
                     cx.notify();
                 }
             }))

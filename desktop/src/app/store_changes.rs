@@ -50,7 +50,6 @@ impl PassApp {
             || self.state.confirming_delete.is_some()
             || self.state.confirming_overwrite.is_some()
             || self.state.onboarding.is_some()
-            || self.state.onboarding_pending.is_some()
         {
             return;
         }
