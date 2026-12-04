@@ -78,6 +78,11 @@ pub(super) struct EntryEditState {
     pub(super) conflict: bool,
     pub(super) revision: Option<EntryRevision>,
 }
+
+pub(super) enum PendingConfirmation {
+    Delete(Entry),
+    Overwrite(OverwriteConfirmation),
+}
 pub(crate) struct StoreChangeSnapshot {
     pub(crate) entries: Vec<Entry>,
     pub(crate) selected_revision: Option<(Entry, Option<EntryRevision>)>,
@@ -229,8 +234,7 @@ pub(crate) struct AppState {
     pub(super) custom_entry_name: String,
     pub(super) custom_entry_name_input: TextInputState,
     pub(super) navigation: Navigation,
-    pub(super) confirming_delete: Option<Entry>,
-    pub(super) confirming_overwrite: Option<OverwriteConfirmation>,
+    pub(super) pending_confirmation: Option<PendingConfirmation>,
     pub(super) saving: Option<PendingSave>,
     // Hardware detection and device verification.
     pub(super) card_status: CardStatusState,
@@ -260,6 +264,16 @@ impl AppState {
                     .map(|copy| copy.progress.snapshot())
             })
             .or_else(|| self.saving.as_ref().map(|save| save.progress.snapshot()))
+    }
+
+    pub(super) fn clear_delete_confirmation(&mut self) {
+        if self
+            .pending_confirmation
+            .as_ref()
+            .is_some_and(|confirmation| matches!(confirmation, PendingConfirmation::Delete(_)))
+        {
+            self.pending_confirmation = None;
+        }
     }
 
     pub(super) fn new(
@@ -317,8 +331,7 @@ impl AppState {
             custom_entry_name: String::new(),
             custom_entry_name_input: TextInputState::default(),
             navigation: Navigation::default(),
-            confirming_delete: None,
-            confirming_overwrite: None,
+            pending_confirmation: None,
             saving: None,
             card_status: CardStatusState::default(),
             yubikey_status: YubiKeyStatusState::default(),

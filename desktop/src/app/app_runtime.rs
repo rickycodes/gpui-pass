@@ -119,7 +119,7 @@ impl PassApp {
         }
         self.state.store_changes.reset();
         self.cancel_edit(cx);
-        self.state.confirming_delete = None;
+        self.state.clear_delete_confirmation();
         if self.state.load.is_some() {
             return;
         }

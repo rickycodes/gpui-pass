@@ -77,8 +77,7 @@ pub(super) fn bind_actions(view: Div, cx: &mut Context<PassApp>) -> Div {
         }))
         .on_action(cx.listener(|app, _: &Reveal, window, cx| {
             if !app.state.navigation.composer_open()
-                && app.state.confirming_delete.is_none()
-                && app.state.confirming_overwrite.is_none()
+                && app.state.pending_confirmation.is_none()
                 && !app.state.composer_content_focus.is_focused(window)
                 && !app.state.custom_entry_name_focus.is_focused(window)
             {
@@ -158,8 +157,7 @@ pub(super) fn bind_actions(view: Div, cx: &mut Context<PassApp>) -> Div {
                 && !app.state.entry_edit.editing
                 && !app.state.composer_content_focus.is_focused(window)
                 && !app.state.custom_entry_name_focus.is_focused(window)
-                && app.state.confirming_delete.is_none()
-                && app.state.confirming_overwrite.is_none()
+                && app.state.pending_confirmation.is_none()
             {
                 app.copy_selected(cx);
             }

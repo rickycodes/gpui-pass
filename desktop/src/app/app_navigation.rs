@@ -43,11 +43,7 @@ impl PassApp {
     }
 
     pub(crate) fn hide(&mut self, cx: &mut Context<Self>) {
-        if self.state.confirming_overwrite.take().is_some() {
-            cx.notify();
-            return;
-        }
-        if self.state.confirming_delete.take().is_some() {
+        if self.state.pending_confirmation.take().is_some() {
             cx.notify();
             return;
         }

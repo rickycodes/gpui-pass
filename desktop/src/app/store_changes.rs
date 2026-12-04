@@ -47,8 +47,7 @@ impl PassApp {
             || self.state.copy_pending.is_some()
             || self.state.load.is_some()
             || self.state.store_picker_open
-            || self.state.confirming_delete.is_some()
-            || self.state.confirming_overwrite.is_some()
+            || self.state.pending_confirmation.is_some()
             || self.state.onboarding.is_some()
         {
             return;

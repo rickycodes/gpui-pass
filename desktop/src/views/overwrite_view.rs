@@ -2,7 +2,9 @@ use super::*;
 
 impl PassApp {
     pub(super) fn overwrite_confirmation_view(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let Some(pending) = &self.state.confirming_overwrite else {
+        let Some(PendingConfirmation::Overwrite(pending)) =
+            self.state.pending_confirmation.as_ref()
+        else {
             return div().into_any_element();
         };
         div()
@@ -56,7 +58,7 @@ impl PassApp {
                                     .theme
                                     .button("cancel-overwrite", i18n::text("cancel"), false)
                                     .on_click(cx.listener(|app, _, _, cx| {
-                                        app.state.confirming_overwrite = None;
+                                        app.state.pending_confirmation = None;
                                         cx.notify();
                                     })),
                             )

@@ -26,13 +26,13 @@ impl PassApp {
     }
 
     pub(super) fn request_delete(&mut self, cx: &mut Context<Self>) {
-        if self.state.saving.is_some() {
+        if self.state.saving.is_some() || self.state.pending_confirmation.is_some() {
             return;
         }
         if let Some(entry) = self.state.session.selected().cloned() {
             self.state.session.hide();
             self.state.reveal = None;
-            self.state.confirming_delete = Some(entry);
+            self.state.pending_confirmation = Some(PendingConfirmation::Delete(entry));
             cx.notify();
         }
     }
@@ -148,7 +148,8 @@ impl PassApp {
     }
 
     pub(super) fn confirm_delete(&mut self, cx: &mut Context<Self>) {
-        let Some(entry) = self.state.confirming_delete.take() else {
+        let Some(PendingConfirmation::Delete(entry)) = self.state.pending_confirmation.take()
+        else {
             return;
         };
         self.invalidate_store_change_scan();
@@ -171,7 +172,8 @@ impl PassApp {
     }
 
     pub(super) fn delete_confirmation_view(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let Some(entry) = &self.state.confirming_delete else {
+        let Some(PendingConfirmation::Delete(entry)) = self.state.pending_confirmation.as_ref()
+        else {
             return div().into_any_element();
         };
         div()
@@ -219,7 +221,7 @@ impl PassApp {
                                     .theme
                                     .button("cancel-delete", i18n::text("cancel"), false)
                                     .on_click(cx.listener(|app, _, _, cx| {
-                                        app.state.confirming_delete = None;
+                                        app.state.pending_confirmation = None;
                                         cx.notify();
                                     })),
                             )

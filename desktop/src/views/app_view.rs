@@ -43,12 +43,22 @@ impl Render for PassApp {
         )
         .child(main_content)
         .child(footer)
-        .when(self.state.confirming_delete.is_some(), |view| {
-            view.child(self.delete_confirmation_view(cx))
-        })
-        .when(self.state.confirming_overwrite.is_some(), |view| {
-            view.child(self.overwrite_confirmation_view(cx))
-        })
+        .when(
+            self.state
+                .pending_confirmation
+                .as_ref()
+                .is_some_and(|confirmation| matches!(confirmation, PendingConfirmation::Delete(_))),
+            |view| view.child(self.delete_confirmation_view(cx)),
+        )
+        .when(
+            self.state
+                .pending_confirmation
+                .as_ref()
+                .is_some_and(|confirmation| {
+                    matches!(confirmation, PendingConfirmation::Overwrite(_))
+                }),
+            |view| view.child(self.overwrite_confirmation_view(cx)),
+        )
         .child(resize_handle(
             "resize-top",
             ResizeEdge::Top,

@@ -96,7 +96,7 @@ impl PassApp {
     }
 
     pub(super) fn save_entry(&mut self, cx: &mut Context<Self>) {
-        if self.state.saving.is_some() {
+        if self.state.saving.is_some() || self.state.pending_confirmation.is_some() {
             return;
         }
         if self.state.demo {
@@ -126,7 +126,11 @@ impl PassApp {
         };
         match store.entry_revision(&entry) {
             Ok(revision) => {
-                self.state.confirming_overwrite = Some(OverwriteConfirmation { entry, revision });
+                self.state.pending_confirmation =
+                    Some(PendingConfirmation::Overwrite(OverwriteConfirmation {
+                        entry,
+                        revision,
+                    }));
                 cx.notify();
             }
             Err(Error::EntryNotFound) => self.start_entry_save(entry, None, cx),
@@ -223,7 +227,8 @@ impl PassApp {
     }
 
     pub(super) fn confirm_overwrite(&mut self, cx: &mut Context<Self>) {
-        let Some(pending) = self.state.confirming_overwrite.take() else {
+        let Some(PendingConfirmation::Overwrite(pending)) = self.state.pending_confirmation.take()
+        else {
             return;
         };
         self.start_entry_save(pending.entry, Some(pending.revision), cx);
