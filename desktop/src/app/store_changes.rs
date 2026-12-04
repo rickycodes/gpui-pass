@@ -278,8 +278,10 @@ mod tests {
     use super::selection_after_external_scan;
     use crate::{Entry, Options, PassApp, Store};
     use gpui::AppContext;
+    use gpui_pass_core::{EntryRevision, Secret};
     use std::path::PathBuf;
     use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+    use zeroize::Zeroizing;
 
     struct TempDirectory(PathBuf);
 
@@ -328,84 +330,182 @@ mod tests {
             .expect("watcher should report a new store file");
     }
 
-    #[gpui::test]
-    fn app_refreshes_entries_after_external_store_write(cx: &mut gpui::TestAppContext) {
-        let directory = TempDirectory::new("gpui-pass-app-store");
-        std::fs::write(directory.0.join("z-existing.gpg"), b"ciphertext").unwrap();
-        let store = Store::open(directory.0.clone()).unwrap();
-        let entries = store.entries().unwrap();
-        let selected = entries[0].clone();
-        let options = Options {
-            store: None,
-            gpg: PathBuf::from("/nonexistent/gpg"),
-            demo: true,
-            loading_demo: false,
-            onboarding_demo: false,
-        };
+    struct TestStoreApp {
+        window: gpui::WindowHandle<PassApp>,
+        selected: Entry,
+        revision: EntryRevision,
+    }
 
-        let app_window = cx.update(|cx| {
-            cx.open_window(Default::default(), move |window, cx| {
-                cx.new(|cx| PassApp::new(options, window, cx))
-            })
-            .unwrap()
-        });
-        let store_path = directory.0.clone();
-        let initial_selection = selected.clone();
-        app_window
-            .update(cx, move |app, _, cx| {
-                app.state.active = true;
-                app.state.store = Some(store);
-                app.state.entries = entries;
-                app.filter(cx);
-                assert_eq!(app.state.session.selected(), Some(&initial_selection));
-                app.start_store_change_watcher(store_path);
-            })
-            .unwrap();
+    impl TestStoreApp {
+        fn new(cx: &mut gpui::TestAppContext, directory: &TempDirectory) -> Self {
+            std::fs::write(directory.0.join("z-existing.gpg"), b"ciphertext").unwrap();
+            let store = Store::open(directory.0.clone()).unwrap();
+            let entries = store.entries().unwrap();
+            let selected = entries[0].clone();
+            let revision = store.entry_revision(&selected).unwrap();
+            let options = Options {
+                store: None,
+                gpg: PathBuf::from("/nonexistent/gpg"),
+                demo: true,
+                loading_demo: false,
+                onboarding_demo: false,
+            };
 
-        let wait_until = Instant::now() + Duration::from_secs(5);
-        let baseline_ready = loop {
-            let ready = app_window
-                .update(cx, |app, _, cx| {
-                    app.poll_store_changes(cx);
+            let window = cx.update(|cx| {
+                cx.open_window(Default::default(), move |window, cx| {
+                    cx.new(|cx| PassApp::new(options, window, cx))
+                })
+                .unwrap()
+            });
+            let store_path = directory.0.clone();
+            let initial_selection = selected.clone();
+            window
+                .update(cx, move |app, _, cx| {
+                    app.state.active = true;
+                    app.state.store = Some(store);
+                    app.state.entries = entries;
+                    app.filter(cx);
+                    assert_eq!(app.state.session.selected(), Some(&initial_selection));
+                    app.start_store_change_watcher(store_path);
+                })
+                .unwrap();
+
+            let test_app = Self {
+                window,
+                selected,
+                revision,
+            };
+            test_app.wait_until(
+                cx,
+                |app| {
                     app.state.store_change_scan.is_none()
                         && app
                             .state
                             .store_change_scan_at
                             .is_some_and(|deadline| deadline > Instant::now())
-                })
-                .unwrap();
-            if ready || Instant::now() >= wait_until {
-                break ready;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        };
-        assert!(baseline_ready, "initial store scan should finish");
+                },
+                "initial store scan should finish",
+            );
+            test_app
+        }
 
-        std::fs::write(directory.0.join("a-added.gpg"), b"ciphertext").unwrap();
-        let wait_until = Instant::now() + Duration::from_secs(5);
-        let refreshed = loop {
-            let refreshed = app_window
-                .update(cx, |app, _, cx| {
-                    app.poll_store_changes(cx);
-                    app.state.entries.len() == 2 && app.state.session.selected() == Some(&selected)
+        fn set_revealed(&self, cx: &mut gpui::TestAppContext, editing: bool) {
+            let revision = self.revision;
+            self.window
+                .update(cx, move |app, _, _| {
+                    let request = app.state.session.begin_reveal().unwrap();
+                    let secret =
+                        Secret::from_bytes(Zeroizing::new(b"original secret".to_vec())).unwrap();
+                    assert!(app.state.session.finish_reveal(
+                        &request,
+                        secret,
+                        true,
+                        Instant::now(),
+                    ));
+                    app.state.revealed_revision = Some(revision);
+                    if editing {
+                        app.state.editing_entry = true;
+                        app.state.edit_revision = Some(revision);
+                        app.state.composer_content = Zeroizing::new("unsaved edit".to_owned());
+                    }
                 })
                 .unwrap();
-            if refreshed || Instant::now() >= wait_until {
-                break refreshed;
+        }
+
+        fn wait_until(
+            &self,
+            cx: &mut gpui::TestAppContext,
+            predicate: impl Fn(&PassApp) -> bool,
+            failure: &str,
+        ) {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                let ready = self
+                    .window
+                    .update(cx, |app, _, cx| {
+                        app.poll_store_changes(cx);
+                        predicate(app)
+                    })
+                    .unwrap();
+                if ready {
+                    return;
+                }
+                assert!(Instant::now() < deadline, "{failure}");
+                std::thread::sleep(Duration::from_millis(10));
             }
-            std::thread::sleep(Duration::from_millis(10));
-        };
-        assert!(
-            refreshed,
-            "external entries should appear while preserving selection"
+        }
+
+        fn stop(&self, cx: &mut gpui::TestAppContext) {
+            self.window
+                .update(cx, |app, _, _| {
+                    app.state.store_watcher = None;
+                    app.state.store = None;
+                })
+                .unwrap();
+        }
+    }
+
+    #[gpui::test]
+    fn app_hides_revealed_secret_after_external_ciphertext_change(cx: &mut gpui::TestAppContext) {
+        let directory = TempDirectory::new("gpui-pass-app-revealed-change");
+        let app = TestStoreApp::new(cx, &directory);
+        app.set_revealed(cx, false);
+        std::fs::write(
+            directory.0.join("z-existing.gpg"),
+            b"replacement ciphertext",
+        )
+        .unwrap();
+
+        app.wait_until(
+            cx,
+            |app| {
+                app.state.session.revealed(Instant::now()).is_none()
+                    && app.state.revealed_revision.is_none()
+            },
+            "external ciphertext changes should hide the revealed secret",
         );
+        app.stop(cx);
+    }
 
-        app_window
-            .update(cx, |app, _, _| {
-                app.state.store_watcher = None;
-                app.state.store = None;
-            })
-            .unwrap();
+    #[gpui::test]
+    fn app_flags_external_change_during_edit_without_losing_text(cx: &mut gpui::TestAppContext) {
+        let directory = TempDirectory::new("gpui-pass-app-edit-conflict");
+        let app = TestStoreApp::new(cx, &directory);
+        app.set_revealed(cx, true);
+        std::fs::write(
+            directory.0.join("z-existing.gpg"),
+            b"replacement ciphertext while editing",
+        )
+        .unwrap();
+
+        app.wait_until(
+            cx,
+            |app| {
+                app.state.edit_conflict
+                    && app.state.editing_entry
+                    && app.state.composer_content.as_str() == "unsaved edit"
+                    && app.state.session.revealed(Instant::now()).is_none()
+            },
+            "external ciphertext changes should flag a conflict and preserve edits",
+        );
+        app.stop(cx);
+    }
+
+    #[gpui::test]
+    fn app_refreshes_entries_after_external_store_write(cx: &mut gpui::TestAppContext) {
+        let directory = TempDirectory::new("gpui-pass-app-store");
+        let app = TestStoreApp::new(cx, &directory);
+        std::fs::write(directory.0.join("a-added.gpg"), b"ciphertext").unwrap();
+
+        let selected = app.selected.clone();
+        app.wait_until(
+            cx,
+            move |view| {
+                view.state.entries.len() == 2 && view.state.session.selected() == Some(&selected)
+            },
+            "external entries should appear while preserving selection",
+        );
+        app.stop(cx);
     }
 
     fn entry(name: &str) -> Entry {
