@@ -32,6 +32,7 @@ pub enum Error {
     UnsupportedPlatform,
     InvalidExecutable,
     DecryptionFailed,
+    MissingSecretKey,
     Cancelled,
     TimedOut,
     SecretTooLarge,
@@ -41,6 +42,7 @@ pub enum Error {
     InvalidWordList,
     MissingRecipients,
     InvalidRecipients,
+    RecipientUnavailable,
     InvalidSigningKey,
     UnsafeLockDirectory,
     RecipientSignatureRequired,
@@ -74,6 +76,7 @@ impl fmt::Display for Error {
             Self::DecryptionFailed => {
                 "GnuPG could not decrypt this entry. Check your key or YubiKey, and your system PIN prompt."
             }
+            Self::MissingSecretKey => "GnuPG has no usable private key for this entry. Check the nearest .gpg-id and make sure its recipient key is in your keyring, or connect the smartcard that holds it.",
             Self::Cancelled => "Operation cancelled.",
             Self::TimedOut => "The operation timed out. Check the PIN prompt or YubiKey touch request, then try again.",
             Self::SecretTooLarge => "This entry exceeds the 1 MiB reveal limit.",
@@ -83,6 +86,7 @@ impl fmt::Display for Error {
             Self::InvalidWordList => "The bundled password word list is invalid.",
             Self::MissingRecipients => "No GnuPG recipients are configured for this folder.",
             Self::InvalidRecipients => "The nearest .gpg-id file is invalid or unsafe.",
+            Self::RecipientUnavailable => "GnuPG cannot use one of this folder's recipients. Check the nearest .gpg-id and make sure each recipient's public key is available, valid, and not expired or revoked.",
             Self::InvalidSigningKey => "PASSWORD_STORE_SIGNING_KEY must contain full uppercase 40-character GPG fingerprints.",
             Self::UnsafeLockDirectory => "The per-user write-lock directory is unsafe or has incorrect ownership or permissions.",
             Self::RecipientSignatureRequired => "This .gpg-id is signed. Set PASSWORD_STORE_SIGNING_KEY to trust its signing fingerprint before writing.",

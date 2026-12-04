@@ -204,7 +204,6 @@ QR payloads, QR import/scanning, OTP-specific parsing, and QR export to files.
 ### Additional after-v1 follow-ups
 
 - Move and duplicate entries, with recipient-policy-aware re-encryption.
-- Recipient and missing-key diagnostics.
 - Complete the Fluent migration and add maintained translations.
 - Awareness of external store changes.
 - Folder navigation refinements such as expand/collapse all and

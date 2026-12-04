@@ -76,7 +76,9 @@ impl Gpg {
             if let Some(status) = child.0.try_wait().map_err(|_| Error::DecryptionFailed)? {
                 // GPG can emit plaintext before detecting an integrity failure. Never publish it.
                 if !status.success() {
-                    return Err(Error::DecryptionFailed);
+                    return Err(statuses
+                        .failure()
+                        .map_or(Error::DecryptionFailed, GpgFailure::into_error));
                 }
                 if eof {
                     break;

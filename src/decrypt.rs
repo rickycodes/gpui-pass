@@ -1,7 +1,7 @@
 use crate::{
     Entry, EntryRevision, Error, GeneratorOptions, OperationProgress, Store,
     generate_memorable_password,
-    gpg_status::{CHECK_KEY, ENCRYPTING, StatusReader, UNLOCKING},
+    gpg_status::{CHECK_KEY, ENCRYPTING, GpgFailure, StatusReader, UNLOCKING},
     store::{MAX_RECIPIENTS_BYTES, RecipientPolicy},
 };
 use std::{
@@ -333,6 +333,40 @@ mod tests {
         assert!(matches!(
             worker.join().unwrap(),
             Err(Error::DecryptionFailed)
+        ));
+    }
+
+    #[test]
+    fn missing_secret_key_status_returns_actionable_failure() {
+        let (_dir, gpg, store, entry) = fake_gpg(
+            "sys.stderr.buffer.write(b'[GNUPG:] NO_SECKEY DEADBEEF12345678\\n[GNUPG:] DECRYPTION_FAILED\\n')\nsys.stderr.flush()\nsys.exit(2)",
+        );
+        assert!(matches!(
+            gpg.decrypt(&store, &entry, &Cancellation::default()),
+            Err(Error::MissingSecretKey)
+        ));
+        assert!(
+            Error::MissingSecretKey
+                .to_string()
+                .contains("nearest .gpg-id")
+        );
+    }
+
+    #[test]
+    fn unusable_recipient_status_returns_actionable_failure() {
+        let (_dir, gpg, _, _) = fake_gpg(
+            "sys.stderr.buffer.write(b'[GNUPG:] INV_RECP 1 missing@example.test\\n[GNUPG:] NO_RECP 0\\n')\nsys.stderr.flush()\nsys.exit(2)",
+        );
+        let secret = Secret::from_bytes(Zeroizing::new(b"secret".to_vec())).unwrap();
+        assert!(matches!(
+            gpg.encrypt_secret(
+                &secret,
+                &["missing@example.test".into()],
+                &Cancellation::default(),
+                &OperationProgress::new(ENCRYPTING),
+                false,
+            ),
+            Err(Error::RecipientUnavailable)
         ));
     }
 

@@ -14,20 +14,20 @@ impl Gpg {
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         let status = wait_for_child(
-            command.spawn().map_err(|_| Error::InvalidRecipients)?,
+            command.spawn().map_err(|_| Error::InvalidExecutable)?,
             self.timeout,
         )
         .map_err(|error| {
             if error.kind() == io::ErrorKind::TimedOut {
                 Error::TimedOut
             } else {
-                Error::InvalidRecipients
+                Error::RecipientUnavailable
             }
         })?;
         if status.success() {
             Ok(())
         } else {
-            Err(Error::InvalidRecipients)
+            Err(Error::RecipientUnavailable)
         }
     }
 
@@ -305,6 +305,12 @@ mod tests {
             "sys.stdout.buffer.write(b'x' * 1000000)\nsys.stderr.buffer.write(b'y' * 1000000)",
         );
         assert!(gpg.validate_recipients(&["recipient".into()]).is_ok());
+
+        let (_directory, gpg) = fake_gpg("sys.exit(2)");
+        assert!(matches!(
+            gpg.validate_recipients(&["missing@example.test".into()]),
+            Err(Error::RecipientUnavailable)
+        ));
 
         let (_directory, mut gpg) = fake_gpg("time.sleep(10)");
         gpg.timeout = Duration::from_millis(80);

@@ -1,5 +1,5 @@
 //! Allowlisted GnuPG status decoding. Raw diagnostic text never leaves this module.
-use crate::{CardEvent, OperationProgress, OperationStatus};
+use crate::{CardEvent, Error, OperationProgress, OperationStatus};
 use std::io::{self, Read};
 use zeroize::Zeroizing;
 
@@ -36,12 +36,28 @@ pub(crate) const ENCRYPTING: OperationStatus = OperationStatus::working(
     "The entry will be written only after GnuPG succeeds.",
 );
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GpgFailure {
+    MissingSecretKey,
+    RecipientUnavailable,
+}
+
+impl GpgFailure {
+    pub(crate) fn into_error(self) -> Error {
+        match self {
+            Self::MissingSecretKey => Error::MissingSecretKey,
+            Self::RecipientUnavailable => Error::RecipientUnavailable,
+        }
+    }
+}
+
 /// Fixed storage, bounded lines, and bounded reads per poll preserve cancellation responsiveness.
 pub(crate) struct StatusReader {
     line: Zeroizing<[u8; 4096]>,
     used: usize,
     discard_line: bool,
     scratch: Zeroizing<[u8; 4096]>,
+    failure: Option<GpgFailure>,
 }
 
 impl StatusReader {
@@ -51,9 +67,13 @@ impl StatusReader {
             used: 0,
             discard_line: false,
             scratch: Zeroizing::new([0; 4096]),
+            failure: None,
         }
     }
 
+    pub(crate) fn failure(&self) -> Option<GpgFailure> {
+        self.failure
+    }
     pub(crate) fn drain(
         &mut self,
         input: &mut impl Read,
@@ -81,12 +101,15 @@ impl StatusReader {
     fn push(&mut self, byte: u8, progress: &OperationProgress) {
         if byte == b'\n' {
             if !self.discard_line {
-                if let Some((status, card_event)) = decode(&self.line[..self.used]) {
+                if let Some((status, card_event, failure)) = decode(&self.line[..self.used]) {
                     if let Some(status) = status {
                         progress.update(status);
                     }
                     if let Some(event) = card_event {
                         progress.observe_card(event);
+                    }
+                    if let Some(failure) = failure {
+                        self.failure.get_or_insert(failure);
                     }
                 }
             }
@@ -106,20 +129,26 @@ impl StatusReader {
     }
 }
 
-fn decode(line: &[u8]) -> Option<(Option<OperationStatus>, Option<CardEvent>)> {
+fn decode(
+    line: &[u8],
+) -> Option<(
+    Option<OperationStatus>,
+    Option<CardEvent>,
+    Option<GpgFailure>,
+)> {
     let payload = line.strip_prefix(b"[GNUPG:] ")?;
     let mut fields = payload
         .split(|byte| byte.is_ascii_whitespace())
         .filter(|part| !part.is_empty());
     match fields.next()? {
         b"PINENTRY_LAUNCHED" if fields.next().is_some() => {
-            Some((Some(PINENTRY), Some(CardEvent::PinentryOpened)))
+            Some((Some(PINENTRY), Some(CardEvent::PinentryOpened), None))
         }
         b"CARDCTRL" => match fields.next()? {
-            b"1" => Some((Some(INSERT_CARD), Some(CardEvent::InsertionRequested))),
-            b"3" => Some((Some(UNLOCKING), Some(CardEvent::CardDetected))),
-            b"4" => Some((Some(INSERT_CARD), Some(CardEvent::NoCardAvailable))),
-            b"5" => Some((Some(INSERT_CARD), Some(CardEvent::NoReaderAvailable))),
+            b"1" => Some((Some(INSERT_CARD), Some(CardEvent::InsertionRequested), None)),
+            b"3" => Some((Some(UNLOCKING), Some(CardEvent::CardDetected), None)),
+            b"4" => Some((Some(INSERT_CARD), Some(CardEvent::NoCardAvailable), None)),
+            b"5" => Some((Some(INSERT_CARD), Some(CardEvent::NoReaderAvailable), None)),
             _ => None,
         },
         b"PROGRESS" => {
@@ -131,12 +160,21 @@ fn decode(line: &[u8]) -> Option<(Option<OperationStatus>, Option<CardEvent>)> {
                 return None;
             }
             match operation {
-                b"card_busy" => Some((Some(CARD_BUSY), Some(CardEvent::CardBusy))),
-                b"scd_locked" => Some((Some(AGENT_BUSY), Some(CardEvent::AgentBusy))),
+                b"card_busy" => Some((Some(CARD_BUSY), Some(CardEvent::CardBusy), None)),
+                b"scd_locked" => Some((Some(AGENT_BUSY), Some(CardEvent::AgentBusy), None)),
                 _ => None,
             }
         }
-        b"BEGIN_DECRYPTION" | b"DECRYPTION_OKAY" => Some((Some(DECRYPTING), None)),
+        b"BEGIN_DECRYPTION" | b"DECRYPTION_OKAY" => Some((Some(DECRYPTING), None, None)),
+        b"NO_SECKEY" if fields.next().is_some() => {
+            Some((None, None, Some(GpgFailure::MissingSecretKey)))
+        }
+        b"INV_RECP" if fields.next().is_some() && fields.next().is_some() => {
+            Some((None, None, Some(GpgFailure::RecipientUnavailable)))
+        }
+        b"NO_RECP" if fields.next().is_some() => {
+            Some((None, None, Some(GpgFailure::RecipientUnavailable)))
+        }
         _ => None,
     }
 }
@@ -197,5 +235,22 @@ mod tests {
             reader.push(byte, &progress);
         }
         assert_eq!(progress.snapshot(), UNLOCKING);
+    }
+
+    #[test]
+    fn classifies_missing_secret_and_unusable_recipient_statuses() {
+        assert_eq!(
+            decode(b"[GNUPG:] NO_SECKEY DEADBEEF12345678"),
+            Some((None, None, Some(GpgFailure::MissingSecretKey)))
+        );
+        assert_eq!(
+            decode(b"[GNUPG:] INV_RECP 1 missing@example.test"),
+            Some((None, None, Some(GpgFailure::RecipientUnavailable)))
+        );
+        assert_eq!(
+            decode(b"[GNUPG:] NO_RECP 0"),
+            Some((None, None, Some(GpgFailure::RecipientUnavailable)))
+        );
+        assert!(decode(b"[GNUPG:] NO_SECKEY").is_none());
     }
 }

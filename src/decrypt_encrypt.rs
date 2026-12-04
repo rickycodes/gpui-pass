@@ -118,7 +118,9 @@ impl Gpg {
             }
             if let Some(status) = child.0.try_wait().map_err(|_| Error::EncryptionFailed)? {
                 if !status.success() {
-                    return Err(Error::EncryptionFailed);
+                    return Err(statuses
+                        .failure()
+                        .map_or(Error::EncryptionFailed, GpgFailure::into_error));
                 }
                 if eof {
                     break;
