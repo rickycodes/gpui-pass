@@ -40,8 +40,10 @@ Implemented:
 - Initialize a new pass-compatible store from existing GPG recipient IDs through
   one onboarding surface. Missing stores open onboarding; valid stores bypass it.
   The same flow is available as a non-destructive `--onboarding-demo` preview.
-- Detect external store changes, refresh the entry list without losing selection,
-  and hide a revealed secret or flag an edit conflict when its ciphertext changes.
+- Watch stores for external changes, debounce filesystem events, and refresh the
+  entry list without losing selection. Hide revealed secrets or flag edit
+  conflicts when the selected ciphertext changes. Retain periodic recovery
+  scans and test the watcher-to-app refresh path end to end.
 
 ## v1.0.0 verification record
 

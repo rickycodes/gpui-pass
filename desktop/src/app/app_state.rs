@@ -20,6 +20,11 @@ pub(crate) struct StoreChangeSnapshot {
     pub(crate) entries: Vec<Entry>,
     pub(crate) selected_revision: Option<(Entry, Option<EntryRevision>)>,
 }
+pub(crate) struct StoreChangeWatcher {
+    pub(crate) _watcher: notify::RecommendedWatcher,
+    pub(crate) events: Receiver<()>,
+    pub(crate) failed: Arc<std::sync::atomic::AtomicBool>,
+}
 
 pub(crate) struct AppState {
     // Store and entry browsing.
@@ -59,6 +64,9 @@ pub(crate) struct AppState {
     pub(super) load: Option<Receiver<LoadedStore>>,
     pub(super) store_change_scan: Option<Receiver<Result<StoreChangeSnapshot, Error>>>,
     pub(super) store_change_scan_at: Option<Instant>,
+    pub(super) store_watcher: Option<StoreChangeWatcher>,
+    pub(super) store_change_pending_at: Option<Instant>,
+    pub(super) store_watcher_retry_at: Option<Instant>,
     pub(super) store_picker_open: bool,
     pub(super) persist_path_on_open: Option<PathBuf>,
     pub(super) onboarding: Option<OnboardingState>,
@@ -183,6 +191,9 @@ impl AppState {
             load: None,
             store_change_scan: None,
             store_change_scan_at: None,
+            store_watcher: None,
+            store_change_pending_at: None,
+            store_watcher_retry_at: None,
             store_picker_open: false,
             persist_path_on_open: None,
             onboarding: None,

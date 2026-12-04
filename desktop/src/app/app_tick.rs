@@ -49,6 +49,7 @@ impl PassApp {
             match result {
                 Ok((store, entries)) => {
                     let initialized = store.has_root_recipient_policy().unwrap_or(true);
+                    self.start_store_change_watcher(store.root().to_path_buf());
                     self.state.store = Some(store);
                     self.state.entries = entries;
                     if !initialized && self.state.entries.is_empty() {

@@ -17,9 +17,13 @@ serde = { version = "1", features = ["derive"] }
 toml = "0.8"
 fluent-bundle = "0.15"
 unic-langid = "0.9"
+notify = "=8.2.0"
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "=1.1.6", features = ["fs"] }
+
+[dev-dependencies]
+gpui = { version = "=0.2.2", features = ["test-support"] }
 
 [patch.crates-io]
 # GPUI's zed-async-tar still requires xattr 0.2; adapt its Linux errno to current libc.

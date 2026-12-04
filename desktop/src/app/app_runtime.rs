@@ -117,6 +117,9 @@ impl PassApp {
         if self.state.onboarding.is_some() {
             return;
         }
+        self.state.store_watcher = None;
+        self.state.store_change_pending_at = None;
+        self.state.store_watcher_retry_at = None;
         self.state.store_change_scan = None;
         self.state.store_change_scan_at = None;
         self.cancel_edit(cx);
