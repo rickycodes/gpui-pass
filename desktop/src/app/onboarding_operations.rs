@@ -214,12 +214,12 @@ mod tests {
 
     fn fake_gpg(path: &Path, signing_succeeds: bool) {
         let signing_body = if signing_succeeds {
-            "    sys.stdout.buffer.write(b'signature')\n    sys.exit(0)"
+            "printf signature\n        exit 0"
         } else {
-            "    sys.exit(1)"
+            "exit 1"
         };
         let script = format!(
-            "#!/usr/bin/python3\nimport sys\nif '--list-keys' in sys.argv:\n    sys.exit(0)\nif '--detach-sign' in sys.argv:\n    assert sys.stdin.buffer.read() == b'alice@example.com\\n'\n{signing_body}\nsys.exit(1)\n"
+            "#!/bin/sh\ncase \" $* \" in\n    *\" --list-keys \"*) exit 0 ;;\n    *\" --detach-sign \"*)\n        IFS= read -r recipient || exit 1\n        [ \"$recipient\" = \"alice@example.com\" ] || exit 1\n        if IFS= read -r extra; then exit 1; fi\n        {signing_body}\n        ;;\nesac\nexit 1\n"
         );
         fs::write(path, script).unwrap();
         fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
