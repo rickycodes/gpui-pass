@@ -34,17 +34,12 @@ fn create_store_change_watcher(path: &Path) -> notify::Result<StoreChangeWatcher
 
 impl PassApp {
     pub(crate) fn invalidate_store_change_scan(&mut self) {
-        self.state.store_change_scan = None;
-        self.state.store_change_scan_at = None;
+        self.state.store_changes.invalidate_scan();
     }
 
     pub(super) fn poll_store_changes(&mut self, cx: &mut Context<Self>) {
         if self.state.store.is_none() {
-            self.state.store_watcher = None;
-            self.state.store_change_pending_at = None;
-            self.state.store_watcher_retry_at = None;
-            self.state.store_change_scan = None;
-            self.state.store_change_scan_at = None;
+            self.state.store_changes.reset();
             return;
         }
         if self.state.saving.is_some()
@@ -63,24 +58,27 @@ impl PassApp {
         let now = Instant::now();
         let watcher_failed = self
             .state
-            .store_watcher
+            .store_changes
+            .watcher
             .as_ref()
             .is_some_and(|watcher| watcher.failed.load(Ordering::Acquire));
         let event = self
             .state
-            .store_watcher
+            .store_changes
+            .watcher
             .as_ref()
             .map(|watcher| watcher.events.try_recv());
         if watcher_failed || matches!(event, Some(Err(mpsc::TryRecvError::Disconnected))) {
             self.fail_store_watcher();
         } else if matches!(event, Some(Ok(()))) {
-            self.state.store_change_pending_at = Some(now + STORE_CHANGE_DEBOUNCE);
+            self.state.store_changes.pending_event_at = Some(now + STORE_CHANGE_DEBOUNCE);
         }
 
-        if self.state.store_watcher.is_none()
+        if self.state.store_changes.watcher.is_none()
             && self
                 .state
-                .store_watcher_retry_at
+                .store_changes
+                .watcher_retry_at
                 .is_some_and(|retry_at| retry_at <= now)
             && let Some(path) = self
                 .state
@@ -93,34 +91,37 @@ impl PassApp {
 
         let completion = self
             .state
-            .store_change_scan
+            .store_changes
+            .scan
             .as_ref()
             .map(|receiver| receiver.try_recv());
         match completion {
             Some(Ok(Ok(snapshot))) => {
-                self.state.store_change_scan = None;
+                self.state.store_changes.scan = None;
                 self.schedule_next_store_scan();
                 self.apply_store_change_snapshot(snapshot, cx);
             }
             Some(Ok(Err(_))) | Some(Err(mpsc::TryRecvError::Disconnected)) => {
-                self.state.store_change_scan = None;
+                self.state.store_changes.scan = None;
                 self.schedule_next_store_scan();
                 trace!("store.external_scan_failed");
             }
             Some(Err(mpsc::TryRecvError::Empty)) | None => {}
         }
 
-        if self.state.store_change_scan.is_some() || !self.state.active {
+        if self.state.store_changes.scan.is_some() || !self.state.active {
             return;
         }
         let now = Instant::now();
         let event_due = self
             .state
-            .store_change_pending_at
+            .store_changes
+            .pending_event_at
             .is_some_and(|deadline| deadline <= now);
         let recovery_due = self
             .state
-            .store_change_scan_at
+            .store_changes
+            .next_scan_at
             .is_none_or(|deadline| deadline <= now);
         if event_due || recovery_due {
             self.start_store_change_scan();
@@ -130,10 +131,10 @@ impl PassApp {
     pub(super) fn start_store_change_watcher(&mut self, path: PathBuf) {
         match create_store_change_watcher(&path) {
             Ok(watcher) => {
-                self.state.store_watcher = Some(watcher);
-                self.state.store_watcher_retry_at = None;
-                self.state.store_change_pending_at = Some(Instant::now());
-                self.state.store_change_scan_at = Some(Instant::now());
+                self.state.store_changes.watcher = Some(watcher);
+                self.state.store_changes.watcher_retry_at = None;
+                self.state.store_changes.pending_event_at = Some(Instant::now());
+                self.state.store_changes.next_scan_at = Some(Instant::now());
             }
             Err(_) => self.fail_store_watcher(),
         }
@@ -141,20 +142,20 @@ impl PassApp {
 
     fn fail_store_watcher(&mut self) {
         let now = Instant::now();
-        self.state.store_watcher = None;
-        self.state.store_watcher_retry_at = Some(now + STORE_WATCHER_RETRY_INTERVAL);
-        self.state.store_change_pending_at = Some(now);
-        self.state.store_change_scan_at = Some(now);
+        self.state.store_changes.watcher = None;
+        self.state.store_changes.watcher_retry_at = Some(now + STORE_WATCHER_RETRY_INTERVAL);
+        self.state.store_changes.pending_event_at = Some(now);
+        self.state.store_changes.next_scan_at = Some(now);
         trace!("store.watcher.failed");
     }
 
     fn schedule_next_store_scan(&mut self) {
-        let interval = if self.state.store_watcher.is_some() {
+        let interval = if self.state.store_changes.watcher.is_some() {
             STORE_CHANGE_RECOVERY_INTERVAL
         } else {
             STORE_CHANGE_FALLBACK_INTERVAL
         };
-        self.state.store_change_scan_at = Some(Instant::now() + interval);
+        self.state.store_changes.next_scan_at = Some(Instant::now() + interval);
     }
 
     fn start_store_change_scan(&mut self) {
@@ -163,9 +164,9 @@ impl PassApp {
         };
         let selected = self.state.session.selected().cloned();
         let (sender, receiver) = mpsc::sync_channel(1);
-        self.state.store_change_scan = Some(receiver);
-        self.state.store_change_scan_at = None;
-        self.state.store_change_pending_at = None;
+        self.state.store_changes.scan = Some(receiver);
+        self.state.store_changes.next_scan_at = None;
+        self.state.store_changes.pending_event_at = None;
         std::thread::spawn(move || {
             let result = store.entries().map(|entries| {
                 let selected_revision = selected.map(|entry| {
@@ -378,10 +379,11 @@ mod tests {
             test_app.wait_until(
                 cx,
                 |app| {
-                    app.state.store_change_scan.is_none()
+                    app.state.store_changes.scan.is_none()
                         && app
                             .state
-                            .store_change_scan_at
+                            .store_changes
+                            .next_scan_at
                             .is_some_and(|deadline| deadline > Instant::now())
                 },
                 "initial store scan should finish",
@@ -438,7 +440,7 @@ mod tests {
         fn stop(&self, cx: &mut gpui::TestAppContext) {
             self.window
                 .update(cx, |app, _, _| {
-                    app.state.store_watcher = None;
+                    app.state.store_changes.reset();
                     app.state.store = None;
                 })
                 .unwrap();

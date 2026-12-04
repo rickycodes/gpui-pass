@@ -70,6 +70,26 @@ pub(crate) struct StoreChangeWatcher {
     pub(crate) failed: Arc<std::sync::atomic::AtomicBool>,
 }
 
+#[derive(Default)]
+pub(super) struct StoreChangeState {
+    pub(super) scan: Option<Receiver<Result<StoreChangeSnapshot, Error>>>,
+    pub(super) next_scan_at: Option<Instant>,
+    pub(super) watcher: Option<StoreChangeWatcher>,
+    pub(super) pending_event_at: Option<Instant>,
+    pub(super) watcher_retry_at: Option<Instant>,
+}
+
+impl StoreChangeState {
+    pub(super) fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    pub(super) fn invalidate_scan(&mut self) {
+        self.scan = None;
+        self.next_scan_at = None;
+    }
+}
+
 pub(crate) struct AppState {
     // Store and entry browsing.
     pub(super) theme: Theme,
@@ -102,11 +122,7 @@ pub(crate) struct AppState {
     pub(super) preview_store_load: bool,
     pub(super) loading_demo: bool,
     pub(super) load: Option<Receiver<LoadedStore>>,
-    pub(super) store_change_scan: Option<Receiver<Result<StoreChangeSnapshot, Error>>>,
-    pub(super) store_change_scan_at: Option<Instant>,
-    pub(super) store_watcher: Option<StoreChangeWatcher>,
-    pub(super) store_change_pending_at: Option<Instant>,
-    pub(super) store_watcher_retry_at: Option<Instant>,
+    pub(super) store_changes: StoreChangeState,
     pub(super) store_picker_open: bool,
     pub(super) persist_path_on_open: Option<PathBuf>,
     pub(super) onboarding: Option<OnboardingState>,
@@ -219,11 +235,7 @@ impl AppState {
             loading_demo: options.loading_demo,
             preview_store_load: false,
             load: None,
-            store_change_scan: None,
-            store_change_scan_at: None,
-            store_watcher: None,
-            store_change_pending_at: None,
-            store_watcher_retry_at: None,
+            store_changes: StoreChangeState::default(),
             store_picker_open: false,
             persist_path_on_open: None,
             onboarding: None,
