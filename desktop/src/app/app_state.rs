@@ -127,6 +127,27 @@ pub(super) struct YubiKeyUsbWatcherState {
     pub(super) last_scan: Option<Instant>,
 }
 
+#[derive(Default)]
+pub(super) struct GpgCardProbeState {
+    pub(super) check: Option<CardProbe<CardProbeResult>>,
+    pub(super) last_checked: Option<Instant>,
+    pub(super) retry_at: Option<Instant>,
+    pub(super) detail_retry_at: Option<Instant>,
+    pub(super) refresh_pending: bool,
+}
+
+#[derive(Default)]
+pub(super) struct YubiKeyInfoProbeState {
+    pub(super) check: Option<CardProbe<YubiKeyInfo>>,
+}
+
+#[derive(Default)]
+pub(super) struct CardProbeState {
+    pub(super) gpg: GpgCardProbeState,
+    pub(super) yubikey: YubiKeyInfoProbeState,
+    pub(super) polling_paused: bool,
+}
+
 pub(crate) struct AppState {
     // Store and entry browsing.
     pub(super) theme: Theme,
@@ -184,20 +205,14 @@ pub(crate) struct AppState {
     pub(super) last_card_observation: Option<Instant>,
     pub(super) card_connection: CardConnection,
     pub(super) card_details: Option<CardDetails>,
-    pub(super) card_check: Option<CardProbe<CardProbeResult>>,
-    pub(super) card_last_checked: Option<Instant>,
     pub(super) yubikey_info: Option<YubiKeyInfo>,
-    pub(super) yubikey_info_check: Option<CardProbe<YubiKeyInfo>>,
     pub(super) usb_reader_details: Option<UsbReaderDetails>,
-    pub(super) card_detail_retry_at: Option<Instant>,
-    pub(super) card_probe_retry_at: Option<Instant>,
+    pub(super) card_probe_state: CardProbeState,
     pub(super) card_refresh: CardRefresh,
     pub(super) device_verification: DeviceVerification,
     pub(super) verification_state_seen: VerificationState,
     pub(super) verification_notification_until: Option<Instant>,
     pub(super) gpg_card_watcher: GpgCardWatcherState,
-    pub(super) card_refresh_pending: bool,
-    pub(super) card_poll_paused: bool,
     pub(super) yubikey_usb_watcher: YubiKeyUsbWatcherState,
     // Entry editing and transient UI notifications.
     pub(super) editing_entry: bool,
@@ -283,20 +298,14 @@ impl AppState {
             last_card_observation: None,
             card_connection: CardConnection::Checking,
             card_details: None,
-            card_check: None,
-            card_last_checked: None,
             yubikey_info: None,
-            yubikey_info_check: None,
             usb_reader_details: None,
-            card_detail_retry_at: None,
-            card_probe_retry_at: None,
+            card_probe_state: CardProbeState::default(),
             card_refresh: CardRefresh::default(),
             device_verification: DeviceVerification::default(),
             verification_state_seen: VerificationState::Idle,
             verification_notification_until: None,
             gpg_card_watcher: GpgCardWatcherState::default(),
-            card_refresh_pending: false,
-            card_poll_paused: false,
             yubikey_usb_watcher: YubiKeyUsbWatcherState::default(),
             editing_entry: false,
             editor_layout: None,

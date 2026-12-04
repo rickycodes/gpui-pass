@@ -19,12 +19,12 @@ impl PassApp {
             }
             cx.notify();
         }
-        if self.state.card_check.is_some()
-            || self.state.yubikey_info_check.is_some()
+        if self.state.card_probe_state.gpg.check.is_some()
+            || self.state.card_probe_state.yubikey.check.is_some()
             || self.state.reveal.is_some()
             || self.state.saving.is_some()
         {
-            self.state.card_refresh_pending = true;
+            self.state.card_probe_state.gpg.refresh_pending = true;
         } else {
             self.start_card_check();
         }
@@ -50,14 +50,14 @@ impl PassApp {
             self.clear_cached_card_identity(cx);
         }
         if present {
-            self.state.card_detail_retry_at = None;
+            self.state.card_probe_state.gpg.detail_retry_at = None;
             self.state.usb_reader_details = usb_reader_for_yubikey(None);
         } else {
             self.state.device_verification.invalidate();
             self.state.usb_reader_details = None;
             self.state.yubikey_info = None;
             // Keep tracking the old worker until it stops touching the device.
-            self.state.card_detail_retry_at = None;
+            self.state.card_probe_state.gpg.detail_retry_at = None;
         }
         self.apply_card_presence_hint(present, cx);
     }
@@ -66,7 +66,7 @@ impl PassApp {
         self.state.card_details = None;
         self.state.yubikey_info = None;
         self.state.device_verification.invalidate();
-        self.state.card_detail_retry_at = None;
+        self.state.card_probe_state.gpg.detail_retry_at = None;
         cx.notify();
     }
 
@@ -111,8 +111,8 @@ impl PassApp {
             || self.state.copy_pending.is_some()
             || self.state.saving.is_some()
             || self.state.device_verification.running();
-        if paused != self.state.card_poll_paused {
-            self.state.card_poll_paused = paused;
+        if paused != self.state.card_probe_state.polling_paused {
+            self.state.card_probe_state.polling_paused = paused;
             trace!(
                 "card.poll paused={} reveal={} saving={} verification={} details={}",
                 paused,
@@ -158,8 +158,8 @@ impl PassApp {
                         }
                     }
                     if present.is_none() {
-                        if self.state.card_check.is_some() {
-                            self.state.card_refresh_pending = true;
+                        if self.state.card_probe_state.gpg.check.is_some() {
+                            self.state.card_probe_state.gpg.refresh_pending = true;
                         } else {
                             self.start_card_check();
                         }
@@ -176,11 +176,13 @@ impl PassApp {
         }
         if let Some(completion) = self
             .state
-            .yubikey_info_check
+            .card_probe_state
+            .yubikey
+            .check
             .as_ref()
             .and_then(|probe| probe.poll(&self.state.card_refresh))
         {
-            self.state.yubikey_info_check = None;
+            self.state.card_probe_state.yubikey.check = None;
             if let ProbeResult::Current(info) = completion {
                 if self.state.yubikey_usb_watcher.present == Some(true)
                     && self.state.yubikey_info.as_ref() != Some(&info)
@@ -192,13 +194,15 @@ impl PassApp {
         }
         if let Some(completion) = self
             .state
-            .card_check
+            .card_probe_state
+            .gpg
+            .check
             .as_ref()
             .and_then(|probe| probe.poll(&self.state.card_refresh))
         {
-            self.state.card_check = None;
-            self.state.card_last_checked = Some(Instant::now());
-            self.state.card_refresh_pending = false;
+            self.state.card_probe_state.gpg.check = None;
+            self.state.card_probe_state.gpg.last_checked = Some(Instant::now());
+            self.state.card_probe_state.gpg.refresh_pending = false;
             match completion {
                 ProbeResult::Current(result) => {
                     self.state.card_refresh.probe_completed();
@@ -210,7 +214,7 @@ impl PassApp {
                 }
                 ProbeResult::Disconnected => {
                     let delay = self.state.card_refresh.disconnected_retry_delay();
-                    self.state.card_probe_retry_at = Some(Instant::now() + delay);
+                    self.state.card_probe_state.gpg.retry_at = Some(Instant::now() + delay);
                     trace!(
                         "[card-detect] Probe worker disconnected; retrying in {}ms",
                         delay.as_millis()
@@ -236,44 +240,50 @@ impl PassApp {
         {
             self.start_usb_card_watcher(cx);
         }
-        if self.state.card_check.is_none()
-            && self.state.yubikey_info_check.is_none()
-            && self.state.card_refresh_pending
+        if self.state.card_probe_state.gpg.check.is_none()
+            && self.state.card_probe_state.yubikey.check.is_none()
+            && self.state.card_probe_state.gpg.refresh_pending
         {
-            self.state.card_refresh_pending = false;
+            self.state.card_probe_state.gpg.refresh_pending = false;
             self.start_card_check();
         }
-        if self.state.card_check.is_none()
+        if self.state.card_probe_state.gpg.check.is_none()
             && self
                 .state
-                .card_probe_retry_at
+                .card_probe_state
+                .gpg
+                .retry_at
                 .is_some_and(|retry_at| retry_at <= Instant::now())
         {
-            self.state.card_probe_retry_at = None;
+            self.state.card_probe_state.gpg.retry_at = None;
             self.start_card_check();
         }
         if self.state.yubikey_usb_watcher.present == Some(true)
             && self.state.card_details.is_none()
-            && self.state.card_check.is_none()
+            && self.state.card_probe_state.gpg.check.is_none()
             && self
                 .state
-                .card_detail_retry_at
+                .card_probe_state
+                .gpg
+                .detail_retry_at
                 .is_some_and(|retry_at| retry_at <= Instant::now())
         {
-            self.state.card_detail_retry_at = None;
+            self.state.card_probe_state.gpg.detail_retry_at = None;
             self.start_card_check();
         }
         // Linux uses udev for YubiKey hotplug. Avoid repeated GnuPG status
         // probes when the persistent GnuPG watcher is disabled.
         #[cfg(not(target_os = "linux"))]
         if self.state.gpg_card_watcher.supported != Some(true)
-            && self.state.card_check.is_none()
-            && self.state.yubikey_info_check.is_none()
+            && self.state.card_probe_state.gpg.check.is_none()
+            && self.state.card_probe_state.yubikey.check.is_none()
             && !(self.state.yubikey_usb_watcher.watcher.is_some()
                 && self.state.yubikey_usb_watcher.present == Some(true))
             && self
                 .state
-                .card_last_checked
+                .card_probe_state
+                .gpg
+                .last_checked
                 .is_none_or(|last| last.elapsed() >= Duration::from_secs(3))
         {
             self.start_card_check();

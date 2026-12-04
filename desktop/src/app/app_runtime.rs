@@ -46,7 +46,7 @@ impl PassApp {
             #[cfg(not(target_os = "linux"))]
             app.start_card_watcher();
             app.start_usb_card_watcher(cx);
-            if app.state.card_check.is_none() {
+            if app.state.card_probe_state.gpg.check.is_none() {
                 app.start_card_check();
             }
         }
@@ -83,9 +83,9 @@ impl PassApp {
             || self.state.saving.is_some()
             || self.state.load.is_some()
             || self.state.device_verification.running()
-            || self.state.card_check.is_some()
-            || self.state.yubikey_info_check.is_some()
-            || self.state.card_probe_retry_at.is_some()
+            || self.state.card_probe_state.gpg.check.is_some()
+            || self.state.card_probe_state.yubikey.check.is_some()
+            || self.state.card_probe_state.gpg.retry_at.is_some()
         {
             constants::ACTIVE_POLL_INTERVAL
         } else if cfg!(target_os = "linux")

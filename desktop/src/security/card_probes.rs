@@ -4,41 +4,41 @@ impl PassApp {
     pub(crate) fn start_card_check(&mut self) {
         // A refresh request is not a physical card change. Coalesce requests
         // without making the running probe's result stale.
-        if self.state.card_check.is_some() {
+        if self.state.card_probe_state.gpg.check.is_some() {
             return;
         }
-        if self.state.yubikey_info_check.is_some()
+        if self.state.card_probe_state.yubikey.check.is_some()
             || self.state.reveal.is_some()
             || self.state.copy_pending.is_some()
             || self.state.saving.is_some()
             || self.state.device_verification.running()
         {
-            if !self.state.card_refresh_pending {
+            if !self.state.card_probe_state.gpg.refresh_pending {
                 trace!(
                     "probe.deferred ykman={} reveal={} saving={}",
-                    self.state.yubikey_info_check.is_some(),
+                    self.state.card_probe_state.yubikey.check.is_some(),
                     self.state.reveal.is_some(),
                     self.state.saving.is_some()
                 );
             }
-            self.state.card_refresh_pending = true;
+            self.state.card_probe_state.gpg.refresh_pending = true;
             return;
         }
         // Keep the initial loading state, then leave the last result on screen while the
         // background probe runs. An absent key should not flash "Checking" on every retry.
-        if self.state.card_last_checked.is_none()
+        if self.state.card_probe_state.gpg.last_checked.is_none()
             && self.state.card_connection != CardConnection::Connected
         {
             self.state.card_connection = CardConnection::Checking;
         }
         let executable = self.state.gpg.clone();
         let (sender, receiver) = mpsc::sync_channel(1);
-        self.state.card_refresh_pending = false;
-        self.state.card_detail_retry_at = None;
-        self.state.card_probe_retry_at = None;
+        self.state.card_probe_state.gpg.refresh_pending = false;
+        self.state.card_probe_state.gpg.detail_retry_at = None;
+        self.state.card_probe_state.gpg.retry_at = None;
         let probe = CardProbe::new("gpg", self.state.card_refresh.generation(), receiver);
         let probe_id = probe.id();
-        self.state.card_check = Some(probe);
+        self.state.card_probe_state.gpg.check = Some(probe);
         std::thread::spawn(move || {
             let result = check_card_status(&executable, probe_id);
             trace!(
@@ -56,7 +56,7 @@ impl PassApp {
             || self.state.copy_pending.is_some()
             || self.state.saving.is_some()
             || self.state.yubikey_info.is_some()
-            || self.state.yubikey_info_check.is_some()
+            || self.state.card_probe_state.yubikey.check.is_some()
             || self.state.yubikey_usb_watcher.present != Some(true)
             || !self
                 .state
@@ -69,7 +69,7 @@ impl PassApp {
         let (sender, receiver) = mpsc::sync_channel(1);
         let probe = CardProbe::new("ykman-hid", self.state.card_refresh.generation(), receiver);
         let probe_id = probe.id();
-        self.state.yubikey_info_check = Some(probe);
+        self.state.card_probe_state.yubikey.check = Some(probe);
         std::thread::spawn(move || {
             let _ = sender.send(query_yubikey_info(probe_id));
         });
@@ -89,7 +89,7 @@ impl PassApp {
             self.state.card_connection = CardConnection::Connected;
             if self.state.card_details.is_none() {
                 let delay = self.state.card_refresh.retry_delay();
-                self.state.card_detail_retry_at = Some(Instant::now() + delay);
+                self.state.card_probe_state.gpg.detail_retry_at = Some(Instant::now() + delay);
                 trace!(
                     "[card-detect] Card details not ready; retrying in {}ms",
                     delay.as_millis()
@@ -115,7 +115,7 @@ impl PassApp {
             self.state.device_verification.invalidate();
             self.state.navigation.card_unavailable();
         } else if self.state.card_details.is_some() {
-            self.state.card_detail_retry_at = None;
+            self.state.card_probe_state.gpg.detail_retry_at = None;
             self.state.card_refresh.completed();
             self.start_yubikey_info_probe();
         }

@@ -60,8 +60,8 @@ impl PassApp {
         if self.state.reveal.is_some()
             || self.state.copy_pending.is_some()
             || self.state.saving.is_some()
-            || self.state.yubikey_info_check.is_some()
-            || self.state.card_check.is_some()
+            || self.state.card_probe_state.yubikey.check.is_some()
+            || self.state.card_probe_state.gpg.check.is_some()
         {
             self.state.device_verification.busy();
         } else if let Some(usb) = self
@@ -326,9 +326,9 @@ impl PassApp {
                     .text_size(px(12.))
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(
-                        if self.state.card_check.is_some()
-                            || self.state.card_detail_retry_at.is_some()
-                            || self.state.card_probe_retry_at.is_some()
+                        if self.state.card_probe_state.gpg.check.is_some()
+                            || self.state.card_probe_state.gpg.detail_retry_at.is_some()
+                            || self.state.card_probe_state.gpg.retry_at.is_some()
                         {
                             i18n::text("smartcard-loading-card-details")
                         } else {
