@@ -113,8 +113,8 @@ impl Element for EntryTextElement {
     ) -> Self::PrepaintState {
         let app = self.app.read(cx);
         let content = app.state.composer_content.as_str();
-        let selected = app.state.composer_content_selection.clone();
-        let cursor_offset = app.state.composer_content_cursor;
+        let selected = app.state.composer_input.selection.clone();
+        let cursor_offset = app.state.composer_input.cursor;
         let focused = app.state.composer_content_focus.is_focused(window);
         let text_style = window.text_style();
         let font_size = text_style.font_size.to_pixels(window.rem_size());

@@ -12,6 +12,39 @@ pub(super) enum SidebarRow {
         depth: usize,
     },
 }
+
+#[derive(Default)]
+pub(super) struct TextInputState {
+    pub(super) selection: Range<usize>,
+    pub(super) anchor: Option<usize>,
+    pub(super) cursor: usize,
+    pub(super) marked: Option<Range<usize>>,
+    pub(super) bounds: Option<Bounds<gpui::Pixels>>,
+}
+
+impl TextInputState {
+    pub(super) fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    pub(super) fn select_all(&mut self, len: usize) {
+        self.selection = 0..len;
+        self.anchor = Some(0);
+        self.cursor = len;
+    }
+
+    pub(super) fn set_cursor(&mut self, byte: usize) {
+        self.selection = byte..byte;
+        self.anchor = None;
+        self.cursor = byte;
+    }
+
+    pub(super) fn move_to_end(&mut self, len: usize) {
+        self.set_cursor(len);
+        self.marked = None;
+        self.bounds = None;
+    }
+}
 pub(super) struct OnboardingState {
     pub(super) path: PathBuf,
     pub(super) preview: bool,
@@ -58,11 +91,7 @@ pub(crate) struct AppState {
     pub(super) custom_entry_name_focus: FocusHandle,
     // Store loading, process configuration, and lifecycle.
     pub(super) composer_content: Zeroizing<String>,
-    pub(super) composer_content_selection: Range<usize>,
-    pub(super) composer_content_anchor: Option<usize>,
-    pub(super) composer_content_cursor: usize,
-    pub(super) composer_content_marked: Option<Range<usize>>,
-    pub(super) composer_content_bounds: Option<Bounds<gpui::Pixels>>,
+    pub(super) composer_input: TextInputState,
     pub(super) active: bool,
     pub(super) store: Option<Store>,
     pub(super) path: Option<PathBuf>,
@@ -99,11 +128,7 @@ pub(crate) struct AppState {
     pub(super) composer_slider_bounds: Option<Bounds<gpui::Pixels>>,
     // Composer and custom-entry editing.
     pub(super) custom_entry_name: String,
-    pub(super) custom_entry_name_selection: Range<usize>,
-    pub(super) custom_entry_name_cursor: usize,
-    pub(super) custom_entry_name_anchor: Option<usize>,
-    pub(super) custom_entry_name_marked: Option<Range<usize>>,
-    pub(super) custom_entry_name_bounds: Option<Bounds<gpui::Pixels>>,
+    pub(super) custom_entry_name_input: TextInputState,
     pub(super) navigation: Navigation,
     pub(super) confirming_delete: Option<Entry>,
     pub(super) confirming_overwrite: Option<OverwriteConfirmation>,
@@ -183,11 +208,7 @@ impl AppState {
             composer_content_focus,
             custom_entry_name_focus,
             composer_content: Zeroizing::new(String::new()),
-            composer_content_selection: 0..0,
-            composer_content_anchor: None,
-            composer_content_cursor: 0,
-            composer_content_marked: None,
-            composer_content_bounds: None,
+            composer_input: TextInputState::default(),
             active: window.is_window_active(),
             store: None,
             path: options.store,
@@ -222,11 +243,7 @@ impl AppState {
             generation_separators: true,
             composer_slider_bounds: None,
             custom_entry_name: String::new(),
-            custom_entry_name_selection: 0..0,
-            custom_entry_name_cursor: 0,
-            custom_entry_name_anchor: None,
-            custom_entry_name_marked: None,
-            custom_entry_name_bounds: None,
+            custom_entry_name_input: TextInputState::default(),
             navigation: Navigation::default(),
             confirming_delete: None,
             confirming_overwrite: None,

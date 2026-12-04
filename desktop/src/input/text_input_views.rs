@@ -69,12 +69,14 @@ impl PassApp {
         let focused = focus.is_focused(window);
         let start = self
             .state
-            .composer_content_selection
+            .composer_input
+            .selection
             .start
             .min(self.state.composer_content.len());
         let end = self
             .state
-            .composer_content_selection
+            .composer_input
+            .selection
             .end
             .min(self.state.composer_content.len());
         let mut text = div()
@@ -140,7 +142,7 @@ impl PassApp {
                 gpui::MouseButton::Left,
                 cx.listener(|app, event: &gpui::MouseDownEvent, window, cx| {
                     app.state.composer_content_focus.focus(window);
-                    if let Some(bounds) = app.state.composer_content_bounds {
+                    if let Some(bounds) = app.state.composer_input.bounds {
                         let byte = input_byte_at_x(
                             window,
                             &app.state.composer_content,
@@ -148,8 +150,8 @@ impl PassApp {
                             bounds.origin.x,
                             app.state.theme.mono_font,
                         );
-                        app.state.composer_content_selection = byte..byte;
-                        app.state.composer_content_cursor = byte;
+                        app.state.composer_input.selection = byte..byte;
+                        app.state.composer_input.cursor = byte;
                     }
                     cx.notify();
                 }),
@@ -168,7 +170,7 @@ impl PassApp {
                             |_, _, _| (),
                             move |bounds, (), window, cx| {
                                 entity.update(cx, |app, _| {
-                                    app.state.composer_content_bounds = Some(bounds)
+                                    app.state.composer_input.bounds = Some(bounds)
                                 });
                                 if focus.is_focused(window) {
                                     window.handle_input(
@@ -197,12 +199,14 @@ impl PassApp {
         let focused = focus.is_focused(window);
         let start = self
             .state
-            .custom_entry_name_selection
+            .custom_entry_name_input
+            .selection
             .start
             .min(self.state.custom_entry_name.len());
         let end = self
             .state
-            .custom_entry_name_selection
+            .custom_entry_name_input
+            .selection
             .end
             .min(self.state.custom_entry_name.len());
         let mut text = div()
@@ -276,7 +280,7 @@ impl PassApp {
                 gpui::MouseButton::Left,
                 cx.listener(|app, event: &gpui::MouseDownEvent, window, cx| {
                     app.state.custom_entry_name_focus.focus(window);
-                    if let Some(bounds) = app.state.custom_entry_name_bounds {
+                    if let Some(bounds) = app.state.custom_entry_name_input.bounds {
                         let byte = input_byte_at_x(
                             window,
                             &app.state.custom_entry_name,
@@ -284,8 +288,8 @@ impl PassApp {
                             bounds.origin.x,
                             app.state.theme.mono_font,
                         );
-                        app.state.custom_entry_name_selection = byte..byte;
-                        app.state.custom_entry_name_cursor = byte;
+                        app.state.custom_entry_name_input.selection = byte..byte;
+                        app.state.custom_entry_name_input.cursor = byte;
                     }
                     cx.notify();
                 }),
@@ -303,7 +307,7 @@ impl PassApp {
                             |_, _, _| (),
                             move |bounds, (), window, cx| {
                                 entity.update(cx, |app, _| {
-                                    app.state.custom_entry_name_bounds = Some(bounds)
+                                    app.state.custom_entry_name_input.bounds = Some(bounds)
                                 });
                                 if focus.is_focused(window) {
                                     window.handle_input(

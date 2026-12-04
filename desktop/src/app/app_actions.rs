@@ -170,14 +170,12 @@ pub(super) fn bind_actions(view: Div, cx: &mut Context<PassApp>) -> Div {
         .on_action(cx.listener(|app, _: &End, window, cx| app.move_edge(true, window, cx)))
         .on_action(cx.listener(|app, _: &SelectAll, window, cx| {
             if app.state.custom_entry_name_focus.is_focused(window) {
-                app.state.custom_entry_name_selection = 0..app.state.custom_entry_name.len();
-                app.state.custom_entry_name_anchor = Some(0);
-                app.state.custom_entry_name_cursor = app.state.custom_entry_name.len();
+                let len = app.state.custom_entry_name.len();
+                app.state.custom_entry_name_input.select_all(len);
                 cx.notify();
             } else if app.state.composer_content_focus.is_focused(window) {
-                app.state.composer_content_selection = 0..app.state.composer_content.len();
-                app.state.composer_content_anchor = Some(0);
-                app.state.composer_content_cursor = app.state.composer_content.len();
+                let len = app.state.composer_content.len();
+                app.state.composer_input.select_all(len);
                 cx.notify();
             } else if app.state.search_focus.is_focused(window) {
                 app.state.selection = 0..app.state.query.len();

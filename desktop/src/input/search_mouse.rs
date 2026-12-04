@@ -38,17 +38,17 @@ impl PassApp {
                         let end = chars
                             .get(last)
                             .map_or(self.state.composer_content.len(), |(start, _)| *start);
-                        self.state.composer_content_anchor = Some(start);
-                        self.state.composer_content_cursor = end;
-                        self.state.composer_content_selection = start..end;
+                        self.state.composer_input.anchor = Some(start);
+                        self.state.composer_input.cursor = end;
+                        self.state.composer_input.selection = start..end;
                         cx.notify();
                         return;
                     }
                 }
             }
-            self.state.composer_content_anchor = Some(byte);
-            self.state.composer_content_cursor = byte;
-            self.state.composer_content_selection = byte..byte;
+            self.state.composer_input.anchor = Some(byte);
+            self.state.composer_input.cursor = byte;
+            self.state.composer_input.selection = byte..byte;
             cx.notify();
         }
     }
@@ -59,26 +59,26 @@ impl PassApp {
         cx: &mut Context<Self>,
     ) {
         if let (Some(anchor), Some(byte)) = (
-            self.state.composer_content_anchor,
+            self.state.composer_input.anchor,
             self.edit_mouse_position(point),
         ) {
-            self.state.composer_content_selection = anchor.min(byte)..anchor.max(byte);
-            self.state.composer_content_cursor = byte;
+            self.state.composer_input.selection = anchor.min(byte)..anchor.max(byte);
+            self.state.composer_input.cursor = byte;
             cx.notify();
         }
     }
 
     pub(crate) fn end_edit_mouse_selection(&mut self) {
-        self.state.composer_content_anchor = None;
+        self.state.composer_input.anchor = None;
     }
 
     pub(crate) fn copy_edit_selection(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.text_editor_active()
             && self.state.composer_content_focus.is_focused(window)
-            && !self.state.composer_content_selection.is_empty()
+            && !self.state.composer_input.selection.is_empty()
         {
-            let text = self.state.composer_content[self.state.composer_content_selection.clone()]
-                .to_owned();
+            let text =
+                self.state.composer_content[self.state.composer_input.selection.clone()].to_owned();
             let source = self
                 .state
                 .session
@@ -96,7 +96,7 @@ impl PassApp {
     pub(crate) fn cut_edit_selection(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.text_editor_active()
             && self.state.composer_content_focus.is_focused(window)
-            && !self.state.composer_content_selection.is_empty()
+            && !self.state.composer_input.selection.is_empty()
         {
             self.copy_edit_selection(window, cx);
             self.replace_composer_content(None, "", cx);

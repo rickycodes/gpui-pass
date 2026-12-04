@@ -2,22 +2,14 @@ use super::*;
 
 impl PassApp {
     pub(super) fn reset_composer_cursor(&mut self) {
-        self.state.composer_content_selection =
-            self.state.composer_content.len()..self.state.composer_content.len();
-        self.state.composer_content_anchor = None;
-        self.state.composer_content_cursor = self.state.composer_content.len();
-        self.state.composer_content_marked = None;
-        self.state.composer_content_bounds = None;
+        let len = self.state.composer_content.len();
+        self.state.composer_input.move_to_end(len);
         self.state.editor_layout = None;
     }
 
     pub(super) fn clear_create_entry(&mut self) {
         self.state.custom_entry_name.zeroize();
-        self.state.custom_entry_name_selection = 0..0;
-        self.state.custom_entry_name_cursor = 0;
-        self.state.custom_entry_name_anchor = None;
-        self.state.custom_entry_name_marked = None;
-        self.state.custom_entry_name_bounds = None;
+        self.state.custom_entry_name_input.reset();
         self.state.composer_content.zeroize();
         self.state.composer_mode = ComposerMode::New;
         self.reset_composer_cursor();

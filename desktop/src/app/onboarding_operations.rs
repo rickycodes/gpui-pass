@@ -32,9 +32,6 @@ impl PassApp {
         self.state.onboarding_recipient_picker_bounds = None;
         if preview {
             if self.state.onboarding_demo {
-                self.state.custom_entry_name.clear();
-                self.state.custom_entry_name_selection = 0..0;
-                self.state.custom_entry_name_cursor = 0;
                 self.state.onboarding_recipient_choices = (1..=10)
                     .map(|index| {
                         let email = format!("key{index}@example.invalid");
@@ -47,9 +44,8 @@ impl PassApp {
                     .collect();
             } else {
                 self.state.custom_entry_name = constants::DEMO_RECIPIENT.into();
-                self.state.custom_entry_name_selection =
-                    self.state.custom_entry_name.len()..self.state.custom_entry_name.len();
-                self.state.custom_entry_name_cursor = self.state.custom_entry_name.len();
+                let len = self.state.custom_entry_name.len();
+                self.state.custom_entry_name_input.move_to_end(len);
             }
         } else {
             let executable = self.state.gpg.clone();
@@ -175,8 +171,7 @@ impl PassApp {
                     .map(|onboarding| onboarding.path.clone());
                 self.state.onboarding = None;
                 self.state.custom_entry_name.clear();
-                self.state.custom_entry_name_selection = 0..0;
-                self.state.custom_entry_name_cursor = 0;
+                self.state.custom_entry_name_input.reset();
                 self.state.path = path.clone();
                 self.state.persist_path_on_open = None;
                 self.refresh(cx);

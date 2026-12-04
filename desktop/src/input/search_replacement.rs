@@ -12,8 +12,8 @@ impl PassApp {
                 byte_at_utf16(&self.state.custom_entry_name, range.start)
                     ..byte_at_utf16(&self.state.custom_entry_name, range.end)
             })
-            .or_else(|| self.state.custom_entry_name_marked.clone())
-            .unwrap_or_else(|| self.state.custom_entry_name_selection.clone());
+            .or_else(|| self.state.custom_entry_name_input.marked.clone())
+            .unwrap_or_else(|| self.state.custom_entry_name_input.selection.clone());
         let start = range.start.min(range.end);
         let end = range.end.max(range.start);
         let room = 512_usize.saturating_sub(
@@ -32,18 +32,20 @@ impl PassApp {
             .custom_entry_name
             .replace_range(start..end, &text);
         let inserted = start..start + text.len();
-        self.state.custom_entry_name_selection = inserted.end..inserted.end;
-        self.state.custom_entry_name_cursor = inserted.end;
-        self.state.custom_entry_name_anchor = None;
-        self.state.custom_entry_name_marked = None;
+        self.state.custom_entry_name_input.set_cursor(inserted.end);
+        self.state.custom_entry_name_input.marked = None;
         self.clear_message();
         cx.notify();
         inserted
     }
 
     pub(crate) fn select_custom_entry_name(&mut self, delta: isize, cx: &mut Context<Self>) {
-        let cursor = self.state.custom_entry_name_cursor;
-        let anchor = *self.state.custom_entry_name_anchor.get_or_insert(cursor);
+        let cursor = self.state.custom_entry_name_input.cursor;
+        let anchor = *self
+            .state
+            .custom_entry_name_input
+            .anchor
+            .get_or_insert(cursor);
         let next = if delta < 0 {
             self.state.custom_entry_name[..cursor]
                 .char_indices()
@@ -56,8 +58,8 @@ impl PassApp {
                     .next()
                     .map_or(0, char::len_utf8)
         };
-        self.state.custom_entry_name_selection = anchor.min(next)..anchor.max(next);
-        self.state.custom_entry_name_cursor = next;
+        self.state.custom_entry_name_input.selection = anchor.min(next)..anchor.max(next);
+        self.state.custom_entry_name_input.cursor = next;
         cx.notify();
     }
 
@@ -72,8 +74,8 @@ impl PassApp {
                 byte_at_utf16(self.state.composer_content.as_str(), range.start)
                     ..byte_at_utf16(self.state.composer_content.as_str(), range.end)
             })
-            .or_else(|| self.state.composer_content_marked.clone())
-            .unwrap_or_else(|| self.state.composer_content_selection.clone());
+            .or_else(|| self.state.composer_input.marked.clone())
+            .unwrap_or_else(|| self.state.composer_input.selection.clone());
         let start = range.start.min(range.end);
         let end = range.end.max(range.start);
         let text = if self.text_editor_active() {
@@ -104,10 +106,8 @@ impl PassApp {
             self.state.composer_content.replace_range(start..end, &text);
         }
         let inserted = start..start + text.len();
-        self.state.composer_content_selection = inserted.end..inserted.end;
-        self.state.composer_content_cursor = inserted.end;
-        self.state.composer_content_anchor = None;
-        self.state.composer_content_marked = None;
+        self.state.composer_input.set_cursor(inserted.end);
+        self.state.composer_input.marked = None;
         self.clear_message();
         cx.notify();
         inserted

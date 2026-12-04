@@ -19,10 +19,8 @@ impl PassApp {
             self.state.revealed_revision = None;
         }
         self.state.composer_content.zeroize();
-        self.state.composer_content_selection = 0..0;
-        self.state.composer_content_anchor = None;
-        self.state.composer_content_cursor = 0;
-        self.state.composer_content_marked = None;
+        self.state.composer_input.set_cursor(0);
+        self.state.composer_input.marked = None;
         self.state.editor_layout = None;
         cx.notify();
     }
@@ -54,15 +52,11 @@ impl PassApp {
             return;
         }
         self.state.composer_content = Zeroizing::new(secret.expose().to_owned());
-        self.state.composer_content_selection =
-            self.state.composer_content.len()..self.state.composer_content.len();
-        self.state.composer_content_anchor = None;
-        self.state.composer_content_cursor = self.state.composer_content.len();
-        self.state.composer_content_marked = None;
+        let len = self.state.composer_content.len();
+        self.state.composer_input.move_to_end(len);
         self.state.edit_revision = self.state.revealed_revision;
         self.state.editing_entry = true;
         self.state.edit_conflict = false;
-        self.state.composer_content_bounds = None;
         self.state.editor_layout = None;
         self.state.composer_content_focus.focus(window);
         cx.notify();

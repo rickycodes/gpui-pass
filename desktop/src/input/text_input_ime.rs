@@ -47,7 +47,7 @@ impl EntityInputHandler for PassApp {
         _: &mut Context<Self>,
     ) -> Option<UTF16Selection> {
         if self.state.custom_entry_name_focus.is_focused(window) {
-            let selection = &self.state.custom_entry_name_selection;
+            let selection = &self.state.custom_entry_name_input.selection;
             return Some(UTF16Selection {
                 range: utf16_at_byte(&self.state.custom_entry_name, selection.start)
                     ..utf16_at_byte(&self.state.custom_entry_name, selection.end),
@@ -57,7 +57,7 @@ impl EntityInputHandler for PassApp {
         let (text, selection) = if self.state.composer_content_focus.is_focused(window) {
             (
                 self.state.composer_content.as_str(),
-                &self.state.composer_content_selection,
+                &self.state.composer_input.selection,
             )
         } else {
             (self.state.query.as_str(), &self.state.selection)
@@ -65,7 +65,7 @@ impl EntityInputHandler for PassApp {
         Some(UTF16Selection {
             range: utf16_at_byte(text, selection.start)..utf16_at_byte(text, selection.end),
             reversed: self.state.composer_content_focus.is_focused(window)
-                && self.state.composer_content_cursor < selection.start,
+                && self.state.composer_input.cursor < selection.start,
         })
     }
 
@@ -75,15 +75,20 @@ impl EntityInputHandler for PassApp {
         _: &mut Context<Self>,
     ) -> Option<Range<usize>> {
         if self.state.custom_entry_name_focus.is_focused(window) {
-            return self.state.custom_entry_name_marked.as_ref().map(|range| {
-                utf16_at_byte(&self.state.custom_entry_name, range.start)
-                    ..utf16_at_byte(&self.state.custom_entry_name, range.end)
-            });
+            return self
+                .state
+                .custom_entry_name_input
+                .marked
+                .as_ref()
+                .map(|range| {
+                    utf16_at_byte(&self.state.custom_entry_name, range.start)
+                        ..utf16_at_byte(&self.state.custom_entry_name, range.end)
+                });
         }
         let (text, marked) = if self.state.composer_content_focus.is_focused(window) {
             (
                 self.state.composer_content.as_str(),
-                &self.state.composer_content_marked,
+                &self.state.composer_input.marked,
             )
         } else {
             (self.state.query.as_str(), &self.state.marked)
@@ -95,9 +100,9 @@ impl EntityInputHandler for PassApp {
 
     fn unmark_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.state.custom_entry_name_focus.is_focused(window) {
-            self.state.custom_entry_name_marked = None;
+            self.state.custom_entry_name_input.marked = None;
         } else if self.state.composer_content_focus.is_focused(window) {
-            self.state.composer_content_marked = None;
+            self.state.composer_input.marked = None;
         } else {
             self.state.marked = None;
         }
@@ -131,7 +136,7 @@ impl EntityInputHandler for PassApp {
         let custom_name_focused = self.state.custom_entry_name_focus.is_focused(window);
         if custom_name_focused {
             let inserted = self.replace_custom_entry_name(range, text, cx);
-            self.state.custom_entry_name_marked =
+            self.state.custom_entry_name_input.marked =
                 (!inserted.is_empty()).then_some(inserted.clone());
             if let Some(selected) = selected {
                 let selection = inserted.start
@@ -144,8 +149,8 @@ impl EntityInputHandler for PassApp {
                             &self.state.custom_entry_name[inserted.clone()],
                             selected.end,
                         );
-                self.state.custom_entry_name_cursor = selection.end;
-                self.state.custom_entry_name_selection = selection;
+                self.state.custom_entry_name_input.cursor = selection.end;
+                self.state.custom_entry_name_input.selection = selection;
             }
             return;
         }
@@ -158,7 +163,7 @@ impl EntityInputHandler for PassApp {
         let (source, marked) = if name_focused {
             (
                 self.state.composer_content.as_str(),
-                &mut self.state.composer_content_marked,
+                &mut self.state.composer_input.marked,
             )
         } else {
             (self.state.query.as_str(), &mut self.state.marked)
@@ -169,8 +174,8 @@ impl EntityInputHandler for PassApp {
             let selection = inserted.start + byte_at_utf16(text, selected.start)
                 ..inserted.start + byte_at_utf16(text, selected.end);
             if name_focused {
-                self.state.composer_content_cursor = selection.end;
-                self.state.composer_content_selection = selection;
+                self.state.composer_input.cursor = selection.end;
+                self.state.composer_input.selection = selection;
             } else {
                 self.state.selection = selection;
             }
@@ -257,7 +262,7 @@ impl EntityInputHandler for PassApp {
                 window,
                 text,
                 point.x,
-                self.state.custom_entry_name_bounds?.origin.x,
+                self.state.custom_entry_name_input.bounds?.origin.x,
                 self.state.theme.mono_font,
             );
             return Some(utf16_at_byte(text, byte));
@@ -273,7 +278,7 @@ impl EntityInputHandler for PassApp {
             return Some(utf16_at_byte(text, byte));
         }
         let bounds = if name_focused {
-            self.state.composer_content_bounds?
+            self.state.composer_input.bounds?
         } else {
             self.state.input_bounds?
         };
