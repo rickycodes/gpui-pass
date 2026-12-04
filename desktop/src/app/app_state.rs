@@ -148,6 +148,30 @@ pub(super) struct CardProbeState {
     pub(super) polling_paused: bool,
 }
 
+pub(super) struct CardStatusState {
+    pub(super) history: VecDeque<CardRecord>,
+    pub(super) last_observation: Option<Instant>,
+    pub(super) connection: CardConnection,
+    pub(super) details: Option<CardDetails>,
+}
+
+impl Default for CardStatusState {
+    fn default() -> Self {
+        Self {
+            history: VecDeque::new(),
+            last_observation: None,
+            connection: CardConnection::Checking,
+            details: None,
+        }
+    }
+}
+
+#[derive(Default)]
+pub(super) struct YubiKeyStatusState {
+    pub(super) info: Option<YubiKeyInfo>,
+    pub(super) usb_reader: Option<UsbReaderDetails>,
+}
+
 pub(crate) struct AppState {
     // Store and entry browsing.
     pub(super) theme: Theme,
@@ -201,12 +225,8 @@ pub(crate) struct AppState {
     pub(super) confirming_overwrite: Option<OverwriteConfirmation>,
     pub(super) saving: Option<PendingSave>,
     // Hardware detection and device verification.
-    pub(super) card_history: VecDeque<CardRecord>,
-    pub(super) last_card_observation: Option<Instant>,
-    pub(super) card_connection: CardConnection,
-    pub(super) card_details: Option<CardDetails>,
-    pub(super) yubikey_info: Option<YubiKeyInfo>,
-    pub(super) usb_reader_details: Option<UsbReaderDetails>,
+    pub(super) card_status: CardStatusState,
+    pub(super) yubikey_status: YubiKeyStatusState,
     pub(super) card_probe_state: CardProbeState,
     pub(super) card_refresh: CardRefresh,
     pub(super) device_verification: DeviceVerification,
@@ -294,12 +314,8 @@ impl AppState {
             confirming_delete: None,
             confirming_overwrite: None,
             saving: None,
-            card_history: VecDeque::new(),
-            last_card_observation: None,
-            card_connection: CardConnection::Checking,
-            card_details: None,
-            yubikey_info: None,
-            usb_reader_details: None,
+            card_status: CardStatusState::default(),
+            yubikey_status: YubiKeyStatusState::default(),
             card_probe_state: CardProbeState::default(),
             card_refresh: CardRefresh::default(),
             device_verification: DeviceVerification::default(),

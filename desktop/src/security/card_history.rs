@@ -37,17 +37,18 @@ impl PassApp {
         };
         if self
             .state
-            .last_card_observation
+            .card_status
+            .last_observation
             .is_some_and(|last| observation.observed_at <= last)
         {
             return;
         }
-        self.state.last_card_observation = Some(observation.observed_at);
-        self.state.card_history.push_front(CardRecord {
+        self.state.card_status.last_observation = Some(observation.observed_at);
+        self.state.card_status.history.push_front(CardRecord {
             observation,
             operation,
         });
-        self.state.card_history.truncate(12);
+        self.state.card_status.history.truncate(12);
         cx.notify();
     }
 }

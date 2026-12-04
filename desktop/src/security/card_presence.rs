@@ -10,9 +10,9 @@ impl PassApp {
         if self.state.yubikey_usb_watcher.present != Some(true) {
             self.state.card_refresh.observe(present);
         }
-        if self.state.card_connection != connection {
-            self.state.card_connection = connection;
-            self.state.card_details = None;
+        if self.state.card_status.connection != connection {
+            self.state.card_status.connection = connection;
+            self.state.card_status.details = None;
             if !present {
                 self.state.device_verification.invalidate();
                 self.state.navigation.card_unavailable();
@@ -51,11 +51,11 @@ impl PassApp {
         }
         if present {
             self.state.card_probe_state.gpg.detail_retry_at = None;
-            self.state.usb_reader_details = usb_reader_for_yubikey(None);
+            self.state.yubikey_status.usb_reader = usb_reader_for_yubikey(None);
         } else {
             self.state.device_verification.invalidate();
-            self.state.usb_reader_details = None;
-            self.state.yubikey_info = None;
+            self.state.yubikey_status.usb_reader = None;
+            self.state.yubikey_status.info = None;
             // Keep tracking the old worker until it stops touching the device.
             self.state.card_probe_state.gpg.detail_retry_at = None;
         }
@@ -63,8 +63,8 @@ impl PassApp {
     }
 
     fn clear_cached_card_identity(&mut self, cx: &mut Context<Self>) {
-        self.state.card_details = None;
-        self.state.yubikey_info = None;
+        self.state.card_status.details = None;
+        self.state.yubikey_status.info = None;
         self.state.device_verification.invalidate();
         self.state.card_probe_state.gpg.detail_retry_at = None;
         cx.notify();
@@ -119,7 +119,7 @@ impl PassApp {
                 self.state.reveal.is_some(),
                 self.state.saving.is_some(),
                 self.state.device_verification.running(),
-                self.state.card_details.is_some()
+                self.state.card_status.details.is_some()
             );
         }
         if paused {
@@ -185,9 +185,9 @@ impl PassApp {
             self.state.card_probe_state.yubikey.check = None;
             if let ProbeResult::Current(info) = completion {
                 if self.state.yubikey_usb_watcher.present == Some(true)
-                    && self.state.yubikey_info.as_ref() != Some(&info)
+                    && self.state.yubikey_status.info.as_ref() != Some(&info)
                 {
-                    self.state.yubikey_info = Some(info);
+                    self.state.yubikey_status.info = Some(info);
                     cx.notify();
                 }
             }
@@ -259,7 +259,7 @@ impl PassApp {
             self.start_card_check();
         }
         if self.state.yubikey_usb_watcher.present == Some(true)
-            && self.state.card_details.is_none()
+            && self.state.card_status.details.is_none()
             && self.state.card_probe_state.gpg.check.is_none()
             && self
                 .state

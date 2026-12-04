@@ -66,7 +66,8 @@ impl PassApp {
             self.state.device_verification.busy();
         } else if let Some(usb) = self
             .state
-            .usb_reader_details
+            .yubikey_status
+            .usb_reader
             .as_ref()
             .filter(|usb| usb.vendor_id == 0x1050)
         {
@@ -88,16 +89,18 @@ impl PassApp {
     }
 
     pub(super) fn card_status_view(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let latest = self.state.card_history.front().copied();
+        let latest = self.state.card_status.history.front().copied();
         let is_yubikey = self
             .state
-            .usb_reader_details
+            .yubikey_status
+            .usb_reader
             .as_ref()
             .is_some_and(|usb| usb.vendor_id == 0x1050)
-            || self.state.yubikey_info.is_some()
+            || self.state.yubikey_status.info.is_some()
             || self
                 .state
-                .card_details
+                .card_status
+                .details
                 .as_ref()
                 .and_then(|details| details.manufacturer.as_ref())
                 .is_some_and(|manufacturer| manufacturer.eq_ignore_ascii_case("Yubico"));
@@ -163,7 +166,7 @@ impl PassApp {
                     ),
             );
 
-        if let Some(info) = &self.state.yubikey_info
+        if let Some(info) = &self.state.yubikey_status.info
             && let (Some(device_type), Some(image)) = (
                 info.device_type.as_deref(),
                 yubikey_product_image(info.device_type.as_deref()),
@@ -232,7 +235,7 @@ impl PassApp {
 
         let mut rows = div().max_w(px(760.)).flex().flex_col().gap(px(1.));
         let mut has_details = false;
-        if let Some(usb) = &self.state.usb_reader_details {
+        if let Some(usb) = &self.state.yubikey_status.usb_reader {
             rows = rows
                 .child(yubi_info_row(
                     &self.state.theme,
@@ -249,7 +252,7 @@ impl PassApp {
                 ));
             has_details = true;
         }
-        if let Some(info) = &self.state.yubikey_info {
+        if let Some(info) = &self.state.yubikey_status.info {
             for (value, key) in [
                 (info.device_type.as_ref(), "smartcard-device"),
                 (info.form_factor.as_ref(), "smartcard-form-factor"),
@@ -265,7 +268,7 @@ impl PassApp {
                 }
             }
         }
-        if let Some(details) = &self.state.card_details {
+        if let Some(details) = &self.state.card_status.details {
             rows = rows.child(yubi_info_row(
                 &self.state.theme,
                 i18n::text("smartcard-application"),
@@ -317,8 +320,8 @@ impl PassApp {
                     .child(rows),
             );
         }
-        if self.state.card_connection == CardConnection::Connected
-            && self.state.card_details.is_none()
+        if self.state.card_status.connection == CardConnection::Connected
+            && self.state.card_status.details.is_none()
         {
             page = page.child(
                 div()

@@ -86,7 +86,7 @@ impl PassApp {
                 )
             })
             .when(
-                self.state.card_connection == CardConnection::Connected,
+                self.state.card_status.connection == CardConnection::Connected,
                 |header| {
                     header.child(
                         self.state

@@ -27,9 +27,9 @@ impl PassApp {
         // Keep the initial loading state, then leave the last result on screen while the
         // background probe runs. An absent key should not flash "Checking" on every retry.
         if self.state.card_probe_state.gpg.last_checked.is_none()
-            && self.state.card_connection != CardConnection::Connected
+            && self.state.card_status.connection != CardConnection::Connected
         {
-            self.state.card_connection = CardConnection::Checking;
+            self.state.card_status.connection = CardConnection::Checking;
         }
         let executable = self.state.gpg.clone();
         let (sender, receiver) = mpsc::sync_channel(1);
@@ -55,12 +55,13 @@ impl PassApp {
             || self.state.reveal.is_some()
             || self.state.copy_pending.is_some()
             || self.state.saving.is_some()
-            || self.state.yubikey_info.is_some()
+            || self.state.yubikey_status.info.is_some()
             || self.state.card_probe_state.yubikey.check.is_some()
             || self.state.yubikey_usb_watcher.present != Some(true)
             || !self
                 .state
-                .usb_reader_details
+                .yubikey_status
+                .usb_reader
                 .as_ref()
                 .is_some_and(|details| details.vendor_id == 0x1050)
         {
@@ -86,8 +87,8 @@ impl PassApp {
         {
             // A miss during enumeration does not invalidate physical presence or
             // details already obtained for this same insertion.
-            self.state.card_connection = CardConnection::Connected;
-            if self.state.card_details.is_none() {
+            self.state.card_status.connection = CardConnection::Connected;
+            if self.state.card_status.details.is_none() {
                 let delay = self.state.card_refresh.retry_delay();
                 self.state.card_probe_state.gpg.detail_retry_at = Some(Instant::now() + delay);
                 trace!(
@@ -100,21 +101,21 @@ impl PassApp {
         }
         // Busy is inconclusive, so keep any already connected card on screen.
         if result.connection == CardConnection::Busy {
-            if self.state.card_connection != CardConnection::Connected {
-                self.state.card_connection = CardConnection::Busy;
-                self.state.card_details = None;
+            if self.state.card_status.connection != CardConnection::Connected {
+                self.state.card_status.connection = CardConnection::Busy;
+                self.state.card_status.details = None;
                 cx.notify();
             }
             return;
         }
-        let changed = self.state.card_connection != result.connection
-            || self.state.card_details != result.details;
-        self.state.card_connection = result.connection;
-        self.state.card_details = result.details;
-        if self.state.card_connection != CardConnection::Connected {
+        let changed = self.state.card_status.connection != result.connection
+            || self.state.card_status.details != result.details;
+        self.state.card_status.connection = result.connection;
+        self.state.card_status.details = result.details;
+        if self.state.card_status.connection != CardConnection::Connected {
             self.state.device_verification.invalidate();
             self.state.navigation.card_unavailable();
-        } else if self.state.card_details.is_some() {
+        } else if self.state.card_status.details.is_some() {
             self.state.card_probe_state.gpg.detail_retry_at = None;
             self.state.card_refresh.completed();
             self.start_yubikey_info_probe();
