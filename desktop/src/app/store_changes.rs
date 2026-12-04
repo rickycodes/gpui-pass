@@ -492,6 +492,29 @@ mod tests {
     }
 
     #[gpui::test]
+    fn app_preserves_draft_and_flags_conflict_after_external_delete(cx: &mut gpui::TestAppContext) {
+        let directory = TempDirectory::new("gpui-pass-app-edit-delete");
+        let app = TestStoreApp::new(cx, &directory);
+        app.set_revealed(cx, true);
+        let selected = app.selected.clone();
+        std::fs::remove_file(directory.0.join("z-existing.gpg")).unwrap();
+
+        app.wait_until(
+            cx,
+            move |view| {
+                view.state.edit_conflict
+                    && view.state.editing_entry
+                    && view.state.composer_content.as_str() == "unsaved edit"
+                    && view.state.session.selected() == Some(&selected)
+                    && !view.state.entries.contains(&selected)
+                    && view.state.session.revealed(Instant::now()).is_none()
+            },
+            "external deletion should preserve the draft and flag a conflict",
+        );
+        app.stop(cx);
+    }
+
+    #[gpui::test]
     fn app_refreshes_entries_after_external_store_write(cx: &mut gpui::TestAppContext) {
         let directory = TempDirectory::new("gpui-pass-app-store");
         let app = TestStoreApp::new(cx, &directory);
