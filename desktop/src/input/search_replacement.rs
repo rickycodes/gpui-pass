@@ -101,7 +101,7 @@ impl PassApp {
                 return start..start;
             };
             self.state.composer_content = next;
-            self.state.editor_layout = None;
+            self.state.composer_editor_layout = None;
         } else {
             self.state.composer_content.replace_range(start..end, &text);
         }

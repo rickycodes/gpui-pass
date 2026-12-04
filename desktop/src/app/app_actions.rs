@@ -155,7 +155,7 @@ pub(super) fn bind_actions(view: Div, cx: &mut Context<PassApp>) -> Div {
         .on_action(cx.listener(|app, _: &Copy, window, cx| app.copy_edit_selection(window, cx)))
         .on_action(cx.listener(|app, _: &CopyEntry, window, cx| {
             if !app.state.navigation.composer_open()
-                && !app.state.editing_entry
+                && !app.state.entry_edit.editing
                 && !app.state.composer_content_focus.is_focused(window)
                 && !app.state.custom_entry_name_focus.is_focused(window)
                 && app.state.confirming_delete.is_none()

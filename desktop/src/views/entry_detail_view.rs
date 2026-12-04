@@ -16,7 +16,7 @@ impl PassApp {
         let now = Instant::now();
         let revealed = self.state.session.revealed(now);
         let preview = revealed
-            .filter(|_| !self.state.editing_entry)
+            .filter(|_| !self.state.entry_edit.editing)
             .map(|secret| split_preview(secret.expose()));
         let pending = self.state.session.is_pending();
         let mut detail = div()
@@ -117,7 +117,7 @@ impl PassApp {
                 .w_full()
                 .min_w_0()
                 .min_h(px(96.));
-            if self.state.editing_entry {
+            if self.state.entry_edit.editing {
                 password = password.child(self.composer_content_field(window, cx));
             } else if let Some((text, _)) = preview {
                 password = password.flex_shrink_0().child(
@@ -139,7 +139,7 @@ impl PassApp {
                 );
             }
             body = body.child(password);
-            if self.state.editing_entry && self.state.edit_conflict {
+            if self.state.entry_edit.editing && self.state.entry_edit.conflict {
                 body = body.child(
                     div()
                         .id("edit-conflict")
@@ -223,9 +223,9 @@ impl PassApp {
                             }
                         })),
                 )
-                .when(self.state.editing_entry, |controls| {
+                .when(self.state.entry_edit.editing, |controls| {
                     controls
-                        .when(!self.state.edit_conflict, |controls| {
+                        .when(!self.state.entry_edit.conflict, |controls| {
                             controls.child(
                                 self.state
                                     .theme
@@ -253,7 +253,7 @@ impl PassApp {
                                 .on_click(cx.listener(|app, _, _, cx| app.cancel_edit(cx))),
                         )
                 })
-                .when(!self.state.editing_entry, |controls| {
+                .when(!self.state.entry_edit.editing, |controls| {
                     controls
                         .child(
                             self.state
@@ -293,7 +293,7 @@ impl PassApp {
                     .justify_between()
                     .gap(px(16.))
                     .child(controls)
-                    .when(!self.state.editing_entry, |row| {
+                    .when(!self.state.entry_edit.editing, |row| {
                         row.child(
                             self.state
                                 .theme

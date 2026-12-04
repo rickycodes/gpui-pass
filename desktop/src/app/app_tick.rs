@@ -229,9 +229,9 @@ impl PassApp {
             }
             Err(error) => {
                 let conflict = matches!(error, Error::EntryConflict);
-                self.state.edit_conflict =
-                    conflict && save.kind == SaveKind::Edit && self.state.editing_entry;
-                let message = if self.state.edit_conflict {
+                self.state.entry_edit.conflict =
+                    conflict && save.kind == SaveKind::Edit && self.state.entry_edit.editing;
+                let message = if self.state.entry_edit.conflict {
                     i18n::text("edit-conflict-notice")
                 } else if conflict && save.kind != SaveKind::Edit {
                     i18n::text("overwrite-entry-conflict")
@@ -241,7 +241,7 @@ impl PassApp {
                 self.set_error(message);
             }
             Ok(None) => {
-                self.state.edit_conflict = false;
+                self.state.entry_edit.conflict = false;
                 self.set_error(i18n::text("entry-save-interrupted"));
             }
         }

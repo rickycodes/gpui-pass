@@ -188,7 +188,7 @@ impl PassApp {
     ) {
         let selected = self.state.session.selected().cloned();
         let selected_is_active =
-            self.state.editing_entry || self.state.session.revealed(Instant::now()).is_some();
+            self.state.entry_edit.editing || self.state.session.revealed(Instant::now()).is_some();
         let selected_revision_changed =
             snapshot
                 .selected_revision
@@ -196,8 +196,8 @@ impl PassApp {
                 .is_some_and(|(entry, revision)| {
                     selected.as_ref() == Some(entry)
                         && selected_is_active
-                        && (if self.state.editing_entry {
-                            self.state.edit_revision
+                        && (if self.state.entry_edit.editing {
+                            self.state.entry_edit.revision
                         } else {
                             self.state.revealed_revision
                         }) != *revision
@@ -207,8 +207,8 @@ impl PassApp {
             self.state.session.hide();
             self.state.reveal = None;
             self.state.revealed_revision = None;
-            if self.state.editing_entry {
-                self.state.edit_conflict = true;
+            if self.state.entry_edit.editing {
+                self.state.entry_edit.conflict = true;
             }
         }
 
@@ -225,7 +225,7 @@ impl PassApp {
             selected.clone(),
             &snapshot.entries,
             &filtered,
-            self.state.editing_entry,
+            self.state.entry_edit.editing,
         );
         if next_selected != selected {
             self.state.session.select(next_selected);
@@ -405,8 +405,8 @@ mod tests {
                     ));
                     app.state.revealed_revision = Some(revision);
                     if editing {
-                        app.state.editing_entry = true;
-                        app.state.edit_revision = Some(revision);
+                        app.state.entry_edit.editing = true;
+                        app.state.entry_edit.revision = Some(revision);
                         app.state.composer_content = Zeroizing::new("unsaved edit".to_owned());
                     }
                 })
@@ -482,8 +482,8 @@ mod tests {
         app.wait_until(
             cx,
             |app| {
-                app.state.edit_conflict
-                    && app.state.editing_entry
+                app.state.entry_edit.conflict
+                    && app.state.entry_edit.editing
                     && app.state.composer_content.as_str() == "unsaved edit"
                     && app.state.session.revealed(Instant::now()).is_none()
             },
@@ -503,8 +503,8 @@ mod tests {
         app.wait_until(
             cx,
             move |view| {
-                view.state.edit_conflict
-                    && view.state.editing_entry
+                view.state.entry_edit.conflict
+                    && view.state.entry_edit.editing
                     && view.state.composer_content.as_str() == "unsaved edit"
                     && view.state.session.selected() == Some(&selected)
                     && !view.state.entries.contains(&selected)

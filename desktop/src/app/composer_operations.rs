@@ -4,7 +4,7 @@ impl PassApp {
     pub(super) fn reset_composer_cursor(&mut self) {
         let len = self.state.composer_content.len();
         self.state.composer_input.move_to_end(len);
-        self.state.editor_layout = None;
+        self.state.composer_editor_layout = None;
     }
 
     pub(super) fn clear_create_entry(&mut self) {

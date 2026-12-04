@@ -2,18 +2,18 @@ use super::*;
 
 impl PassApp {
     pub(super) fn cancel_edit(&mut self, cx: &mut Context<Self>) {
-        if !self.state.editing_entry {
+        if !self.state.entry_edit.editing {
             return;
         }
-        let had_conflict = self.state.edit_conflict;
+        let had_conflict = self.state.entry_edit.conflict;
         if let Some(save) = &self.state.saving
             && save.kind == SaveKind::Edit
         {
             save.cancellation.cancel();
         }
-        self.state.editing_entry = false;
-        self.state.edit_conflict = false;
-        self.state.edit_revision = None;
+        self.state.entry_edit.editing = false;
+        self.state.entry_edit.conflict = false;
+        self.state.entry_edit.revision = None;
         if had_conflict {
             self.state.session.hide();
             self.state.revealed_revision = None;
@@ -21,7 +21,7 @@ impl PassApp {
         self.state.composer_content.zeroize();
         self.state.composer_input.set_cursor(0);
         self.state.composer_input.marked = None;
-        self.state.editor_layout = None;
+        self.state.composer_editor_layout = None;
         cx.notify();
     }
 
@@ -54,16 +54,16 @@ impl PassApp {
         self.state.composer_content = Zeroizing::new(secret.expose().to_owned());
         let len = self.state.composer_content.len();
         self.state.composer_input.move_to_end(len);
-        self.state.edit_revision = self.state.revealed_revision;
-        self.state.editing_entry = true;
-        self.state.edit_conflict = false;
-        self.state.editor_layout = None;
+        self.state.entry_edit.revision = self.state.revealed_revision;
+        self.state.entry_edit.editing = true;
+        self.state.entry_edit.conflict = false;
+        self.state.composer_editor_layout = None;
         self.state.composer_content_focus.focus(window);
         cx.notify();
     }
 
     pub(super) fn overwrite_conflicted_edit(&mut self, cx: &mut Context<Self>) {
-        if !self.state.edit_conflict || self.state.saving.is_some() {
+        if !self.state.entry_edit.conflict || self.state.saving.is_some() {
             return;
         }
         let Some(entry) = self.state.session.selected() else {
@@ -74,7 +74,7 @@ impl PassApp {
         };
         match store.entry_revision(entry) {
             Ok(revision) => {
-                self.state.edit_revision = Some(revision);
+                self.state.entry_edit.revision = Some(revision);
                 self.save_edit(cx);
             }
             Err(error) => {
@@ -85,7 +85,7 @@ impl PassApp {
     }
 
     pub(super) fn discard_conflicted_edit(&mut self, cx: &mut Context<Self>) {
-        if !self.state.edit_conflict || self.state.saving.is_some() {
+        if !self.state.entry_edit.conflict || self.state.saving.is_some() {
             return;
         }
         self.cancel_edit(cx);
@@ -105,7 +105,7 @@ impl PassApp {
             cx.notify();
             return;
         };
-        let Some(revision) = self.state.edit_revision else {
+        let Some(revision) = self.state.entry_edit.revision else {
             self.set_error(i18n::text("edit-entry-reopen-required"));
             cx.notify();
             return;

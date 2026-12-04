@@ -55,7 +55,7 @@ impl PassApp {
             self.close_composer(cx);
             return;
         }
-        if self.state.editing_entry {
+        if self.state.entry_edit.editing {
             self.cancel_edit(cx);
             cx.notify();
             return;

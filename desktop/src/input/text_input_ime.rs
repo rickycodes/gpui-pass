@@ -216,12 +216,12 @@ impl EntityInputHandler for PassApp {
         if name_focused && self.text_editor_active() {
             let line = self
                 .state
-                .editor_layout
+                .composer_editor_layout
                 .as_ref()?
                 .lines
                 .iter()
                 .find(|line| byte >= line.range.start && byte <= line.range.end)
-                .or_else(|| self.state.editor_layout.as_ref()?.lines.last())?;
+                .or_else(|| self.state.composer_editor_layout.as_ref()?.lines.last())?;
             let offset = byte
                 .saturating_sub(line.range.start)
                 .min(line.range.end - line.range.start);
@@ -274,7 +274,11 @@ impl EntityInputHandler for PassApp {
             self.state.query.as_str()
         };
         if name_focused && self.text_editor_active() {
-            let byte = self.state.editor_layout.as_ref()?.index_for_point(point);
+            let byte = self
+                .state
+                .composer_editor_layout
+                .as_ref()?
+                .index_for_point(point);
             return Some(utf16_at_byte(text, byte));
         }
         let bounds = if name_focused {

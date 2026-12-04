@@ -244,7 +244,7 @@ impl Element for EntryTextElement {
             }
         }
         self.app.update(cx, |app, _| {
-            app.state.editor_layout = Some(prepaint.layout.clone())
+            app.state.composer_editor_layout = Some(prepaint.layout.clone())
         });
     }
 }

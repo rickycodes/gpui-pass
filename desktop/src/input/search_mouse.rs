@@ -3,7 +3,7 @@ use super::*;
 impl PassApp {
     pub(crate) fn edit_mouse_position(&self, point: Point<Pixels>) -> Option<usize> {
         self.state
-            .editor_layout
+            .composer_editor_layout
             .as_ref()
             .map(|layout| layout.index_for_point(point))
     }

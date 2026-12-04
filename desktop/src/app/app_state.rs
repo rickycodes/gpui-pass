@@ -71,6 +71,13 @@ impl OnboardingState {
         }
     }
 }
+
+#[derive(Default)]
+pub(super) struct EntryEditState {
+    pub(super) editing: bool,
+    pub(super) conflict: bool,
+    pub(super) revision: Option<EntryRevision>,
+}
 pub(crate) struct StoreChangeSnapshot {
     pub(crate) entries: Vec<Entry>,
     pub(crate) selected_revision: Option<(Entry, Option<EntryRevision>)>,
@@ -194,6 +201,7 @@ pub(crate) struct AppState {
     // Store loading, process configuration, and lifecycle.
     pub(super) composer_content: Zeroizing<String>,
     pub(super) composer_input: TextInputState,
+    pub(super) composer_editor_layout: Option<entry_editor::TextLayout>,
     pub(super) active: bool,
     pub(super) store: Option<Store>,
     pub(super) path: Option<PathBuf>,
@@ -234,12 +242,9 @@ pub(crate) struct AppState {
     pub(super) verification_notification_until: Option<Instant>,
     pub(super) gpg_card_watcher: GpgCardWatcherState,
     pub(super) yubikey_usb_watcher: YubiKeyUsbWatcherState,
-    // Entry editing and transient UI notifications.
-    pub(super) editing_entry: bool,
-    pub(super) editor_layout: Option<entry_editor::TextLayout>,
-    pub(super) edit_conflict: bool,
+    // Entry editing, reveal metadata, and transient UI notifications.
+    pub(super) entry_edit: EntryEditState,
     pub(super) revealed_revision: Option<EntryRevision>,
-    pub(super) edit_revision: Option<EntryRevision>,
     pub(super) notification: Option<TransientNotification>,
     pub(super) seconds: u64,
     pub(super) last_operation_status: Option<OperationStatus>,
@@ -285,6 +290,7 @@ impl AppState {
             custom_entry_name_focus,
             composer_content: Zeroizing::new(String::new()),
             composer_input: TextInputState::default(),
+            composer_editor_layout: None,
             active: window.is_window_active(),
             store: None,
             path: options.store,
@@ -323,11 +329,8 @@ impl AppState {
             verification_notification_until: None,
             gpg_card_watcher: GpgCardWatcherState::default(),
             yubikey_usb_watcher: YubiKeyUsbWatcherState::default(),
-            editing_entry: false,
-            editor_layout: None,
-            edit_conflict: false,
+            entry_edit: EntryEditState::default(),
             revealed_revision: None,
-            edit_revision: None,
             notification: None,
             seconds: 0,
             last_operation_status: None,

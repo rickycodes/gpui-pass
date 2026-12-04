@@ -259,7 +259,7 @@ pub(crate) struct PassApp {
 
 impl PassApp {
     pub(crate) fn text_editor_active(&self) -> bool {
-        self.state.editing_entry || self.state.navigation.composer_open()
+        self.state.entry_edit.editing || self.state.navigation.composer_open()
     }
 }
 
