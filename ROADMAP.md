@@ -248,6 +248,13 @@ Support beyond the Ubuntu 24.04 x86_64 release baseline is a post-v1 candidate:
   GPU drivers, and desktop portals. Compare maintenance and portability with
   distro-native packages and Flatpak before choosing a primary format; keep the
   tarball until the alternative is verified.
+- Revisit Linux folder-picker portability: keep the GPUI picker first; if it
+  fails, prefer the XDG Desktop Portal FileChooser when available, then use
+  command-based fallbacks such as Zenity (GTK) or `kdialog` (KDE). Keep the
+  current Zenity fallback until portal support is implemented and tested across
+  desktop environments. Add a user override only if automatic selection proves
+  insufficient.
+
 - Test installation and normal workflows across representative Debian/Ubuntu,
   Fedora, and Arch environments under both X11 and Wayland where supported.
 - Keep GnuPG, graphical pinentry, YubiKey permissions, Vulkan drivers, and
