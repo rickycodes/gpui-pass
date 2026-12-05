@@ -488,10 +488,13 @@ impl PassApp {
 fn pick_folder_with_zenity(title: &str) -> Result<Option<PathBuf>, ()> {
     use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
 
-    let output = Command::new("zenity")
+    let child = Command::new("zenity")
         .args(["--file-selection", "--directory", "--title", title])
-        .output()
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .map_err(|_| ())?;
+    let output = process_output::collect_without_timeout(child).map_err(|_| ())?;
     match output.status.code() {
         Some(0) => {
             let path = output.stdout.strip_suffix(b"\n").unwrap_or(&output.stdout);

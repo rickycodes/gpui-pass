@@ -20,10 +20,25 @@ pub fn collect(child: Child, timeout: Duration) -> io::Result<Output> {
     collect_with_limit(child, timeout, OUTPUT_LIMIT)
 }
 
+/// Collect output with the default bound, waiting indefinitely for an interactive child.
+#[cfg(unix)]
+pub fn collect_without_timeout(child: Child) -> io::Result<Output> {
+    collect_inner(child, None, OUTPUT_LIMIT)
+}
+
 #[cfg(unix)]
 pub fn collect_with_limit(
     child: Child,
     timeout: Duration,
+    output_limit: usize,
+) -> io::Result<Output> {
+    collect_inner(child, Some(timeout), output_limit)
+}
+
+#[cfg(unix)]
+fn collect_inner(
+    child: Child,
+    timeout: Option<Duration>,
     output_limit: usize,
 ) -> io::Result<Output> {
     use rustix::fs::{OFlags, fcntl_setfl};
@@ -47,7 +62,7 @@ pub fn collect_with_limit(
     let mut out_done = false;
     let mut err_done = false;
     loop {
-        if started.elapsed() >= timeout {
+        if timeout.is_some_and(|timeout| started.elapsed() >= timeout) {
             return Err(io::ErrorKind::TimedOut.into());
         }
         let mut progress = false;
@@ -97,6 +112,11 @@ pub fn collect(child: Child, timeout: Duration) -> io::Result<Output> {
 }
 
 #[cfg(not(unix))]
+pub fn collect_without_timeout(child: Child) -> io::Result<Output> {
+    let _guard = ChildGuard(child);
+    Err(io::ErrorKind::Unsupported.into())
+}
+#[cfg(not(unix))]
 pub fn collect_with_limit(child: Child, _: Duration, _: usize) -> io::Result<Output> {
     let _guard = ChildGuard(child);
     Err(io::ErrorKind::Unsupported.into())
@@ -139,5 +159,23 @@ mod tests {
             .kind(),
             io::ErrorKind::TimedOut
         );
+    }
+
+    #[test]
+    fn collects_interactive_output_without_a_deadline() {
+        let output =
+            collect_without_timeout(child("import time; time.sleep(0.2); print('selected')"))
+                .unwrap();
+        assert!(output.status.success());
+        assert_eq!(output.stdout, b"selected\n");
+    }
+
+    #[test]
+    fn bounds_interactive_output_without_a_deadline() {
+        let script = format!(
+            "import sys; sys.stdout.buffer.write(b'x'*{})",
+            OUTPUT_LIMIT + 1
+        );
+        assert!(collect_without_timeout(child(&script)).is_err());
     }
 }
