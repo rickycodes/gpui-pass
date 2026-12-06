@@ -32,14 +32,7 @@ const GPG_BASE_ARGS: &[&str] = &[
 ];
 
 #[cfg(unix)]
-const GPG_STREAM_ARGS: &[&str] = &[
-    "--pinentry-mode",
-    "ask",
-    "--output",
-    "-",
-    "--status-fd",
-    "2",
-];
+const GPG_STREAM_ARGS: &[&str] = &["--output", "-", "--status-fd", "2"];
 
 struct TemporaryFiles(Vec<PathBuf>);
 
