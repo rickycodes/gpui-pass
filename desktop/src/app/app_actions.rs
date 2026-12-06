@@ -85,12 +85,7 @@ pub(super) fn bind_actions(view: Div, cx: &mut Context<PassApp>) -> Div {
             }
         }))
         .on_action(cx.listener(|app, _: &Refresh, _, cx| app.refresh(cx)))
-        .on_action(cx.listener(|app, _: &FocusSearch, window, cx| {
-            app.hide(cx);
-            app.state.search_focus.focus(window);
-            app.state.selection = 0..app.state.query.len();
-            cx.notify();
-        }))
+        .on_action(cx.listener(|app, _: &FocusSearch, window, cx| app.focus_search(window, cx)))
         .on_action(cx.listener(|app, _: &NextEntry, window, cx| {
             if app.state.custom_entry_name_focus.is_focused(window) {
             } else if app.state.composer_content_focus.is_focused(window)

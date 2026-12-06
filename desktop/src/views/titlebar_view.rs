@@ -99,10 +99,9 @@ impl PassApp {
                             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
                                 cx.stop_propagation();
                             })
-                            .on_click(cx.listener(|app, _, _, cx| {
-                                app.state.navigation.go_to(Page::CardDetails);
-                                cx.notify();
-                            })),
+                            .on_click(
+                                cx.listener(|app, _, window, cx| app.show_card_status(window, cx)),
+                            ),
                     )
                 },
             )

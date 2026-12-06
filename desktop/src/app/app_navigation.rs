@@ -42,6 +42,27 @@ impl PassApp {
             .scroll_to_item(next, ScrollStrategy::Center);
     }
 
+    pub(crate) fn show_card_status(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.state.navigation.go_to(Page::CardDetails);
+        self.state.focus.focus(window);
+        cx.notify();
+    }
+
+    pub(crate) fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.hide(cx);
+        if self.state.onboarding.is_some() || self.state.navigation.composer_open() {
+            return;
+        }
+        if self.state.navigation.page() == Page::CardDetails {
+            self.leave_card_status(cx);
+        }
+        if self.state.navigation.page() == Page::Entries {
+            self.state.search_focus.focus(window);
+            self.state.selection = 0..self.state.query.len();
+            cx.notify();
+        }
+    }
+
     pub(crate) fn hide(&mut self, cx: &mut Context<Self>) {
         if self.state.pending_confirmation.take().is_some() {
             cx.notify();
@@ -65,5 +86,55 @@ impl PassApp {
         self.state.reveal = None;
         self.clear_message();
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[gpui::test]
+    fn ctrl_f_routes_card_status_and_new_entry_to_entries(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| app_actions::bind_keys(cx));
+        let options = Options {
+            store: None,
+            gpg: PathBuf::from("/nonexistent/gpg"),
+            demo: true,
+            loading_demo: false,
+            onboarding_demo: false,
+        };
+        let window = cx.update(|cx| {
+            cx.open_window(Default::default(), move |window, cx| {
+                cx.new(|cx| PassApp::new(options, window, cx))
+            })
+            .unwrap()
+        });
+
+        window
+            .update(cx, |app, window, cx| app.show_card_status(window, cx))
+            .unwrap();
+        cx.simulate_keystrokes(window.into(), "ctrl-f");
+        window
+            .update(cx, |app, _, _| {
+                assert_eq!(app.state.navigation.page(), Page::Entries);
+                assert!(!app.state.navigation.composer_open());
+            })
+            .unwrap();
+
+        window
+            .update(cx, |app, window, cx| {
+                app.show_card_status(window, cx);
+                app.state.navigation.open_composer();
+                app.state.custom_entry_name_focus.focus(window);
+                cx.notify();
+            })
+            .unwrap();
+        cx.simulate_keystrokes(window.into(), "ctrl-f");
+        window
+            .update(cx, |app, _, _| {
+                assert_eq!(app.state.navigation.page(), Page::Entries);
+                assert!(!app.state.navigation.composer_open());
+            })
+            .unwrap();
     }
 }
