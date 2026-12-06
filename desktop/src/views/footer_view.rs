@@ -83,21 +83,23 @@ impl PassApp {
                 shortcut_view,
                 ShortcutView::Entries | ShortcutView::CardStatus | ShortcutView::Composer
             );
-            let show_browse = shortcut_view == ShortcutView::Entries
-                && !self.state.sidebar_rows.is_empty()
-                && !text_input_focused;
-            let show_reveal = shortcut_view == ShortcutView::Entries
-                && self.state.session.selected().is_some()
-                && !text_input_focused;
-            let show_copy = show_reveal && !self.state.entry_edit.editing;
+            let entry_actions_available = shortcut_view == ShortcutView::Entries
+                && !text_input_focused
+                && !self.state.entry_edit.editing;
+            let selected_entry = self.state.session.selected().is_some();
+            let entry_revealed =
+                selected_entry && self.state.session.revealed(Instant::now()).is_some();
+            let show_browse = entry_actions_available && !self.state.sidebar_rows.is_empty();
+            let show_reveal = entry_actions_available && selected_entry && !entry_revealed;
+            let show_copy = entry_actions_available && selected_entry;
             let show_refresh = self.can_refresh_shortcut();
             let show_new_entry = self.can_create_entry_shortcut();
-            let show_hide = shortcut_view == ShortcutView::Entries;
+            let show_hide = entry_actions_available && entry_revealed;
             let show_cancel = matches!(
                 shortcut_view,
                 ShortcutView::CardStatus | ShortcutView::Composer | ShortcutView::Confirmation
-            );
-
+            ) || (shortcut_view == ShortcutView::Entries
+                && self.state.entry_edit.editing);
             div()
                 .h(px(self.state.theme.spacing.chrome_height))
                 .flex_shrink_0()

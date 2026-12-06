@@ -254,6 +254,7 @@ fn entry_only_shortcuts_are_inactive_on_other_views(cx: &mut gpui::TestAppContex
 fn open_demo_shortcut_view(
     cx: &mut gpui::TestAppContext,
     view: ShortcutView,
+    revealed: bool,
 ) -> gpui::AnyWindowHandle {
     let options = Options {
         store: None,
@@ -272,7 +273,17 @@ fn open_demo_shortcut_view(
                     .first()
                     .cloned()
                     .expect("demo store has entries");
-                app.state.session.select(Some(selected));
+                if revealed {
+                    let request = app.state.session.begin_reveal().unwrap();
+                    let secret =
+                        Secret::from_bytes(Zeroizing::new(b"demo secret".to_vec())).unwrap();
+                    assert!(app.state.session.finish_reveal(
+                        &request,
+                        secret,
+                        true,
+                        Instant::now(),
+                    ));
+                }
                 match view {
                     ShortcutView::Entries => {}
                     ShortcutView::CardStatus => app.show_card_status(window, cx),
@@ -298,7 +309,7 @@ fn open_demo_shortcut_view(
 fn footer_shortcuts_follow_visible_view(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| app_actions::bind_keys(cx));
 
-    let entries = open_demo_shortcut_view(cx, ShortcutView::Entries);
+    let entries = open_demo_shortcut_view(cx, ShortcutView::Entries, false);
     let mut entries = gpui::VisualTestContext::from_window(entries, cx);
     entries.run_until_parked();
     assert!(entries.debug_bounds("footer-shortcut-search").is_some());
@@ -306,10 +317,29 @@ fn footer_shortcuts_follow_visible_view(cx: &mut gpui::TestAppContext) {
     assert!(entries.debug_bounds("footer-shortcut-reveal").is_some());
     assert!(entries.debug_bounds("footer-shortcut-copy").is_some());
     assert!(entries.debug_bounds("footer-shortcut-refresh").is_some());
-    assert!(entries.debug_bounds("footer-shortcut-hide").is_some());
+    assert!(entries.debug_bounds("footer-shortcut-hide").is_none());
+    let revealed_entries = open_demo_shortcut_view(cx, ShortcutView::Entries, true);
+    let mut revealed_entries = gpui::VisualTestContext::from_window(revealed_entries, cx);
+    revealed_entries.run_until_parked();
+    assert!(
+        revealed_entries
+            .debug_bounds("footer-shortcut-reveal")
+            .is_none()
+    );
+    assert!(
+        revealed_entries
+            .debug_bounds("footer-shortcut-hide")
+            .is_some()
+    );
+    assert!(
+        revealed_entries
+            .debug_bounds("footer-shortcut-copy")
+            .is_some()
+    );
+
     assert!(entries.debug_bounds("footer-shortcut-new-entry").is_none());
 
-    let card_status = open_demo_shortcut_view(cx, ShortcutView::CardStatus);
+    let card_status = open_demo_shortcut_view(cx, ShortcutView::CardStatus, false);
     let mut card_status = gpui::VisualTestContext::from_window(card_status, cx);
     card_status.run_until_parked();
     assert!(card_status.debug_bounds("footer-shortcut-search").is_some());
@@ -330,7 +360,7 @@ fn footer_shortcuts_follow_visible_view(cx: &mut gpui::TestAppContext) {
             .is_none()
     );
 
-    let composer = open_demo_shortcut_view(cx, ShortcutView::Composer);
+    let composer = open_demo_shortcut_view(cx, ShortcutView::Composer, false);
     let mut composer = gpui::VisualTestContext::from_window(composer, cx);
     composer.run_until_parked();
     assert!(composer.debug_bounds("footer-shortcut-search").is_some());
