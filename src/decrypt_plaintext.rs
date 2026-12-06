@@ -12,16 +12,22 @@ impl Gpg {
         // No shell, entry arguments, plaintext files, inherited stdin, or raw diagnostics.
         // Ignore gpg.conf (which could redirect plaintext); agent/scdaemon configuration
         // and GNUPGHOME remain in effect, including existing YubiKey key stubs and PIN/touch policy.
+        let args = GPG_BASE_ARGS.iter().chain(GPG_STREAM_ARGS).copied().chain([
+            "--max-output",
+            "1048576",
+            "--enable-progress-filter",
+            "--decrypt",
+        ]);
+        if std::env::var_os("GPUI_PASS_DEBUG_GPG").as_deref() == Some(std::ffi::OsStr::new("1")) {
+            eprintln!(
+                "[gpui-pass:gpg] executable={:?} args={:?} stdin=encrypted-entry",
+                self.executable,
+                args.clone().collect::<Vec<_>>()
+            );
+        }
         let mut child = ChildGuard(
             Command::new(&self.executable)
-                .args(GPG_BASE_ARGS)
-                .args(GPG_STREAM_ARGS)
-                .args([
-                    "--max-output",
-                    "1048576",
-                    "--enable-progress-filter",
-                    "--decrypt",
-                ])
+                .args(args)
                 .stdin(Stdio::from(encrypted))
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
