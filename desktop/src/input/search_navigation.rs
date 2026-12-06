@@ -24,7 +24,7 @@ impl PassApp {
             self.replace_composer_content(None, "", cx);
             return;
         }
-        if !self.state.search_focus.is_focused(window) {
+        if !self.entries_shortcuts_available() || !self.state.search_focus.is_focused(window) {
             return;
         }
         if self.state.selection.is_empty() {
@@ -60,7 +60,7 @@ impl PassApp {
             self.replace_composer_content(None, "", cx);
             return;
         }
-        if !self.state.search_focus.is_focused(window) {
+        if !self.entries_shortcuts_available() || !self.state.search_focus.is_focused(window) {
             return;
         }
         if self.state.selection.is_empty() {
@@ -121,7 +121,7 @@ impl PassApp {
             cx.notify();
             return;
         }
-        if !self.state.search_focus.is_focused(window) {
+        if !self.entries_shortcuts_available() || !self.state.search_focus.is_focused(window) {
             return;
         }
         let byte = if !self.state.selection.is_empty() {
@@ -180,7 +180,7 @@ impl PassApp {
             cx.notify();
             return;
         }
-        if !self.state.search_focus.is_focused(window) {
+        if !self.entries_shortcuts_available() || !self.state.search_focus.is_focused(window) {
             return;
         }
         let byte = if end { self.state.query.len() } else { 0 };

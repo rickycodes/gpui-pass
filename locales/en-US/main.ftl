@@ -93,6 +93,7 @@ shortcut-reveal = Reveal
 shortcut-copy = Copy
 shortcut-new-entry = New entry
 shortcut-hide = Hide
+shortcut-refresh = Refresh
 
 opened-store-location-save-failed = Store opened, but its location could not be saved: { $error }
 initialized-store-location-save-failed = Store initialized, but its location could not be saved: { $error }

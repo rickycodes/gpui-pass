@@ -1,7 +1,18 @@
 use super::*;
 
+fn footer_shortcut(
+    theme: &Theme,
+    selector: &'static str,
+    keys: &'static str,
+    label: String,
+) -> Div {
+    theme
+        .shortcut(keys, label)
+        .debug_selector(move || selector.to_owned())
+}
+
 impl PassApp {
-    pub(super) fn footer(&self, cx: &mut Context<Self>) -> Div {
+    pub(super) fn footer(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         if let Some(notification) = &self.state.notification {
             notification_bar(
                 &self.state.theme,
@@ -65,6 +76,28 @@ impl PassApp {
                         .on_click(cx.listener(|app, _, _, cx| app.restore_pass_clipboard(cx))),
                 )
         } else {
+            let shortcut_view = self.shortcut_view();
+            let text_input_focused = self.state.custom_entry_name_focus.is_focused(window)
+                || self.state.composer_content_focus.is_focused(window);
+            let show_search = matches!(
+                shortcut_view,
+                ShortcutView::Entries | ShortcutView::CardStatus | ShortcutView::Composer
+            );
+            let show_browse = shortcut_view == ShortcutView::Entries
+                && !self.state.sidebar_rows.is_empty()
+                && !text_input_focused;
+            let show_reveal = shortcut_view == ShortcutView::Entries
+                && self.state.session.selected().is_some()
+                && !text_input_focused;
+            let show_copy = show_reveal && !self.state.entry_edit.editing;
+            let show_refresh = self.can_refresh_shortcut();
+            let show_new_entry = self.can_create_entry_shortcut();
+            let show_hide = shortcut_view == ShortcutView::Entries;
+            let show_cancel = matches!(
+                shortcut_view,
+                ShortcutView::CardStatus | ShortcutView::Composer | ShortcutView::Confirmation
+            );
+
             div()
                 .h(px(self.state.theme.spacing.chrome_height))
                 .flex_shrink_0()
@@ -75,36 +108,70 @@ impl PassApp {
                 .border_color(rgb(self.state.theme.colors.border))
                 .gap(px(18.))
                 .overflow_hidden()
-                .child(
-                    self.state
-                        .theme
-                        .shortcut("Ctrl F", i18n::text("shortcut-search")),
-                )
-                .child(
-                    self.state
-                        .theme
-                        .shortcut("↑ ↓", i18n::text("shortcut-browse")),
-                )
-                .child(
-                    self.state
-                        .theme
-                        .shortcut("Enter", i18n::text("shortcut-reveal")),
-                )
-                .child(
-                    self.state
-                        .theme
-                        .shortcut("Ctrl Shift C", i18n::text("shortcut-copy")),
-                )
-                .child(
-                    self.state
-                        .theme
-                        .shortcut("Ctrl N", i18n::text("shortcut-new-entry")),
-                )
-                .child(
-                    self.state
-                        .theme
-                        .shortcut("Esc", i18n::text("shortcut-hide")),
-                )
+                .when(show_search, |footer| {
+                    footer.child(footer_shortcut(
+                        &self.state.theme,
+                        "footer-shortcut-search",
+                        "Ctrl F",
+                        i18n::text("shortcut-search"),
+                    ))
+                })
+                .when(show_browse, |footer| {
+                    footer.child(footer_shortcut(
+                        &self.state.theme,
+                        "footer-shortcut-browse",
+                        "↑ ↓",
+                        i18n::text("shortcut-browse"),
+                    ))
+                })
+                .when(show_reveal, |footer| {
+                    footer.child(footer_shortcut(
+                        &self.state.theme,
+                        "footer-shortcut-reveal",
+                        "Enter",
+                        i18n::text("shortcut-reveal"),
+                    ))
+                })
+                .when(show_copy, |footer| {
+                    footer.child(footer_shortcut(
+                        &self.state.theme,
+                        "footer-shortcut-copy",
+                        "Ctrl Shift C",
+                        i18n::text("shortcut-copy"),
+                    ))
+                })
+                .when(show_refresh, |footer| {
+                    footer.child(footer_shortcut(
+                        &self.state.theme,
+                        "footer-shortcut-refresh",
+                        "Ctrl R",
+                        i18n::text("shortcut-refresh"),
+                    ))
+                })
+                .when(show_new_entry, |footer| {
+                    footer.child(footer_shortcut(
+                        &self.state.theme,
+                        "footer-shortcut-new-entry",
+                        "Ctrl N",
+                        i18n::text("shortcut-new-entry"),
+                    ))
+                })
+                .when(show_hide, |footer| {
+                    footer.child(footer_shortcut(
+                        &self.state.theme,
+                        "footer-shortcut-hide",
+                        "Esc",
+                        i18n::text("shortcut-hide"),
+                    ))
+                })
+                .when(show_cancel, |footer| {
+                    footer.child(footer_shortcut(
+                        &self.state.theme,
+                        "footer-shortcut-cancel",
+                        "Esc",
+                        i18n::text("cancel"),
+                    ))
+                })
         }
     }
 }

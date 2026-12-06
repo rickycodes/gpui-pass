@@ -252,6 +252,14 @@ impl Drop for PendingCopy {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ShortcutView {
+    Entries,
+    CardStatus,
+    Composer,
+    Confirmation,
+    Onboarding,
+}
 pub(crate) struct PassApp {
     pub(crate) state: AppState,
     _activation: Subscription,

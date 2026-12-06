@@ -47,6 +47,39 @@ impl PassApp {
         self.state.focus.focus(window);
         cx.notify();
     }
+    pub(crate) fn shortcut_view(&self) -> ShortcutView {
+        if self.state.pending_confirmation.is_some() {
+            ShortcutView::Confirmation
+        } else if self.state.onboarding.is_some() {
+            ShortcutView::Onboarding
+        } else if self.state.navigation.composer_open() {
+            ShortcutView::Composer
+        } else if self.state.navigation.page() == Page::CardDetails {
+            ShortcutView::CardStatus
+        } else {
+            ShortcutView::Entries
+        }
+    }
+
+    pub(crate) fn entries_shortcuts_available(&self) -> bool {
+        self.shortcut_view() == ShortcutView::Entries
+    }
+
+    pub(crate) fn can_create_entry_shortcut(&self) -> bool {
+        matches!(
+            self.shortcut_view(),
+            ShortcutView::Entries | ShortcutView::CardStatus
+        ) && self.state.store.is_some()
+            && !self.state.demo
+            && !self.state.entry_edit.editing
+    }
+
+    pub(crate) fn can_refresh_shortcut(&self) -> bool {
+        matches!(
+            self.shortcut_view(),
+            ShortcutView::Entries | ShortcutView::CardStatus
+        ) && !self.state.entry_edit.editing
+    }
 
     pub(crate) fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.hide(cx);
@@ -137,4 +170,217 @@ mod tests {
             })
             .unwrap();
     }
+}
+#[cfg(test)]
+#[gpui::test]
+fn entry_only_shortcuts_are_inactive_on_other_views(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| app_actions::bind_keys(cx));
+    let options = Options {
+        store: None,
+        gpg: PathBuf::from("/nonexistent/gpg"),
+        demo: true,
+        loading_demo: false,
+        onboarding_demo: false,
+    };
+    let window = cx.update(|cx| {
+        cx.open_window(Default::default(), move |window, cx| {
+            cx.new(|cx| PassApp::new(options, window, cx))
+        })
+        .unwrap()
+    });
+
+    window
+        .update(cx, |app, _, cx| {
+            let selected = app
+                .state
+                .entries
+                .first()
+                .cloned()
+                .expect("demo store has entries");
+            app.state.session.select(Some(selected));
+            assert_eq!(app.shortcut_view(), ShortcutView::Entries);
+            cx.notify();
+        })
+        .unwrap();
+
+    cx.simulate_keystrokes(window.into(), "enter");
+    window
+        .update(cx, |app, window, cx| {
+            assert!(app.state.focus.is_focused(window));
+            app.state.session.hide();
+            app.state.reveal = None;
+            app.show_card_status(window, cx);
+            assert_eq!(app.shortcut_view(), ShortcutView::CardStatus);
+            assert!(!app.entries_shortcuts_available());
+        })
+        .unwrap();
+
+    cx.simulate_keystrokes(window.into(), "ctrl-shift-c");
+    cx.simulate_keystrokes(window.into(), "enter");
+    cx.simulate_keystrokes(window.into(), "tab");
+    window
+        .update(cx, |app, window, _| {
+            assert!(app.state.copy_pending.is_none());
+            assert!(app.state.reveal.is_none());
+            assert!(
+                app.state
+                    .clipboard
+                    .remaining_seconds(Instant::now())
+                    .is_none()
+            );
+            assert!(app.state.session.revealed(Instant::now()).is_none());
+            assert!(!app.state.search_focus.is_focused(window));
+        })
+        .unwrap();
+
+    window
+        .update(cx, |app, window, cx| {
+            app.state.navigation.open_composer();
+            app.state.custom_entry_name_focus.focus(window);
+            cx.notify();
+            assert_eq!(app.shortcut_view(), ShortcutView::Composer);
+        })
+        .unwrap();
+    cx.simulate_keystrokes(window.into(), "ctrl-shift-c");
+    cx.simulate_keystrokes(window.into(), "enter");
+    window
+        .update(cx, |app, _, _| {
+            assert!(app.state.copy_pending.is_none());
+            assert!(app.state.reveal.is_none());
+        })
+        .unwrap();
+}
+#[cfg(test)]
+fn open_demo_shortcut_view(
+    cx: &mut gpui::TestAppContext,
+    view: ShortcutView,
+) -> gpui::AnyWindowHandle {
+    let options = Options {
+        store: None,
+        gpg: PathBuf::from("/nonexistent/gpg"),
+        demo: true,
+        loading_demo: false,
+        onboarding_demo: false,
+    };
+    cx.update(|cx| {
+        cx.open_window(Default::default(), move |window, cx| {
+            cx.new(|cx| {
+                let mut app = PassApp::new(options, window, cx);
+                let selected = app
+                    .state
+                    .entries
+                    .first()
+                    .cloned()
+                    .expect("demo store has entries");
+                app.state.session.select(Some(selected));
+                match view {
+                    ShortcutView::Entries => {}
+                    ShortcutView::CardStatus => app.show_card_status(window, cx),
+                    ShortcutView::Composer => {
+                        app.state.navigation.open_composer();
+                        app.state.custom_entry_name_focus.focus(window);
+                        cx.notify();
+                    }
+                    ShortcutView::Confirmation | ShortcutView::Onboarding => {
+                        unreachable!("only visible shortcut views are opened here")
+                    }
+                }
+                app
+            })
+        })
+        .unwrap()
+    })
+    .into()
+}
+
+#[cfg(test)]
+#[gpui::test]
+fn footer_shortcuts_follow_visible_view(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| app_actions::bind_keys(cx));
+
+    let entries = open_demo_shortcut_view(cx, ShortcutView::Entries);
+    let mut entries = gpui::VisualTestContext::from_window(entries, cx);
+    entries.run_until_parked();
+    assert!(entries.debug_bounds("footer-shortcut-search").is_some());
+    assert!(entries.debug_bounds("footer-shortcut-browse").is_some());
+    assert!(entries.debug_bounds("footer-shortcut-reveal").is_some());
+    assert!(entries.debug_bounds("footer-shortcut-copy").is_some());
+    assert!(entries.debug_bounds("footer-shortcut-refresh").is_some());
+    assert!(entries.debug_bounds("footer-shortcut-hide").is_some());
+    assert!(entries.debug_bounds("footer-shortcut-new-entry").is_none());
+
+    let card_status = open_demo_shortcut_view(cx, ShortcutView::CardStatus);
+    let mut card_status = gpui::VisualTestContext::from_window(card_status, cx);
+    card_status.run_until_parked();
+    assert!(card_status.debug_bounds("footer-shortcut-search").is_some());
+    assert!(
+        card_status
+            .debug_bounds("footer-shortcut-refresh")
+            .is_some()
+    );
+    assert!(card_status.debug_bounds("footer-shortcut-cancel").is_some());
+    assert!(card_status.debug_bounds("footer-shortcut-back").is_none());
+    assert!(card_status.debug_bounds("footer-shortcut-browse").is_none());
+    assert!(card_status.debug_bounds("footer-shortcut-reveal").is_none());
+    assert!(card_status.debug_bounds("footer-shortcut-copy").is_none());
+    assert!(card_status.debug_bounds("footer-shortcut-hide").is_none());
+    assert!(
+        card_status
+            .debug_bounds("footer-shortcut-new-entry")
+            .is_none()
+    );
+
+    let composer = open_demo_shortcut_view(cx, ShortcutView::Composer);
+    let mut composer = gpui::VisualTestContext::from_window(composer, cx);
+    composer.run_until_parked();
+    assert!(composer.debug_bounds("footer-shortcut-search").is_some());
+    assert!(composer.debug_bounds("footer-shortcut-cancel").is_some());
+    assert!(composer.debug_bounds("footer-shortcut-browse").is_none());
+    assert!(composer.debug_bounds("footer-shortcut-reveal").is_none());
+    assert!(composer.debug_bounds("footer-shortcut-copy").is_none());
+    assert!(composer.debug_bounds("footer-shortcut-refresh").is_none());
+    assert!(composer.debug_bounds("footer-shortcut-new-entry").is_none());
+    assert!(composer.debug_bounds("footer-shortcut-back").is_none());
+}
+#[cfg(test)]
+#[gpui::test]
+fn escape_returns_from_composer_then_card_status(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| app_actions::bind_keys(cx));
+    let options = Options {
+        store: None,
+        gpg: PathBuf::from("/nonexistent/gpg"),
+        demo: true,
+        loading_demo: false,
+        onboarding_demo: false,
+    };
+    let window = cx.update(|cx| {
+        cx.open_window(Default::default(), move |window, cx| {
+            cx.new(|cx| PassApp::new(options, window, cx))
+        })
+        .unwrap()
+    });
+
+    window
+        .update(cx, |app, window, cx| {
+            app.show_card_status(window, cx);
+            app.state.navigation.open_composer();
+            app.state.custom_entry_name_focus.focus(window);
+            cx.notify();
+        })
+        .unwrap();
+    cx.simulate_keystrokes(window.into(), "escape");
+    window
+        .update(cx, |app, window, _| {
+            assert!(!app.state.navigation.composer_open());
+            assert_eq!(app.state.navigation.page(), Page::CardDetails);
+            assert!(app.state.focus.is_focused(window));
+        })
+        .unwrap();
+
+    cx.simulate_keystrokes(window.into(), "escape");
+    window
+        .update(cx, |app, _, _| {
+            assert_eq!(app.state.navigation.page(), Page::Entries);
+        })
+        .unwrap();
 }

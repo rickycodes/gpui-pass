@@ -23,138 +23,148 @@ impl Render for PassApp {
                 .child(self.details(window, cx))
                 .into_any_element()
         };
-        let footer = self.footer(cx);
-        app_actions::bind_actions(
-            div()
-                .size_full()
-                .flex()
-                .flex_col()
-                .bg(rgb(self.state.theme.colors.background))
-                .text_color(rgb(self.state.theme.colors.ink))
-                .font_family("Inter")
-                .text_size(px(15.))
-                .key_context("Pass")
-                .track_focus(&self.state.focus),
-            cx,
-        )
-        .when(
-            !self.state.navigation.composer_open() && !onboarding,
-            |view| view.child(self.titlebar("titlebar", Some(self.navigation_links(cx)), cx)),
-        )
-        .child(main_content)
-        .child(footer)
-        .when(
-            self.state
-                .pending_confirmation
-                .as_ref()
-                .is_some_and(|confirmation| matches!(confirmation, PendingConfirmation::Delete(_))),
-            |view| view.child(self.delete_confirmation_view(cx)),
-        )
-        .when(
-            self.state
-                .pending_confirmation
-                .as_ref()
-                .is_some_and(|confirmation| {
-                    matches!(confirmation, PendingConfirmation::Overwrite(_))
-                }),
-            |view| view.child(self.overwrite_confirmation_view(cx)),
-        )
-        .child(resize_handle(
-            "resize-top",
-            ResizeEdge::Top,
-            CursorStyle::ResizeUpDown,
-            ResizeHandleBounds {
-                top: Some(0.),
-                left: Some(RESIZE_EDGE_SIZE),
-                right: Some(RESIZE_EDGE_SIZE),
-                height: Some(RESIZE_EDGE_SIZE),
-                ..Default::default()
-            },
-        ))
-        .child(resize_handle(
-            "resize-bottom",
-            ResizeEdge::Bottom,
-            CursorStyle::ResizeUpDown,
-            ResizeHandleBounds {
-                left: Some(RESIZE_EDGE_SIZE),
-                right: Some(RESIZE_EDGE_SIZE),
-                bottom: Some(0.),
-                height: Some(RESIZE_EDGE_SIZE),
-                ..Default::default()
-            },
-        ))
-        .child(resize_handle(
-            "resize-left",
-            ResizeEdge::Left,
-            CursorStyle::ResizeLeftRight,
-            ResizeHandleBounds {
-                top: Some(RESIZE_EDGE_SIZE),
-                left: Some(0.),
-                bottom: Some(RESIZE_EDGE_SIZE),
-                width: Some(RESIZE_EDGE_SIZE),
-                ..Default::default()
-            },
-        ))
-        .child(resize_handle(
-            "resize-right",
-            ResizeEdge::Right,
-            CursorStyle::ResizeLeftRight,
-            ResizeHandleBounds {
-                top: Some(RESIZE_EDGE_SIZE),
-                right: Some(0.),
-                bottom: Some(RESIZE_EDGE_SIZE),
-                width: Some(RESIZE_EDGE_SIZE),
-                ..Default::default()
-            },
-        ))
-        .child(resize_handle(
-            "resize-top-left",
-            ResizeEdge::TopLeft,
-            CursorStyle::ResizeUpLeftDownRight,
-            ResizeHandleBounds {
-                top: Some(0.),
-                left: Some(0.),
-                width: Some(RESIZE_CORNER_SIZE),
-                height: Some(RESIZE_CORNER_SIZE),
-                ..Default::default()
-            },
-        ))
-        .child(resize_handle(
-            "resize-top-right",
-            ResizeEdge::TopRight,
-            CursorStyle::ResizeUpRightDownLeft,
-            ResizeHandleBounds {
-                top: Some(0.),
-                right: Some(0.),
-                width: Some(RESIZE_CORNER_SIZE),
-                height: Some(RESIZE_CORNER_SIZE),
-                ..Default::default()
-            },
-        ))
-        .child(resize_handle(
-            "resize-bottom-left",
-            ResizeEdge::BottomLeft,
-            CursorStyle::ResizeUpRightDownLeft,
-            ResizeHandleBounds {
-                left: Some(0.),
-                bottom: Some(0.),
-                width: Some(RESIZE_CORNER_SIZE),
-                height: Some(RESIZE_CORNER_SIZE),
-                ..Default::default()
-            },
-        ))
-        .child(resize_handle(
-            "resize-bottom-right",
-            ResizeEdge::BottomRight,
-            CursorStyle::ResizeUpLeftDownRight,
-            ResizeHandleBounds {
-                right: Some(0.),
-                bottom: Some(0.),
-                width: Some(RESIZE_CORNER_SIZE),
-                height: Some(RESIZE_CORNER_SIZE),
-                ..Default::default()
-            },
-        ))
+        let footer = self.footer(window, cx);
+        app_actions::bind_actions(div().size_full().key_context("Pass"), cx)
+            .child(
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .bg(rgb(self.state.theme.colors.background))
+                    .text_color(rgb(self.state.theme.colors.ink))
+                    .font_family("Inter")
+                    .text_size(px(15.))
+                    .when(self.entries_shortcuts_available(), |view| {
+                        view.key_context("Entries")
+                    })
+                    .track_focus(&self.state.focus)
+                    .when(
+                        !self.state.navigation.composer_open() && !onboarding,
+                        |view| {
+                            view.child(self.titlebar(
+                                "titlebar",
+                                Some(self.navigation_links(cx)),
+                                cx,
+                            ))
+                        },
+                    )
+                    .child(main_content)
+                    .child(footer)
+                    .when(
+                        self.state
+                            .pending_confirmation
+                            .as_ref()
+                            .is_some_and(|confirmation| {
+                                matches!(confirmation, PendingConfirmation::Delete(_))
+                            }),
+                        |view| view.child(self.delete_confirmation_view(cx)),
+                    )
+                    .when(
+                        self.state
+                            .pending_confirmation
+                            .as_ref()
+                            .is_some_and(|confirmation| {
+                                matches!(confirmation, PendingConfirmation::Overwrite(_))
+                            }),
+                        |view| view.child(self.overwrite_confirmation_view(cx)),
+                    ),
+            )
+            .child(resize_handle(
+                "resize-top",
+                ResizeEdge::Top,
+                CursorStyle::ResizeUpDown,
+                ResizeHandleBounds {
+                    top: Some(0.),
+                    left: Some(RESIZE_EDGE_SIZE),
+                    right: Some(RESIZE_EDGE_SIZE),
+                    height: Some(RESIZE_EDGE_SIZE),
+                    ..Default::default()
+                },
+            ))
+            .child(resize_handle(
+                "resize-bottom",
+                ResizeEdge::Bottom,
+                CursorStyle::ResizeUpDown,
+                ResizeHandleBounds {
+                    left: Some(RESIZE_EDGE_SIZE),
+                    right: Some(RESIZE_EDGE_SIZE),
+                    bottom: Some(0.),
+                    height: Some(RESIZE_EDGE_SIZE),
+                    ..Default::default()
+                },
+            ))
+            .child(resize_handle(
+                "resize-left",
+                ResizeEdge::Left,
+                CursorStyle::ResizeLeftRight,
+                ResizeHandleBounds {
+                    top: Some(RESIZE_EDGE_SIZE),
+                    left: Some(0.),
+                    bottom: Some(RESIZE_EDGE_SIZE),
+                    width: Some(RESIZE_EDGE_SIZE),
+                    ..Default::default()
+                },
+            ))
+            .child(resize_handle(
+                "resize-right",
+                ResizeEdge::Right,
+                CursorStyle::ResizeLeftRight,
+                ResizeHandleBounds {
+                    top: Some(RESIZE_EDGE_SIZE),
+                    right: Some(0.),
+                    bottom: Some(RESIZE_EDGE_SIZE),
+                    width: Some(RESIZE_EDGE_SIZE),
+                    ..Default::default()
+                },
+            ))
+            .child(resize_handle(
+                "resize-top-left",
+                ResizeEdge::TopLeft,
+                CursorStyle::ResizeUpLeftDownRight,
+                ResizeHandleBounds {
+                    top: Some(0.),
+                    left: Some(0.),
+                    width: Some(RESIZE_CORNER_SIZE),
+                    height: Some(RESIZE_CORNER_SIZE),
+                    ..Default::default()
+                },
+            ))
+            .child(resize_handle(
+                "resize-top-right",
+                ResizeEdge::TopRight,
+                CursorStyle::ResizeUpRightDownLeft,
+                ResizeHandleBounds {
+                    top: Some(0.),
+                    right: Some(0.),
+                    width: Some(RESIZE_CORNER_SIZE),
+                    height: Some(RESIZE_CORNER_SIZE),
+                    ..Default::default()
+                },
+            ))
+            .child(resize_handle(
+                "resize-bottom-left",
+                ResizeEdge::BottomLeft,
+                CursorStyle::ResizeUpRightDownLeft,
+                ResizeHandleBounds {
+                    left: Some(0.),
+                    bottom: Some(0.),
+                    width: Some(RESIZE_CORNER_SIZE),
+                    height: Some(RESIZE_CORNER_SIZE),
+                    ..Default::default()
+                },
+            ))
+            .child(resize_handle(
+                "resize-bottom-right",
+                ResizeEdge::BottomRight,
+                CursorStyle::ResizeUpLeftDownRight,
+                ResizeHandleBounds {
+                    right: Some(0.),
+                    bottom: Some(0.),
+                    width: Some(RESIZE_CORNER_SIZE),
+                    height: Some(RESIZE_CORNER_SIZE),
+                    ..Default::default()
+                },
+            ))
     }
 }
 

@@ -16,6 +16,9 @@ impl PassApp {
     }
 
     pub(super) fn open_create_entry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.navigation.composer_open() || self.state.pending_confirmation.is_some() {
+            return;
+        }
         if self.state.saving.is_some() {
             return;
         }
