@@ -70,6 +70,12 @@ mod onboarding_operations;
 mod onboarding_view;
 #[path = "views/overwrite_view.rs"]
 mod overwrite_view;
+#[path = "qr_code.rs"]
+mod qr_code;
+#[path = "views/qr_code_view.rs"]
+mod qr_code_view;
+#[path = "app/qr_operations.rs"]
+mod qr_operations;
 #[path = "security/recipient_suggestion.rs"]
 mod recipient_suggestion;
 #[path = "input/search.rs"]
@@ -87,7 +93,7 @@ mod titlebar_view;
 #[path = "ui/window_control_glyph.rs"]
 mod window_control_glyph;
 use app_state::{
-    AppState, NotificationKind, PendingConfirmation, SidebarRow, StoreChangeSnapshot,
+    AppState, NotificationKind, PendingConfirmation, QrSource, SidebarRow, StoreChangeSnapshot,
     StoreChangeWatcher, TransientNotification,
 };
 use card_detection::{
@@ -109,6 +115,7 @@ use gpui_pass_core::{
     generate_memorable_password, generate_pass_default_password, harden_process,
 };
 use loading_spinner::loading_spinner;
+use qr_code::{QrCodeError, QrCodeImage};
 use std::{
     borrow::Cow,
     collections::{BTreeMap, HashSet, VecDeque},

@@ -19,6 +19,7 @@ impl PassApp {
             .filter(|_| !self.state.entry_edit.editing)
             .map(|secret| split_preview(secret.expose()));
         let pending = self.state.session.is_pending();
+        let qr_available = entry.is_some();
         let mut detail = div()
             .flex_1()
             .min_w_0()
@@ -222,6 +223,20 @@ impl PassApp {
                                 app.reveal(window, cx);
                             }
                         })),
+                )
+                .when(
+                    qr_available && !pending && !self.state.entry_edit.editing,
+                    |controls| {
+                        controls.child(
+                            self.state
+                                .theme
+                                .button("show-entry-qr", i18n::text("show-qr-code"), false)
+                                .debug_selector(|| "show-entry-qr".to_owned())
+                                .on_click(
+                                    cx.listener(|app, _, window, cx| app.show_entry_qr(window, cx)),
+                                ),
+                        )
+                    },
                 )
                 .when(self.state.entry_edit.editing, |controls| {
                     controls

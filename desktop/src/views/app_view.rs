@@ -50,6 +50,9 @@ impl Render for PassApp {
                     )
                     .child(main_content)
                     .child(footer)
+                    .when(self.state.qr_source.is_some(), |view| {
+                        view.child(self.qr_code_view(cx))
+                    })
                     .when(
                         self.state
                             .pending_confirmation

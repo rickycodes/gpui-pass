@@ -90,33 +90,49 @@ impl PassApp {
             cx.notify();
         }
         self.poll_store_changes(cx);
-        if let Some(result) = self
-            .state
-            .reveal
-            .as_ref()
-            .and_then(|(_, receiver)| receiver.try_recv().ok())
-        {
-            let (request, _) = self.state.reveal.take().expect("request available");
-            match result {
-                Ok((secret, revision)) => {
-                    if !self.state.session.finish_reveal(
-                        &request,
-                        secret,
-                        self.state.active,
-                        Instant::now(),
-                    ) {
-                        self.set_error(i18n::text("entry-stayed-hidden"));
-                    } else {
-                        self.state.revealed_revision = revision;
+        // Leave QR decrypt results queued while GPG pinentry owns focus.
+        let defer_qr_reveal = !self.state.active
+            && self.state.qr_source == Some(QrSource::Entry)
+            && self.state.qr_image.is_none();
+        if !defer_qr_reveal {
+            if let Some(result) = self
+                .state
+                .reveal
+                .as_ref()
+                .and_then(|(_, receiver)| receiver.try_recv().ok())
+            {
+                let (request, _) = self.state.reveal.take().expect("request available");
+                match result {
+                    Ok((secret, revision)) => {
+                        if self.state.qr_source == Some(QrSource::Entry)
+                            && self.state.session.selected() == Some(&request.entry)
+                        {
+                            self.state.qr_image = Some(QrCodeImage::for_entry(secret.expose()));
+                            self.state.qr_revision = revision;
+                            self.state.session.hide();
+                            self.state.revealed_revision = None;
+                            self.start_qr_timeout();
+                        } else if !self.state.session.finish_reveal(
+                            &request,
+                            secret,
+                            self.state.active,
+                            Instant::now(),
+                        ) {
+                            self.set_error(i18n::text("entry-stayed-hidden"));
+                            self.clear_qr();
+                        } else {
+                            self.state.revealed_revision = revision;
+                        }
+                    }
+                    Err(error) => {
+                        if self.state.session.fail_reveal(&request) {
+                            self.clear_qr();
+                            self.set_error(error.to_string());
+                        }
                     }
                 }
-                Err(error) => {
-                    if self.state.session.fail_reveal(&request) {
-                        self.set_error(error.to_string());
-                    }
-                }
+                cx.notify();
             }
-            cx.notify();
         }
         if let Some(result) = self
             .state
@@ -163,7 +179,28 @@ impl PassApp {
             self.state.clipboard_seconds = self.state.clipboard.remaining_seconds(now);
             cx.notify();
         }
-        if self.state.session.expire(Instant::now()) {
+        if self
+            .state
+            .qr_deadline
+            .is_some_and(|deadline| now >= deadline)
+        {
+            self.clear_qr();
+            cx.notify();
+        }
+        let qr_remaining_seconds = self.state.qr_deadline.map(|deadline| {
+            let remaining = deadline.saturating_duration_since(now);
+            remaining
+                .as_secs()
+                .saturating_add(u64::from(remaining.subsec_nanos() > 0))
+        });
+        if self.state.qr_remaining_seconds != qr_remaining_seconds {
+            self.state.qr_remaining_seconds = qr_remaining_seconds;
+            cx.notify();
+        }
+        if self.state.session.expire(now) {
+            if self.state.qr_source == Some(QrSource::Entry) {
+                self.clear_qr();
+            }
             cx.notify();
         }
         let seconds = self.state.session.remaining_seconds(Instant::now());

@@ -186,8 +186,9 @@ impl PassApp {
         cx: &mut Context<Self>,
     ) {
         let selected = self.state.session.selected().cloned();
-        let selected_is_active =
-            self.state.entry_edit.editing || self.state.session.revealed(Instant::now()).is_some();
+        let selected_is_active = self.state.entry_edit.editing
+            || self.state.session.revealed(Instant::now()).is_some()
+            || (self.state.qr_source == Some(QrSource::Entry) && self.state.qr_revision.is_some());
         let selected_revision_changed =
             snapshot
                 .selected_revision
@@ -197,12 +198,15 @@ impl PassApp {
                         && selected_is_active
                         && (if self.state.entry_edit.editing {
                             self.state.entry_edit.revision
+                        } else if self.state.qr_source == Some(QrSource::Entry) {
+                            self.state.qr_revision
                         } else {
                             self.state.revealed_revision
                         }) != *revision
                 });
 
         if selected_revision_changed {
+            self.clear_qr();
             self.state.session.hide();
             self.state.reveal = None;
             self.state.revealed_revision = None;
@@ -218,6 +222,7 @@ impl PassApp {
             return;
         }
 
+        self.clear_qr();
         let filtered =
             super::app_sidebar::matching_entry_indices(&snapshot.entries, &self.state.query);
         let next_selected = selection_after_external_scan(

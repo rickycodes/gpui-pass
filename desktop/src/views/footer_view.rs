@@ -199,6 +199,7 @@ pub(super) fn notification_bar(
         theme.colors.ink
     };
     div()
+        .debug_selector(|| "footer-status".to_owned())
         .h(px(theme.spacing.chrome_height))
         .flex_shrink_0()
         .px(px(theme.spacing.footer_horizontal))

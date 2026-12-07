@@ -120,8 +120,16 @@ pub(super) fn bind_actions(view: Div, cx: &mut Context<PassApp>) -> Div {
             app.navigate(-1, cx);
         }
     }))
-    .on_action(cx.listener(|app, _: &Backspace, window, cx| app.backspace(window, cx)))
-    .on_action(cx.listener(|app, _: &Delete, window, cx| app.delete(window, cx)))
+    .on_action(cx.listener(|app, _: &Backspace, window, cx| {
+        if app.state.qr_source.is_none() {
+            app.backspace(window, cx);
+        }
+    }))
+    .on_action(cx.listener(|app, _: &Delete, window, cx| {
+        if app.state.qr_source.is_none() {
+            app.delete(window, cx);
+        }
+    }))
     .on_action(cx.listener(|app, _: &Left, window, cx| {
         if app.entries_shortcuts_available()
             || app.state.custom_entry_name_focus.is_focused(window)

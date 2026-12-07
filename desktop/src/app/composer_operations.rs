@@ -8,6 +8,7 @@ impl PassApp {
     }
 
     pub(super) fn clear_create_entry(&mut self) {
+        self.clear_qr();
         self.state.custom_entry_name.zeroize();
         self.state.custom_entry_name_input.reset();
         self.state.composer_content.zeroize();
@@ -47,6 +48,7 @@ impl PassApp {
         }
     }
     pub(super) fn select_composer_mode(&mut self, mode: ComposerMode, cx: &mut Context<Self>) {
+        self.clear_qr();
         self.state.composer_mode = mode;
         cx.notify();
     }
@@ -65,6 +67,7 @@ impl PassApp {
     }
 
     pub(super) fn generate_into_contents(&mut self, cx: &mut Context<Self>) {
+        self.clear_qr();
         let result = match self.state.composer_mode {
             ComposerMode::New => return,
             ComposerMode::Memorable => generate_memorable_password(self.composer_options()),
@@ -84,6 +87,7 @@ impl PassApp {
     }
 
     pub(super) fn close_composer(&mut self, cx: &mut Context<Self>) {
+        self.clear_qr();
         if let Some(save) = &mut self.state.saving {
             if save.kind != SaveKind::Edit {
                 save.cancellation.cancel();

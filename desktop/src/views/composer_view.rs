@@ -46,7 +46,33 @@ impl PassApp {
             .child(self.custom_entry_name_field(window, cx))
             .when(
                 self.state.composer_mode != ComposerMode::PassDefault,
-                |panel| panel.child(self.state.theme.label(i18n::text("custom-entry-contents"))),
+                |panel| {
+                    panel.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(self.state.theme.label(i18n::text("custom-entry-contents")))
+                            .when(
+                                self.state.composer_mode == ComposerMode::Memorable
+                                    && !self.state.composer_content.is_empty(),
+                                |row| {
+                                    row.child(
+                                        self.state
+                                            .theme
+                                            .button(
+                                                "show-generated-qr",
+                                                i18n::text("show-qr-code"),
+                                                false,
+                                            )
+                                            .on_click(cx.listener(|app, _, window, cx| {
+                                                app.show_composer_qr(window, cx)
+                                            })),
+                                    )
+                                },
+                            ),
+                    )
+                },
             )
             .when(
                 self.state.composer_mode == ComposerMode::PassDefault,

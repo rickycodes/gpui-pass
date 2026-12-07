@@ -7,11 +7,7 @@ impl PassApp {
         let composer_content_focus = cx.focus_handle();
         let custom_entry_name_focus = cx.focus_handle();
         let subscription = cx.observe_window_activation(window, |app, window, cx| {
-            app.state.active = window.is_window_active();
-            if !app.state.active {
-                app.state.sidebar_scroll.cancel();
-                app.state.session.deactivate();
-            }
+            app.set_window_active(window.is_window_active());
             cx.notify();
         });
         search_focus.focus(window);
@@ -27,6 +23,7 @@ impl PassApp {
             _activation: subscription,
         };
         cx.on_app_quit(|app, cx| {
+            app.clear_qr();
             app.state.copy_pending = None;
             app.state.session.hide();
             app.state.device_verification.cancel();
@@ -65,6 +62,23 @@ impl PassApp {
 
         app
     }
+    pub(super) fn set_window_active(&mut self, active: bool) {
+        self.state.active = active;
+        if active {
+            return;
+        }
+
+        self.state.sidebar_scroll.cancel();
+        // GPG pinentry may deactivate this window; retain only the pending QR request.
+        let qr_decryption_pending = self.state.qr_source == Some(QrSource::Entry)
+            && self.state.qr_image.is_none()
+            && self.state.reveal.is_some()
+            && self.state.session.is_pending();
+        if !qr_decryption_pending {
+            self.clear_qr();
+            self.state.session.deactivate();
+        }
+    }
 
     pub(crate) fn skips_external_services(&self) -> bool {
         self.state.demo
@@ -98,6 +112,7 @@ impl PassApp {
         } else if self.state.session.revealed(Instant::now()).is_some()
             || self.state.clipboard.active()
             || self.state.notification.is_some()
+            || self.state.qr_deadline.is_some()
         {
             constants::UI_TIMER_INTERVAL
         } else {
@@ -111,6 +126,7 @@ impl PassApp {
 
     pub(crate) fn refresh(&mut self, cx: &mut Context<Self>) {
         self.state.sidebar_scroll.cancel();
+        self.clear_qr();
         if self.state.saving.is_some() {
             return;
         }

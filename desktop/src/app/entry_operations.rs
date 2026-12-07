@@ -30,6 +30,7 @@ impl PassApp {
             return;
         }
         if let Some(entry) = self.state.session.selected().cloned() {
+            self.clear_qr();
             self.state.session.hide();
             self.state.reveal = None;
             self.state.pending_confirmation = Some(PendingConfirmation::Delete(entry));
@@ -41,6 +42,7 @@ impl PassApp {
         if self.state.saving.is_some() {
             return;
         }
+        self.clear_qr();
         let Some(secret) = self.state.session.revealed(Instant::now()) else {
             self.set_error(i18n::text("edit-entry-reveal-required"));
             cx.notify();
@@ -161,6 +163,7 @@ impl PassApp {
             .and_then(|store| store.remove_entry(&entry));
         match result {
             Ok(()) => {
+                self.clear_qr();
                 self.state.session.hide();
                 self.state.reveal = None;
                 self.state.entries.retain(|existing| existing != &entry);
@@ -245,6 +248,7 @@ impl PassApp {
         source: String,
         cx: &mut Context<Self>,
     ) {
+        self.clear_qr();
         let timeout = std::env::var("PASSWORD_STORE_CLIP_TIME").ok();
         let deadline = clipboard::clipboard_deadline(Instant::now(), timeout.as_deref());
         let item = self
@@ -257,6 +261,7 @@ impl PassApp {
     }
 
     pub(super) fn restore_pass_clipboard(&mut self, cx: &mut App) {
+        self.clear_qr();
         if let Some(item) = self.state.clipboard.restore(cx.read_from_clipboard()) {
             cx.write_to_clipboard(item);
         }
@@ -291,6 +296,7 @@ impl PassApp {
                 Ok(gpg) => gpg,
                 Err(error) => {
                     self.state.session.fail_reveal(&request);
+                    self.clear_qr();
                     self.set_error(error.to_string());
                     cx.notify();
                     return;
@@ -298,6 +304,7 @@ impl PassApp {
             };
             let Some(store) = self.state.store.clone() else {
                 self.state.session.fail_reveal(&request);
+                self.clear_qr();
                 return;
             };
             let entry = request.entry.clone();

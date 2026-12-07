@@ -33,6 +33,7 @@ impl PassApp {
             return;
         }
         self.cancel_edit(cx);
+        self.clear_qr();
         self.state.clear_delete_confirmation();
         self.state.session.hide();
         self.state.copy_pending = None;

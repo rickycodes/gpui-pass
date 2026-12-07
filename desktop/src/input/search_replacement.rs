@@ -7,6 +7,9 @@ impl PassApp {
         text: &str,
         cx: &mut Context<Self>,
     ) -> Range<usize> {
+        if self.state.qr_source == Some(QrSource::Composer) {
+            self.clear_qr();
+        }
         let range = range
             .map(|range| {
                 byte_at_utf16(&self.state.custom_entry_name, range.start)
@@ -69,6 +72,9 @@ impl PassApp {
         text: &str,
         cx: &mut Context<Self>,
     ) -> Range<usize> {
+        if self.state.qr_source == Some(QrSource::Composer) {
+            self.clear_qr();
+        }
         let range = range
             .map(|range| {
                 byte_at_utf16(self.state.composer_content.as_str(), range.start)
