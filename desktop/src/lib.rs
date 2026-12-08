@@ -64,6 +64,10 @@ mod footer_view;
 mod i18n;
 #[path = "ui/loading_spinner.rs"]
 mod loading_spinner;
+#[path = "views/move_entry_view.rs"]
+mod move_entry_view;
+#[path = "app/move_operations.rs"]
+mod move_operations;
 #[path = "app/onboarding_operations.rs"]
 mod onboarding_operations;
 #[path = "views/onboarding_view.rs"]
@@ -93,8 +97,8 @@ mod titlebar_view;
 #[path = "ui/window_control_glyph.rs"]
 mod window_control_glyph;
 use app_state::{
-    AppState, NotificationKind, PendingConfirmation, QrSource, SidebarRow, StoreChangeSnapshot,
-    StoreChangeWatcher, TransientNotification,
+    AppState, MoveDialogState, NotificationKind, PendingConfirmation, QrSource, SidebarRow,
+    StoreChangeSnapshot, StoreChangeWatcher, TransientNotification,
 };
 use card_detection::{
     CardConnection, CardDetails, CardProbeResult, CardRecord, CardWatcher, UsbCardWatcher,
@@ -191,6 +195,7 @@ type OnboardingResult = Result<(), Error>;
 
 type VersionedSecretResult = Result<(Secret, Option<EntryRevision>), Error>;
 type SaveResult = Result<(Entry, Option<Secret>), Error>;
+type MoveResult = Result<bool, Error>;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SaveKind {
@@ -241,6 +246,44 @@ impl PendingSave {
 }
 
 impl Drop for PendingSave {
+    fn drop(&mut self) {
+        self.cancellation.cancel();
+    }
+}
+struct PendingMove {
+    source: Entry,
+    destination: Entry,
+    cancellation: Cancellation,
+    progress: OperationProgress,
+    receiver: Receiver<MoveResult>,
+}
+
+impl PendingMove {
+    fn start(
+        source: Entry,
+        destination: Entry,
+        status: OperationStatus,
+        work: impl FnOnce(&Cancellation, &OperationProgress) -> MoveResult + Send + 'static,
+    ) -> Self {
+        let cancellation = Cancellation::default();
+        let progress = OperationProgress::new(status);
+        let worker_cancel = cancellation.clone();
+        let worker_progress = progress.clone();
+        let (sender, receiver) = mpsc::sync_channel(1);
+        std::thread::spawn(move || {
+            let _ = sender.send(work(&worker_cancel, &worker_progress));
+        });
+        Self {
+            source,
+            destination,
+            cancellation,
+            progress,
+            receiver,
+        }
+    }
+}
+
+impl Drop for PendingMove {
     fn drop(&mut self) {
         self.cancellation.cancel();
     }

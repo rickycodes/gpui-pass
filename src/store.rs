@@ -26,6 +26,8 @@ const READ_FILE_FLAGS: rustix::fs::OFlags = rustix::fs::OFlags::RDONLY
 mod store_access;
 #[path = "store_entry.rs"]
 mod store_entry;
+#[path = "store_move.rs"]
+mod store_move;
 #[path = "store_policy.rs"]
 mod store_policy;
 #[path = "store_policy_access.rs"]

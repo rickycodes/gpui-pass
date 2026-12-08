@@ -29,6 +29,7 @@ Implemented:
   as entered. Successful replacement clears the composer before encryption
   completes; the composer stays open for the next entry.
 - Edit and delete individual entries. The editor is bounded and preserves supported text exactly. Revision checks, explicit conflict choices, and a per-entry lock protect app writes; other store writers do not participate in that lock and may still race the final check and rename.
+- Move or rename an entry by choosing an existing folder or entering a relative destination path; create missing folders as needed. Preserve ciphertext when recipient IDs match; otherwise decrypt and re-encrypt for the destination before removing the source. If the source revision changes during re-encryption, retain both copies for recovery.
 - Use the existing GnuPG agent and card flow, show operation feedback in a shared notification bar, and report card status. YubiKey model and verification support are available where dependencies and hardware permit.
 - Load the English source catalog from Fluent. Completing string migration and adding other languages remain post-v1 work.
 - Share titlebar and window-control construction across the main and create
@@ -159,24 +160,20 @@ The initial format is intentionally not a complete clone of a `pass` store.
 
 ### Additional after-v1 follow-ups
 
-- Move and duplicate entries, with recipient-policy-aware re-encryption.
+- Duplicate entries with recipient-policy-aware encryption.
 - Complete the Fluent migration and add maintained translations.
 - Folder navigation refinements such as expand/collapse all and
   breadcrumbs for deeply nested paths.
 - Search refinements such as fuzzy matching, full-path matching, and
   inline match highlighting while preserving global search across collapsed
   folders.
-- Store health diagnostics for malformed entry paths, unreadable ciphertext,
-  missing recipient/key policy, and orphaned policy files without exposing
-  plaintext.
 - Generator profiles by folder and named store profiles.
 - Credential rotation sessions, hand-typing view, quick-copy fields, and local TOTP.
 - Export a single entry to another recipient and local links that open a selected entry.
 - Application lock and re-authentication that hide rendered secrets and require
   a fresh GnuPG operation, while documenting that the app cannot purge
   authorization cached by the user's GnuPG agent.
-- Bulk selection and explicit multi-entry operations such as delete, move,
-  export, or recipient-policy-aware re-encryption.
+- Bulk selection and explicit multi-entry operations such as delete, export, or recipient-policy-aware re-encryption.
 - Entry history and diff viewing when local history is available, without
   making Git management part of the application.
 - Complete keyboard tab order for sidebar rows, titlebar actions, buttons, and

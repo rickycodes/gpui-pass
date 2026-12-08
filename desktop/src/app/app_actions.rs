@@ -68,8 +68,11 @@ pub(super) fn bind_keys(cx: &mut App) {
 pub(super) fn bind_actions(view: Div, cx: &mut Context<PassApp>) -> Div {
     view.on_action(cx.listener(|app, _: &Hide, window, cx| {
         let composer_was_open = app.state.navigation.composer_open();
+        let move_dialog_was_open = app.state.move_dialog.is_some();
         app.hide(cx);
-        if composer_was_open && !app.state.navigation.composer_open() {
+        if (composer_was_open && !app.state.navigation.composer_open())
+            || (move_dialog_was_open && app.state.move_dialog.is_none())
+        {
             app.state.focus.focus(window);
         }
     }))

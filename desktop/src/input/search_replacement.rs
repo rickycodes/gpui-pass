@@ -7,6 +7,9 @@ impl PassApp {
         text: &str,
         cx: &mut Context<Self>,
     ) -> Range<usize> {
+        if let Some(dialog) = self.state.move_dialog.as_mut() {
+            dialog.selected_folder = None;
+        }
         if self.state.qr_source == Some(QrSource::Composer) {
             self.clear_qr();
         }

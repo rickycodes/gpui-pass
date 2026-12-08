@@ -83,6 +83,26 @@ pub(super) enum PendingConfirmation {
     Delete(Entry),
     Overwrite(OverwriteConfirmation),
 }
+pub(super) struct MoveDialogState {
+    pub(super) source: Entry,
+    pub(super) folders: Vec<String>,
+    pub(super) selected_folder: Option<String>,
+    pub(super) scroll: UniformListScrollHandle,
+    pub(super) pending: Option<PendingMove>,
+}
+
+impl MoveDialogState {
+    pub(super) fn new(source: Entry, folders: Vec<String>) -> Self {
+        let selected_folder = source.folder().to_owned();
+        Self {
+            source,
+            folders,
+            selected_folder: Some(selected_folder),
+            scroll: UniformListScrollHandle::new(),
+            pending: None,
+        }
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum QrSource {
     Entry,
@@ -245,6 +265,7 @@ pub(crate) struct AppState {
     pub(super) custom_entry_name_input: TextInputState,
     pub(super) navigation: Navigation,
     pub(super) pending_confirmation: Option<PendingConfirmation>,
+    pub(super) move_dialog: Option<MoveDialogState>,
     pub(super) saving: Option<PendingSave>,
     // Hardware detection and device verification.
     pub(super) card_status: CardStatusState,
@@ -274,6 +295,12 @@ impl AppState {
                     .map(|copy| copy.progress.snapshot())
             })
             .or_else(|| self.saving.as_ref().map(|save| save.progress.snapshot()))
+            .or_else(|| {
+                self.move_dialog
+                    .as_ref()
+                    .and_then(|dialog| dialog.pending.as_ref())
+                    .map(|pending| pending.progress.snapshot())
+            })
     }
 
     pub(super) fn clear_delete_confirmation(&mut self) {
@@ -347,6 +374,7 @@ impl AppState {
             custom_entry_name_input: TextInputState::default(),
             navigation: Navigation::default(),
             pending_confirmation: None,
+            move_dialog: None,
             saving: None,
             card_status: CardStatusState::default(),
             yubikey_status: YubiKeyStatusState::default(),

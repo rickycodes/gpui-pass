@@ -3,6 +3,22 @@ use super::*;
 impl Store {
     /// Remove one regular encrypted entry without following links or traversing outside the store.
     pub fn remove_entry(&self, entry: &Entry) -> Result<(), Error> {
+        self.remove_entry_with_revision(entry, None)
+    }
+
+    pub(crate) fn remove_entry_if_unchanged(
+        &self,
+        entry: &Entry,
+        expected: &EntryRevision,
+    ) -> Result<(), Error> {
+        self.remove_entry_with_revision(entry, Some(expected))
+    }
+
+    fn remove_entry_with_revision(
+        &self,
+        entry: &Entry,
+        expected: Option<&EntryRevision>,
+    ) -> Result<(), Error> {
         #[cfg(unix)]
         {
             use rustix::fs::{AtFlags, FileType, Mode, openat, statat, unlinkat};
@@ -35,13 +51,18 @@ impl Store {
                     return Err(Error::InvalidEntry);
                 }
             }
+            if let Some(expected) = expected
+                && EntryRevision::from_file(&file)? != *expected
+            {
+                return Err(Error::EntryConflict);
+            }
             unlinkat(parent, file_name, AtFlags::empty()).map_err(entry_access_error)?;
             let _ = parent.sync_all();
             Ok(())
         }
         #[cfg(not(unix))]
         {
-            let _ = entry;
+            let _ = (entry, expected);
             Err(Error::UnsupportedPlatform)
         }
     }

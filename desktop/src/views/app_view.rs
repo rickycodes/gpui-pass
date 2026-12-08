@@ -70,7 +70,10 @@ impl Render for PassApp {
                                 matches!(confirmation, PendingConfirmation::Overwrite(_))
                             }),
                         |view| view.child(self.overwrite_confirmation_view(cx)),
-                    ),
+                    )
+                    .when(self.state.move_dialog.is_some(), |view| {
+                        view.child(self.move_entry_view(window, cx))
+                    }),
             )
             .child(resize_handle(
                 "resize-top",

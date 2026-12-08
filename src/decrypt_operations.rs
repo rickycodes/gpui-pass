@@ -1,5 +1,10 @@
 use super::*;
 
+fn same_recipient_set(first: &[String], second: &[String]) -> bool {
+    first.iter().all(|recipient| second.contains(recipient))
+        && second.iter().all(|recipient| first.contains(recipient))
+}
+
 impl Gpg {
     pub fn decrypt(
         &self,
@@ -41,6 +46,72 @@ impl Gpg {
         let secret = self.decrypt_file(file, cancel, progress)?;
         store.check_revision(entry, &revision)?;
         Ok((secret, revision))
+    }
+
+    /// Move an entry without decrypting when both folders use the same recipients.
+    /// A recipient change is handled by encrypting the destination before removing the source.
+    /// Returns whether the destination was re-encrypted for a different recipient set.
+    pub fn move_entry(
+        &self,
+        store: &Store,
+        source: &Entry,
+        destination: &Entry,
+        cancel: &Cancellation,
+        progress: &OperationProgress,
+    ) -> Result<bool, Error> {
+        #[cfg(unix)]
+        {
+            if source == destination {
+                return Err(Error::InvalidEntry);
+            }
+            if cancel.is_cancelled() {
+                return Err(Error::Cancelled);
+            }
+            let revision = store.entry_revision(source)?;
+            let source_policy = self.recipient_policy(store, source)?;
+            let destination_policy = self.recipient_policy(store, destination)?;
+            if same_recipient_set(&source_policy.recipients, &destination_policy.recipients) {
+                store.move_entry_if_unchanged(
+                    source,
+                    destination,
+                    &revision,
+                    &source_policy,
+                    &destination_policy,
+                )?;
+                return Ok(false);
+            }
+
+            let (secret, decrypted_revision) =
+                self.decrypt_with_revision(store, source, cancel, progress)?;
+            if decrypted_revision != revision {
+                return Err(Error::EntryConflict);
+            }
+            if self.recipient_policy(store, source)? != source_policy
+                || self.recipient_policy(store, destination)? != destination_policy
+            {
+                return Err(Error::RecipientPolicyChanged);
+            }
+            let ciphertext = self.encrypt_secret(
+                &secret,
+                &destination_policy.recipients,
+                cancel,
+                progress,
+                false,
+            )?;
+            if cancel.is_cancelled() {
+                return Err(Error::Cancelled);
+            }
+            store.create_entry(destination, &ciphertext, &destination_policy)?;
+            if store.remove_entry_if_unchanged(source, &revision).is_err() {
+                return Err(Error::MoveIncomplete);
+            }
+            Ok(true)
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = (store, source, destination, cancel, progress);
+            Err(Error::UnsupportedPlatform)
+        }
     }
 
     pub fn generate_entry(

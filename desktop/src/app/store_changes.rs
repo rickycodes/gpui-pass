@@ -48,6 +48,7 @@ impl PassApp {
             || self.state.load.is_some()
             || self.state.store_picker_open
             || self.state.pending_confirmation.is_some()
+            || self.state.move_dialog.is_some()
             || self.state.onboarding.is_some()
         {
             return;

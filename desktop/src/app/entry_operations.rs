@@ -26,7 +26,10 @@ impl PassApp {
     }
 
     pub(super) fn request_delete(&mut self, cx: &mut Context<Self>) {
-        if self.state.saving.is_some() || self.state.pending_confirmation.is_some() {
+        if self.state.saving.is_some()
+            || self.state.pending_confirmation.is_some()
+            || self.state.move_dialog.is_some()
+        {
             return;
         }
         if let Some(entry) = self.state.session.selected().cloned() {
@@ -96,7 +99,7 @@ impl PassApp {
     }
 
     pub(super) fn save_edit(&mut self, cx: &mut Context<Self>) {
-        if self.state.saving.is_some() {
+        if self.state.saving.is_some() || self.state.move_dialog.is_some() {
             return;
         }
         let Some(entry) = self.state.session.selected().cloned() else {

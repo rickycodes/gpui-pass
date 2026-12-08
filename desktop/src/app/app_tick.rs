@@ -209,6 +209,7 @@ impl PassApp {
             cx.notify();
         }
         self.poll_save(cx);
+        self.poll_move_entry(cx);
         let status = self.state.operation_status();
         if self.state.last_operation_status != status {
             self.state.last_operation_status = status;

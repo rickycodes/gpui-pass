@@ -230,6 +230,8 @@ impl PassApp {
                         .text_color(rgb(self.state.theme.colors.muted))
                         .child(if onboarding {
                             "e.g. 0xABCD... or user@example.com"
+                        } else if self.state.move_dialog.is_some() {
+                            "e.g. archive/login"
                         } else {
                             "e.g. Email/example.com"
                         }),

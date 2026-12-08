@@ -49,7 +49,10 @@ impl PassApp {
         cx.notify();
     }
     pub(crate) fn shortcut_view(&self) -> ShortcutView {
-        if self.state.qr_source.is_some() || self.state.pending_confirmation.is_some() {
+        if self.state.qr_source.is_some()
+            || self.state.pending_confirmation.is_some()
+            || self.state.move_dialog.is_some()
+        {
             ShortcutView::Confirmation
         } else if self.state.onboarding.is_some() {
             ShortcutView::Onboarding
@@ -83,9 +86,14 @@ impl PassApp {
     }
 
     pub(crate) fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.hide(cx);
-        if self.state.onboarding.is_some() || self.state.navigation.composer_open() {
+        if self.state.move_dialog.is_some() || self.state.onboarding.is_some() {
             return;
+        }
+        if self.state.navigation.composer_open() {
+            self.close_composer(cx);
+            if self.state.navigation.composer_open() {
+                return;
+            }
         }
         if self.state.navigation.page() == Page::CardDetails {
             self.leave_card_status(cx);
@@ -98,6 +106,29 @@ impl PassApp {
     }
 
     pub(crate) fn hide(&mut self, cx: &mut Context<Self>) {
+        if self.state.move_dialog.is_some() {
+            let running = self
+                .state
+                .move_dialog
+                .as_ref()
+                .is_some_and(|dialog| dialog.pending.is_some());
+            if running {
+                if let Some(pending) = self
+                    .state
+                    .move_dialog
+                    .as_ref()
+                    .and_then(|dialog| dialog.pending.as_ref())
+                {
+                    pending.cancellation.cancel();
+                }
+            } else {
+                self.state.move_dialog = None;
+                self.state.custom_entry_name.zeroize();
+                self.state.custom_entry_name_input.reset();
+            }
+            cx.notify();
+            return;
+        }
         if self.state.qr_source.is_some() {
             self.clear_qr();
             cx.notify();
@@ -170,9 +201,10 @@ mod tests {
             .unwrap();
         cx.simulate_keystrokes(window.into(), "ctrl-f");
         window
-            .update(cx, |app, _, _| {
+            .update(cx, |app, window, _| {
                 assert_eq!(app.state.navigation.page(), Page::Entries);
                 assert!(!app.state.navigation.composer_open());
+                assert!(app.state.search_focus.is_focused(window));
             })
             .unwrap();
     }
@@ -589,4 +621,110 @@ fn qr_decryption_never_enters_visible_reveal_state(cx: &mut gpui::TestAppContext
             assert!(app.state.qr_deadline.is_some());
         })
         .unwrap();
+}
+#[cfg(test)]
+#[gpui::test]
+fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| app_actions::bind_keys(cx));
+    let store_path = std::env::temp_dir().join(format!(
+        "gpui-pass-move-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(store_path.join("work")).unwrap();
+    std::fs::create_dir_all(store_path.join("personal")).unwrap();
+    std::fs::write(store_path.join("work/login.gpg"), b"ciphertext").unwrap();
+    std::fs::write(store_path.join("personal/other.gpg"), b"ciphertext").unwrap();
+    std::fs::write(store_path.join("top-level.gpg"), b"ciphertext").unwrap();
+    let options = Options {
+        store: None,
+        gpg: PathBuf::from("/nonexistent/gpg"),
+        demo: false,
+        loading_demo: false,
+        onboarding_demo: false,
+    };
+    let app_store_path = store_path.clone();
+    let window = cx.update(|cx| {
+        let bounds = Bounds::centered(None, size(px(1120.), px(780.)), cx);
+        cx.open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                ..Default::default()
+            },
+            move |window, cx| {
+                let app_store_path = app_store_path.clone();
+                cx.new(move |cx| {
+                    let mut app = PassApp::new(options, window, cx);
+                    let store = Store::open(&app_store_path).unwrap();
+                    let source = Entry::from_relative_file("top-level.gpg").unwrap();
+                    app.state.store = Some(store.clone());
+                    app.state.entries = store.entries().unwrap();
+                    app.filter(cx);
+                    app.state.session.select(Some(source));
+                    app
+                })
+            },
+        )
+        .unwrap()
+    });
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    let move_button = visual.debug_bounds("move-entry").unwrap();
+    visual.simulate_click(move_button.center(), gpui::Modifiers::default());
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("move-entry-dialog").is_some());
+    let destination = visual.debug_bounds("move-folder-personal").unwrap();
+    visual.simulate_click(destination.center(), gpui::Modifiers::default());
+    visual.run_until_parked();
+    window
+        .update(cx, |app, _, _| {
+            let dialog = app.state.move_dialog.as_ref().unwrap();
+            assert_eq!(dialog.selected_folder.as_deref(), Some("personal"));
+            assert!(dialog.pending.is_none());
+            let expected_destination =
+                super::move_operations::destination_entry("personal/top-level").unwrap();
+            assert_eq!(
+                expected_destination,
+                Entry::from_relative_file("personal/top-level.gpg").unwrap()
+            );
+            assert!(!app.state.entries.contains(&expected_destination));
+            assert_ne!(dialog.source, expected_destination);
+            assert_eq!(app.state.custom_entry_name, "personal/top-level");
+        })
+        .unwrap();
+    let name_field = visual.debug_bounds("move-entry-path-field").unwrap();
+    visual.simulate_click(name_field.center(), gpui::Modifiers::default());
+    window
+        .update(cx, |app, _, cx| {
+            let selection = 0..app.state.custom_entry_name.encode_utf16().count();
+            app.replace_custom_entry_name(Some(selection), "new-folder/renamed", cx);
+        })
+        .unwrap();
+    visual.run_until_parked();
+    window
+        .update(cx, |app, _, _| {
+            let dialog = app.state.move_dialog.as_ref().unwrap();
+            assert_eq!(app.state.custom_entry_name, "new-folder/renamed");
+            assert!(dialog.selected_folder.is_none());
+        })
+        .unwrap();
+    assert!(visual.debug_bounds("cancel-move-entry").is_some());
+    assert!(visual.debug_bounds("confirm-move-entry").is_some());
+    window
+        .update(cx, |app, _, _| {
+            assert_eq!(app.shortcut_view(), ShortcutView::Confirmation);
+            assert!(!app.entries_shortcuts_available());
+        })
+        .unwrap();
+    visual.simulate_keystrokes("escape");
+    window
+        .update(cx, |app, _, _| {
+            assert!(app.state.move_dialog.is_none());
+            assert_eq!(app.shortcut_view(), ShortcutView::Entries);
+        })
+        .unwrap();
+    std::fs::remove_dir_all(store_path).unwrap();
 }

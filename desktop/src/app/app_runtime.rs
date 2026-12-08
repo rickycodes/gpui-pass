@@ -95,8 +95,12 @@ impl PassApp {
         if self.state.reveal.is_some()
             || self.state.copy_pending.is_some()
             || self.state.saving.is_some()
+            || self
+                .state
+                .move_dialog
+                .as_ref()
+                .is_some_and(|dialog| dialog.pending.is_some())
             || self.state.load.is_some()
-            || self.state.device_verification.running()
             || self.state.card_probe_state.gpg.check.is_some()
             || self.state.card_probe_state.yubikey.check.is_some()
             || self.state.card_probe_state.gpg.retry_at.is_some()
@@ -127,7 +131,13 @@ impl PassApp {
     pub(crate) fn refresh(&mut self, cx: &mut Context<Self>) {
         self.state.sidebar_scroll.cancel();
         self.clear_qr();
-        if self.state.saving.is_some() {
+        if self.state.saving.is_some()
+            || self
+                .state
+                .move_dialog
+                .as_ref()
+                .is_some_and(|dialog| dialog.pending.is_some())
+        {
             return;
         }
         if self.state.onboarding.is_some() {

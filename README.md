@@ -81,6 +81,7 @@ On Linux the folder picker tries the desktop portal and falls back to `zenity`. 
 - **Show QR code** for a selected entry (decrypts only when requested) or a generated memorable password. Entry codes contain only the first line; anyone who sees the QR can read the secret. Codes render locally without external tools, files, or clipboard use, and close on Escape, selection/search changes, refresh, deactivation, or timeout.
 - **Copy** the complete entry, including notes, with `Ctrl+Shift+C` without revealing it. The previous clipboard item is restored after 45 seconds by default unless you've copied something else in the meantime.
 - **Create and edit** entries with manual text, a pass-compatible random password, or a memorable phrase. Replacing or deleting an entry requires confirmation.
+- **Move or rename** an entry by choosing an existing folder or entering a relative destination path. Missing folders are created; changing the final path component renames the entry. Matching recipient sets preserve ciphertext; different recipients trigger GnuPG re-encryption before the original is removed. If the source changes during re-encryption, both copies are retained for recovery.
 
 <details>
 <summary><strong>More screenshots</strong></summary>
