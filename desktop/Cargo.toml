@@ -12,13 +12,13 @@ publish = false
 gpui = "=0.2.2"
 gpui-pass-core = { path = ".." }
 lyon_tessellation = "=1.0.23"
-zeroize = "=1.8.2"
+zeroize = "=1.9.2"
 qrcodegen = "=1.8.0"
 serde = { version = "1", features = ["derive"] }
-toml = "0.8"
-fluent-bundle = "0.15"
+toml = "1.2"
+fluent-bundle = "0.16"
 unic-langid = "0.9"
-notify = "=8.2.0"
+notify = "=8.2.1"
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "=1.1.6", features = ["fs"] }
