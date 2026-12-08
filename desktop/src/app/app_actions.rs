@@ -134,23 +134,21 @@ pub(super) fn bind_actions(view: Div, cx: &mut Context<PassApp>) -> Div {
         }
     }))
     .on_action(cx.listener(|app, _: &Left, window, cx| {
-        if app.entries_shortcuts_available()
+        if (app.entries_shortcuts_available()
             || app.state.custom_entry_name_focus.is_focused(window)
-            || app.state.composer_content_focus.is_focused(window)
+            || app.state.composer_content_focus.is_focused(window))
+            && !app.move_sidebar_horizontally(-1, window, cx)
         {
-            if !app.move_sidebar_horizontally(-1, window, cx) {
-                app.move_cursor(-1, window, cx);
-            }
+            app.move_cursor(-1, window, cx);
         }
     }))
     .on_action(cx.listener(|app, _: &Right, window, cx| {
-        if app.entries_shortcuts_available()
+        if (app.entries_shortcuts_available()
             || app.state.custom_entry_name_focus.is_focused(window)
-            || app.state.composer_content_focus.is_focused(window)
+            || app.state.composer_content_focus.is_focused(window))
+            && !app.move_sidebar_horizontally(1, window, cx)
         {
-            if !app.move_sidebar_horizontally(1, window, cx) {
-                app.move_cursor(1, window, cx);
-            }
+            app.move_cursor(1, window, cx);
         }
     }))
     .on_action(cx.listener(|app, _: &SelectLeft, window, cx| {

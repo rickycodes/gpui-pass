@@ -165,7 +165,7 @@ mod tests {
 
     #[gpui::test]
     fn ctrl_f_routes_card_status_and_new_entry_to_entries(cx: &mut gpui::TestAppContext) {
-        cx.update(|cx| app_actions::bind_keys(cx));
+        cx.update(app_actions::bind_keys);
         let options = Options {
             store: None,
             gpg: PathBuf::from("/nonexistent/gpg"),
@@ -212,7 +212,7 @@ mod tests {
 #[cfg(test)]
 #[gpui::test]
 fn entry_only_shortcuts_are_inactive_on_other_views(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| app_actions::bind_keys(cx));
+    cx.update(app_actions::bind_keys);
     let options = Options {
         store: None,
         gpg: PathBuf::from("/nonexistent/gpg"),
@@ -340,7 +340,7 @@ fn open_demo_shortcut_view(
 #[cfg(test)]
 #[gpui::test]
 fn footer_shortcuts_follow_visible_view(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| app_actions::bind_keys(cx));
+    cx.update(app_actions::bind_keys);
 
     let entries = open_demo_shortcut_view(cx, ShortcutView::Entries, false);
     let mut entries = gpui::VisualTestContext::from_window(entries, cx);
@@ -408,7 +408,7 @@ fn footer_shortcuts_follow_visible_view(cx: &mut gpui::TestAppContext) {
 #[cfg(test)]
 #[gpui::test]
 fn escape_returns_from_composer_then_card_status(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| app_actions::bind_keys(cx));
+    cx.update(app_actions::bind_keys);
     let options = Options {
         store: None,
         gpg: PathBuf::from("/nonexistent/gpg"),
@@ -450,7 +450,7 @@ fn escape_returns_from_composer_then_card_status(cx: &mut gpui::TestAppContext) 
 #[cfg(test)]
 #[gpui::test]
 fn qr_modal_hides_entry_secret_and_expires(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| app_actions::bind_keys(cx));
+    cx.update(app_actions::bind_keys);
     let options = Options {
         store: None,
         gpg: PathBuf::from("/nonexistent/gpg"),
@@ -620,7 +620,7 @@ fn qr_decryption_never_enters_visible_reveal_state(cx: &mut gpui::TestAppContext
 #[cfg(test)]
 #[gpui::test]
 fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| app_actions::bind_keys(cx));
+    cx.update(app_actions::bind_keys);
     let store_path = std::env::temp_dir().join(format!(
         "gpui-pass-move-test-{}-{}",
         std::process::id(),
