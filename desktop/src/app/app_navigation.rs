@@ -305,12 +305,7 @@ fn open_demo_shortcut_view(
         cx.open_window(Default::default(), move |window, cx| {
             cx.new(|cx| {
                 let mut app = PassApp::new(options, window, cx);
-                let selected = app
-                    .state
-                    .entries
-                    .first()
-                    .cloned()
-                    .expect("demo store has entries");
+                assert!(!app.state.entries.is_empty(), "demo store has entries");
                 if revealed {
                     let request = app.state.session.begin_reveal().unwrap();
                     let secret =
