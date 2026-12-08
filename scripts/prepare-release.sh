@@ -17,31 +17,7 @@ if git rev-parse --verify --quiet "refs/tags/$release_tag" >/dev/null; then
     exit 1
 fi
 
-python3 - "$version" <<'PY'
-import re
-import sys
-from pathlib import Path
-
-version = sys.argv[1]
-for manifest in (Path("Cargo.toml"), Path("desktop/Cargo.toml")):
-    text = manifest.read_text()
-    match = re.search(r"(?ms)^\[package\]\s*(.*?)(?=^\[|\Z)", text)
-    if match is None:
-        raise SystemExit(f"Could not find [package] section in {manifest}")
-    section = match.group(1)
-    updated, count = re.subn(
-        r'(?m)^(version\s*=\s*)"[^"\n]+"',
-        rf'\g<1>"{version}"',
-        section,
-        count=1,
-    )
-    if count != 1:
-        raise SystemExit(f"Could not find package version in {manifest}")
-    manifest.write_text(text[: match.start(1)] + updated + text[match.end(1) :])
-PY
-
-cargo update --manifest-path Cargo.toml --offline gpui-pass-core
-cargo update --manifest-path desktop/Cargo.toml --offline gpui-pass gpui-pass-core
+python3 scripts/update-release-versions.py "$version"
 bash scripts/check-release-version.sh "$release_tag"
 
 git add -- Cargo.toml Cargo.lock desktop/Cargo.toml desktop/Cargo.lock
