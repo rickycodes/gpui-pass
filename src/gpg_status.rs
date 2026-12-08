@@ -4,36 +4,34 @@ use std::io::{self, Read};
 use zeroize::Zeroizing;
 
 pub(crate) const UNLOCKING: OperationStatus = OperationStatus::working(
-    "Unlocking entry",
-    "Your entry stays hidden while your key is being unlocked.",
+    "status-unlocking-entry",
+    "status-entry-hidden-during-unlock",
 );
 pub(crate) const CHECK_KEY: OperationStatus = OperationStatus::attention(
-    "Continue with your YubiKey",
-    "Finish any open system prompt first. If your YubiKey is blinking, touch its gold contact to continue.",
+    "status-continue-security-key",
+    "status-finish-system-prompt-and-touch",
 );
 pub(crate) const PINENTRY: OperationStatus = OperationStatus::attention(
-    "Complete the system prompt",
-    "Follow the system prompt to unlock your key. If your YubiKey then blinks, touch its gold contact to continue.",
+    "status-complete-system-prompt",
+    "status-follow-prompt-to-unlock",
 );
-const CARD_BUSY: OperationStatus = OperationStatus::attention(
-    "Check your YubiKey",
-    "Your security key is busy. If your YubiKey is blinking, touch its gold contact to continue.",
-);
+const CARD_BUSY: OperationStatus =
+    OperationStatus::attention("status-check-security-key", "status-security-key-busy");
 const INSERT_CARD: OperationStatus = OperationStatus::attention(
-    "Connect your security key",
-    "Insert the YubiKey or smartcard that holds this entry's key, then follow the system prompt.",
+    "status-connect-security-key",
+    "status-insert-smartcard-follow-prompt",
 );
 const AGENT_BUSY: OperationStatus = OperationStatus::working(
-    "Waiting for another operation",
-    "Another application is using your security key. Finish its request to continue here.",
+    "status-waiting-for-operation",
+    "status-another-app-using-security-key",
 );
 const DECRYPTING: OperationStatus = OperationStatus::working(
-    "Decrypting entry",
-    "Your entry stays hidden until decryption and integrity checks succeed.",
+    "status-decrypting-entry",
+    "status-entry-hidden-until-integrity-checks",
 );
 pub(crate) const ENCRYPTING: OperationStatus = OperationStatus::working(
-    "Encrypting new entry",
-    "The entry will be written only after GnuPG succeeds.",
+    "status-encrypting-new-entry",
+    "status-write-only-after-gnupg-success",
 );
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

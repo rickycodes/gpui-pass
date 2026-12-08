@@ -1,3 +1,5 @@
+use crate::i18n;
+use fluent_bundle::FluentArgs;
 use std::{
     collections::BTreeMap,
     path::Path,
@@ -133,11 +135,11 @@ impl SecretKey {
 
         if emails.is_empty() {
             return vec![RecipientChoice {
-                label: self
-                    .user_ids
-                    .into_iter()
-                    .next()
-                    .unwrap_or_else(|| format!("GPG key {fingerprint}")),
+                label: self.user_ids.into_iter().next().unwrap_or_else(|| {
+                    let mut args = FluentArgs::new();
+                    args.set("fingerprint", fingerprint.as_str());
+                    i18n::text_with_args("gpg-key-label", &args)
+                }),
                 email: None,
                 fingerprint,
             }];

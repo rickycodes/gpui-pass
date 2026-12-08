@@ -1,4 +1,6 @@
 use super::*;
+use crate::i18n;
+use fluent_bundle::FluentArgs;
 
 pub(super) fn connected_ccid_usb_readers(reader: Option<&str>) -> Vec<(UsbReaderDetails, bool)> {
     scan_ccid_usb_readers(std::path::Path::new("/sys"), reader)
@@ -50,7 +52,10 @@ fn scan_ccid_usb_readers(
         let reader_match = !reader.is_empty()
             && normalized_product.len() >= 4
             && (reader.contains(&normalized_product) || reader.contains(&normalized_display_name));
-        let location = format!("Bus {bus} · port {port}");
+        let mut args = FluentArgs::new();
+        args.set("bus", bus);
+        args.set("port", port);
+        let location = i18n::text_with_args("smartcard-usb-location-value", &args);
         readers.push((
             UsbReaderDetails {
                 product: display_name,

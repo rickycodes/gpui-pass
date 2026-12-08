@@ -29,8 +29,11 @@ impl PassApp {
                 onboarding.recipient_choices = (1..=10)
                     .map(|index| {
                         let email = format!("key{index}@example.invalid");
+                        let mut args = FluentArgs::new();
+                        args.set("index", index as i64);
+                        args.set("email", email.as_str());
                         recipient_suggestion::RecipientChoice {
-                            label: format!("Demo Key {index} <{email}>"),
+                            label: i18n::text_with_args("onboarding-demo-key", &args),
                             email: Some(email),
                             fingerprint: format!("{index:040X}"),
                         }
@@ -192,7 +195,7 @@ impl PassApp {
                     }
                 }
             }
-            Err(error) => self.set_error(error.to_string()),
+            Err(error) => self.set_error(i18n::core_error(&error)),
         }
         cx.notify();
     }

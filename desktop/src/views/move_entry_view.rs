@@ -136,13 +136,13 @@ impl PassApp {
                         .flex()
                         .flex_col()
                         .gap(px(4.))
-                        .child(self.state.theme.label(status.title))
+                        .child(self.state.theme.label(i18n::text(status.title)))
                         .child(
                             div()
                                 .text_size(px(12.))
                                 .line_height(px(18.))
                                 .text_color(rgb(self.state.theme.colors.muted))
-                                .child(status.detail),
+                                .child(i18n::text(status.detail)),
                         ),
                 );
             }

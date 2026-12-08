@@ -1,4 +1,6 @@
 use super::*;
+use crate::i18n;
+use fluent_bundle::FluentArgs;
 
 pub(crate) fn parse_card_status(output: &str) -> ParsedCardStatus {
     // card-status all may return several cards. Select the first available
@@ -58,7 +60,7 @@ pub(crate) fn parse_one_card_status(output: &str) -> ParsedCardStatus {
             "dinsig-card" => application = Some("DINSIG".to_owned()),
             "pkcs15-card" => application = Some("PKCS#15".to_owned()),
             "geldkarte-card" => application = Some("Geldkarte".to_owned()),
-            "unknown-card" => application = Some("Unknown card application".to_owned()),
+            "unknown-card" => application = Some(i18n::text("smartcard-unknown-application")),
             tag if tag.ends_with("-card") => {
                 application = Some(
                     tag.trim_end_matches("-card")
@@ -91,11 +93,11 @@ pub(crate) fn parse_one_card_status(output: &str) -> ParsedCardStatus {
                 }
             }
             "key attributes" => {
-                key_attributes.extend(
-                    value
-                        .split_whitespace()
-                        .map(|attribute| format!("Key: {}", safe_card_text(attribute))),
-                );
+                key_attributes.extend(value.split_whitespace().map(|attribute| {
+                    let mut args = FluentArgs::new();
+                    args.set("attribute", safe_card_text(attribute));
+                    i18n::text_with_args("smartcard-key-label", &args)
+                }));
             }
             "pinretry" => {
                 if let (Some(first), Some(second), Some(third)) = (
@@ -131,7 +133,7 @@ pub(crate) fn parse_one_card_status(output: &str) -> ParsedCardStatus {
         || signature_count.is_some()
     {
         ParsedCardStatus::Detected(CardDetails {
-            application: application.unwrap_or_else(|| "Smartcard".to_owned()),
+            application: application.unwrap_or_else(|| i18n::text("smartcard-generic-application")),
             reader: reader.filter(|value| !value.is_empty()),
             version,
             manufacturer: manufacturer.filter(|value| !value.is_empty()),
@@ -147,10 +149,10 @@ pub(crate) fn parse_one_card_status(output: &str) -> ParsedCardStatus {
 }
 
 pub(crate) fn card_key_attribute(slot: &str, algorithm: &str, parameter: &str) -> Option<String> {
-    let slot = match slot {
-        "1" => "Signing",
-        "2" => "Encryption",
-        "3" => "Authentication",
+    let purpose = match slot {
+        "1" => i18n::text("smartcard-key-purpose-signing"),
+        "2" => i18n::text("smartcard-key-purpose-encryption"),
+        "3" => i18n::text("smartcard-key-purpose-authentication"),
         _ => return None,
     };
     let algorithm = match algorithm {
@@ -158,9 +160,16 @@ pub(crate) fn card_key_attribute(slot: &str, algorithm: &str, parameter: &str) -
         "18" => format!("ECDH {}", safe_card_text(parameter)),
         "19" => format!("ECDSA {}", safe_card_text(parameter)),
         "22" => format!("EdDSA {}", safe_card_text(parameter)),
-        value => format!("algorithm {value}"),
+        value => {
+            let mut args = FluentArgs::new();
+            args.set("algorithm", value);
+            i18n::text_with_args("smartcard-unknown-key-algorithm", &args)
+        }
     };
-    Some(format!("{slot}: {algorithm}"))
+    let mut args = FluentArgs::new();
+    args.set("purpose", purpose);
+    args.set("algorithm", algorithm);
+    Some(i18n::text_with_args("smartcard-key-purpose", &args))
 }
 
 pub(crate) fn decode_card_version(value: &str) -> Option<String> {

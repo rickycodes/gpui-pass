@@ -74,7 +74,7 @@ impl PassApp {
                     if preview {
                         if let Some(path) = self.state.path.clone() {
                             self.open_onboarding(path, true, cx);
-                            self.set_error(error.to_string());
+                            self.set_error(i18n::core_error(&error));
                         }
                     } else if self.state.path.as_ref().is_some_and(|path| !path.exists()) {
                         if let Some(path) = self.state.path.clone() {
@@ -83,7 +83,7 @@ impl PassApp {
                         self.state.persist_path_on_open = None;
                     } else {
                         self.state.persist_path_on_open = None;
-                        self.set_error(error.to_string());
+                        self.set_error(i18n::core_error(&error));
                     }
                 }
             }
@@ -127,7 +127,7 @@ impl PassApp {
                     Err(error) => {
                         if self.state.session.fail_reveal(&request) {
                             self.clear_qr();
-                            self.set_error(error.to_string());
+                            self.set_error(i18n::core_error(&error));
                         }
                     }
                 }
@@ -155,7 +155,7 @@ impl PassApp {
                             cx,
                         );
                     }
-                    Err(error) => self.set_error(error.to_string()),
+                    Err(error) => self.set_error(i18n::core_error(&error)),
                 }
             }
             cx.notify();
@@ -274,7 +274,7 @@ impl PassApp {
                 } else if conflict && save.kind != SaveKind::Edit {
                     i18n::text("overwrite-entry-conflict")
                 } else {
-                    error.to_string()
+                    i18n::core_error(&error)
                 };
                 self.set_error(message);
             }

@@ -194,7 +194,7 @@ impl PassApp {
                 let _ = sender.send(result);
             });
         } else {
-            self.set_error(Error::MissingHome.to_string());
+            self.set_error(i18n::core_error(&Error::MissingHome));
         }
         cx.notify();
     }

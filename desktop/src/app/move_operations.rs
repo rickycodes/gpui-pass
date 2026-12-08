@@ -78,15 +78,15 @@ impl PassApp {
         let gpg = match Gpg::new(&self.state.gpg) {
             Ok(gpg) => gpg,
             Err(error) => {
-                self.set_error(error.to_string());
+                self.set_error(i18n::core_error(&error));
                 cx.notify();
                 return;
             }
         };
         self.invalidate_store_change_scan();
         let status = OperationStatus::working(
-            "Preparing entry move",
-            "The original stays in place until the destination is ready.",
+            "status-preparing-entry-move",
+            "status-original-stays-until-destination-ready",
         );
         let pending = PendingMove::start(
             source.clone(),
@@ -197,7 +197,7 @@ impl PassApp {
                 self.set_error(if incomplete {
                     i18n::text("move-entry-incomplete")
                 } else {
-                    error.to_string()
+                    i18n::core_error(&error)
                 });
             }
         }

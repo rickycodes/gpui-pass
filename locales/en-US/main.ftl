@@ -187,3 +187,78 @@ qr-code-countdown = QR code closes in { $seconds ->
     [one] { $seconds } second
    *[other] { $seconds } seconds
 }
+memorable-word-count = { $count ->
+    [one] { $count } WORD
+   *[other] { $count } WORDS
+}
+memorable-strength-summary = { $words ->
+    [one] { $words } WORD
+   *[other] { $words } WORDS
+}  ·  { $bits } BITS
+status-generating-and-encrypting-entry = Generating and encrypting entry
+status-pass-generates-before-encryption = pass will generate the password before GnuPG encrypts it.
+status-encrypting-new-entry = Encrypting new entry
+status-text-stays-in-memory-until-encryption = Your text stays in memory until GnuPG encrypts it.
+status-preparing-entry-update = Preparing entry update
+status-updated-content-stays-in-memory-until-encryption = The updated content stays in memory until GnuPG encrypts it.
+status-copying-entry = Copying entry
+status-follow-prompt-for-copy = Follow the system prompt. If your security key requests a touch, touch it to continue.
+status-preparing-entry-move = Preparing entry move
+status-original-stays-until-destination-ready = The original stays in place until the destination is ready.
+status-unlocking-entry = Unlocking entry
+status-entry-hidden-during-unlock = Your entry stays hidden while your key is being unlocked.
+status-continue-security-key = Continue with your security key
+status-finish-system-prompt-and-touch = Finish any open system prompt first. If your security key requests a touch, touch it to continue.
+status-complete-system-prompt = Complete the system prompt
+status-follow-prompt-to-unlock = Follow the system prompt to unlock your key. If your security key requests a touch, touch it to continue.
+status-check-security-key = Check your security key
+status-security-key-busy = Your security key is busy. If it requests a touch, touch it to continue.
+status-connect-security-key = Connect your security key
+status-insert-smartcard-follow-prompt = Insert the smartcard that holds this entry's key, then follow the system prompt.
+status-waiting-for-operation = Waiting for another operation
+status-another-app-using-security-key = Another application is using your security key. Finish its request to continue here.
+status-decrypting-entry = Decrypting entry
+status-entry-hidden-until-integrity-checks = Your entry stays hidden until decryption and integrity checks succeed.
+status-write-only-after-gnupg-success = The entry will be written only after GnuPG succeeds.
+smartcard-unknown-application = Unknown card application
+smartcard-generic-application = Smartcard
+smartcard-key-label = Key: { $attribute }
+smartcard-key-purpose = { $purpose }: { $algorithm }
+smartcard-key-purpose-signing = Signing
+smartcard-key-purpose-encryption = Encryption
+smartcard-key-purpose-authentication = Authentication
+smartcard-unknown-key-algorithm = algorithm { $algorithm }
+smartcard-usb-location-value = Bus { $bus } · port { $port }
+gpg-key-label = GPG key { $fingerprint }
+error-store-access = Could not access the store. Check its path and permissions.
+error-invalid-entry = The entry changed or contains an unsupported path or link. Refresh the store.
+error-store-too-large = The store exceeds the prototype's directory or entry limits.
+error-unsupported-platform = Secure file access is not implemented for this platform yet.
+error-invalid-gpg-executable = GnuPG was not found. Supply an absolute executable path with --gpg.
+error-decryption-failed = GnuPG could not decrypt this entry. Check your private key, smartcard, and system PIN prompt.
+error-missing-secret-key = GnuPG has no usable private key for this entry. Check the nearest .gpg-id and make sure its recipient key is in your keyring, or connect the smartcard that holds it.
+error-cancelled = Operation cancelled.
+error-operation-timed-out = The operation timed out. Check the PIN prompt or smartcard touch request, then try again.
+error-secret-too-large = This entry exceeds the 1 MiB reveal limit.
+error-invalid-entry-text = This entry is not UTF-8 text and cannot be displayed safely.
+error-invalid-generation-length = Use 2 to 4 words, or a random length of 1 to 1024 with a supported character set.
+error-random-unavailable = The operating system could not provide secure randomness.
+error-invalid-word-list = The bundled password word list is invalid.
+error-missing-recipients = No GnuPG recipients are configured for this folder.
+error-invalid-recipients = The nearest .gpg-id file is invalid or unsafe.
+error-recipient-unavailable = GnuPG cannot use one of this folder's recipients. Check the nearest .gpg-id and make sure each recipient's public key is available, valid, and not expired or revoked.
+error-invalid-signing-key = PASSWORD_STORE_SIGNING_KEY must contain full uppercase 40-character GPG fingerprints.
+error-unsafe-lock-directory = The per-user write-lock directory is unsafe or has incorrect ownership or permissions.
+error-recipient-signature-required = This .gpg-id is signed. Set PASSWORD_STORE_SIGNING_KEY to trust its signing fingerprint before writing.
+error-unsigned-recipients = PASSWORD_STORE_SIGNING_KEY is set, but the selected .gpg-id has no detached signature.
+error-invalid-recipient-signature = The selected .gpg-id signature is invalid or was not made by a trusted signing key.
+error-recipient-policy-changed = The recipient policy changed while saving. Your entry was not written; retry after refreshing.
+error-entry-already-exists = An entry already exists at that name. Choose another name.
+error-entry-not-found = This entry no longer exists. Refresh the store.
+error-entry-conflict = This entry changed on disk. Your edits were not saved.
+error-encryption-failed = GnuPG could not encrypt the entry.
+error-signing-failed = GnuPG could not sign the store recipient policy.
+error-store-not-empty = The selected directory is not empty. Choose an empty directory or open the existing store.
+error-store-already-initialized = The selected directory already has a recipient policy.
+error-store-path-required = Set PASSWORD_STORE_DIR or supply a store path with --store.
+onboarding-demo-key = Demo key { $index } <{ $email }>

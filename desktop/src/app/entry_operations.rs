@@ -83,7 +83,7 @@ impl PassApp {
                 self.save_edit(cx);
             }
             Err(error) => {
-                self.set_error(error.to_string());
+                self.set_error(i18n::core_error(&error));
                 cx.notify();
             }
         }
@@ -120,7 +120,7 @@ impl PassApp {
         )) {
             Ok(secret) => secret,
             Err(error) => {
-                self.set_error(error.to_string());
+                self.set_error(i18n::core_error(&error));
                 cx.notify();
                 return;
             }
@@ -128,14 +128,14 @@ impl PassApp {
         let gpg = match Gpg::new(&self.state.gpg) {
             Ok(gpg) => gpg,
             Err(error) => {
-                self.set_error(error.to_string());
+                self.set_error(i18n::core_error(&error));
                 cx.notify();
                 return;
             }
         };
         let status = OperationStatus::working(
-            "Preparing entry update",
-            "The updated content stays in memory until GnuPG encrypts it.",
+            "status-preparing-entry-update",
+            "status-updated-content-stays-in-memory-until-encryption",
         );
         self.invalidate_store_change_scan();
         self.state.saving = Some(PendingSave::start(
@@ -172,7 +172,7 @@ impl PassApp {
                 self.state.entries.retain(|existing| existing != &entry);
                 self.filter(cx);
             }
-            Err(error) => self.set_error(error.to_string()),
+            Err(error) => self.set_error(i18n::core_error(&error)),
         }
         cx.notify();
     }
@@ -300,7 +300,7 @@ impl PassApp {
                 Err(error) => {
                     self.state.session.fail_reveal(&request);
                     self.clear_qr();
-                    self.set_error(error.to_string());
+                    self.set_error(i18n::core_error(&error));
                     cx.notify();
                     return;
                 }
@@ -345,8 +345,8 @@ impl PassApp {
         let (sender, receiver) = mpsc::sync_channel(1);
         let cancellation = Cancellation::default();
         let progress = OperationProgress::new(OperationStatus::working(
-            "Copying entry",
-            "Follow the system prompt. If your YubiKey blinks, touch its gold contact.",
+            "status-copying-entry",
+            "status-follow-prompt-for-copy",
         ));
         if self.state.demo {
             let secret =

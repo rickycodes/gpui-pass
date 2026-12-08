@@ -314,13 +314,8 @@ mod tests {
         let worker = thread::spawn(move || {
             gpg.decrypt_with_progress(&store, &entry, &Cancellation::default(), &worker_progress)
         });
-        wait_for_status(&progress, "Check your YubiKey");
-        assert!(
-            progress
-                .snapshot()
-                .detail
-                .contains("If your YubiKey is blinking")
-        );
+        wait_for_status(&progress, "status-check-security-key");
+        assert_eq!(progress.snapshot().detail, "status-security-key-busy");
         assert!(!worker.is_finished());
         fs::write(dir.path().join("finish"), b"").unwrap();
         assert!(matches!(

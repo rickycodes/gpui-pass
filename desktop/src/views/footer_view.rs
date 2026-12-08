@@ -22,7 +22,11 @@ impl PassApp {
         } else if let Some(status) = self.state.operation_status() {
             notification_bar(
                 &self.state.theme,
-                format!("{} · {}", status.title, status.detail),
+                format!(
+                    "{} · {}",
+                    i18n::text(status.title),
+                    i18n::text(status.detail)
+                ),
                 false,
             )
         } else if self.state.device_verification.running()

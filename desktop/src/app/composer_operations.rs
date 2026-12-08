@@ -80,7 +80,7 @@ impl PassApp {
                 cx.notify();
             }
             Err(error) => {
-                self.set_error(error.to_string());
+                self.set_error(i18n::core_error(&error));
                 cx.notify();
             }
         }
@@ -121,7 +121,7 @@ impl PassApp {
         let entry = match Entry::from_relative_file(format!("{name}{ENTRY_SUFFIX}")) {
             Ok(entry) => entry,
             Err(error) => {
-                self.set_error(error.to_string());
+                self.set_error(i18n::core_error(&error));
                 cx.notify();
                 return;
             }
@@ -142,7 +142,7 @@ impl PassApp {
             }
             Err(Error::EntryNotFound) => self.start_entry_save(entry, None, cx),
             Err(error) => {
-                self.set_error(error.to_string());
+                self.set_error(i18n::core_error(&error));
                 cx.notify();
             }
         }
@@ -167,7 +167,7 @@ impl PassApp {
                 )) {
                     Ok(secret) => secret,
                     Err(error) => {
-                        self.set_error(error.to_string());
+                        self.set_error(i18n::core_error(&error));
                         cx.notify();
                         return;
                     }
@@ -177,7 +177,7 @@ impl PassApp {
         let gpg = match Gpg::new(&self.state.gpg) {
             Ok(gpg) => gpg,
             Err(error) => {
-                self.set_error(error.to_string());
+                self.set_error(i18n::core_error(&error));
                 cx.notify();
                 return;
             }
@@ -194,14 +194,14 @@ impl PassApp {
         };
         let status = OperationStatus::working(
             if pass_default {
-                "Generating and encrypting entry"
+                "status-generating-and-encrypting-entry"
             } else {
-                "Encrypting new entry"
+                "status-encrypting-new-entry"
             },
             if pass_default {
-                "pass will generate the password before GnuPG encrypts it."
+                "status-pass-generates-before-encryption"
             } else {
-                "Your text stays in memory until GnuPG encrypts it."
+                "status-text-stays-in-memory-until-encryption"
             },
         );
         self.invalidate_store_change_scan();

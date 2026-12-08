@@ -49,6 +49,48 @@ pub fn text_with_args(id: &str, args: &FluentArgs<'_>) -> String {
         .get_or_init(Localization::english)
         .format(id, Some(args))
 }
+fn core_error_id(error: &gpui_pass_core::Error) -> &'static str {
+    use gpui_pass_core::Error;
+
+    match error {
+        Error::Io(_) => "error-store-access",
+        Error::InvalidEntry => "error-invalid-entry",
+        Error::StoreTooLarge => "error-store-too-large",
+        Error::UnsupportedPlatform => "error-unsupported-platform",
+        Error::InvalidExecutable => "error-invalid-gpg-executable",
+        Error::DecryptionFailed => "error-decryption-failed",
+        Error::MissingSecretKey => "error-missing-secret-key",
+        Error::Cancelled => "error-cancelled",
+        Error::TimedOut => "error-operation-timed-out",
+        Error::SecretTooLarge => "error-secret-too-large",
+        Error::InvalidText => "error-invalid-entry-text",
+        Error::InvalidGenerationLength => "error-invalid-generation-length",
+        Error::RandomUnavailable => "error-random-unavailable",
+        Error::InvalidWordList => "error-invalid-word-list",
+        Error::MissingRecipients => "error-missing-recipients",
+        Error::InvalidRecipients => "error-invalid-recipients",
+        Error::RecipientUnavailable => "error-recipient-unavailable",
+        Error::InvalidSigningKey => "error-invalid-signing-key",
+        Error::UnsafeLockDirectory => "error-unsafe-lock-directory",
+        Error::RecipientSignatureRequired => "error-recipient-signature-required",
+        Error::UnsignedRecipients => "error-unsigned-recipients",
+        Error::InvalidRecipientSignature => "error-invalid-recipient-signature",
+        Error::RecipientPolicyChanged => "error-recipient-policy-changed",
+        Error::MoveIncomplete => "move-entry-incomplete",
+        Error::EntryAlreadyExists => "error-entry-already-exists",
+        Error::EntryNotFound => "error-entry-not-found",
+        Error::EntryConflict => "error-entry-conflict",
+        Error::EncryptionFailed => "error-encryption-failed",
+        Error::SigningFailed => "error-signing-failed",
+        Error::StoreNotEmpty => "error-store-not-empty",
+        Error::StoreAlreadyInitialized => "error-store-already-initialized",
+        Error::MissingHome => "error-store-path-required",
+    }
+}
+
+pub fn core_error(error: &gpui_pass_core::Error) -> String {
+    text(core_error_id(error))
+}
 
 #[cfg(test)]
 mod tests {
@@ -76,5 +118,118 @@ mod tests {
             plain(localization.format("clipboard-restores-in", Some(&several))),
             "Clipboard restores in 12 seconds"
         );
+    }
+    #[test]
+    fn memorable_word_labels_use_singular_and_plural_forms() {
+        let localization = Localization::english();
+        let plain = |text: String| {
+            text.chars()
+                .filter(|character| !matches!(character, '\u{2068}' | '\u{2069}'))
+                .collect::<String>()
+        };
+        let mut one = FluentArgs::new();
+        one.set("count", 1_i64);
+        assert!(plain(localization.format("memorable-word-count", Some(&one))).contains("1 WORD"));
+
+        let mut several = FluentArgs::new();
+        several.set("count", 4_i64);
+        assert!(
+            plain(localization.format("memorable-word-count", Some(&several))).contains("4 WORDS")
+        );
+
+        let mut summary = FluentArgs::new();
+        summary.set("words", 4_i64);
+        summary.set("bits", "96");
+        let summary = plain(localization.format("memorable-strength-summary", Some(&summary)));
+        assert!(summary.contains("4 WORDS"));
+        assert!(summary.contains("96 BITS"));
+    }
+
+    #[test]
+    fn core_errors_and_remaining_ui_messages_resolve_from_catalog() {
+        use gpui_pass_core::Error;
+
+        let errors = [
+            Error::Io(std::io::Error::other("test")),
+            Error::InvalidEntry,
+            Error::StoreTooLarge,
+            Error::UnsupportedPlatform,
+            Error::InvalidExecutable,
+            Error::DecryptionFailed,
+            Error::MissingSecretKey,
+            Error::Cancelled,
+            Error::TimedOut,
+            Error::SecretTooLarge,
+            Error::InvalidText,
+            Error::InvalidGenerationLength,
+            Error::RandomUnavailable,
+            Error::InvalidWordList,
+            Error::MissingRecipients,
+            Error::InvalidRecipients,
+            Error::RecipientUnavailable,
+            Error::InvalidSigningKey,
+            Error::UnsafeLockDirectory,
+            Error::RecipientSignatureRequired,
+            Error::UnsignedRecipients,
+            Error::InvalidRecipientSignature,
+            Error::RecipientPolicyChanged,
+            Error::MoveIncomplete,
+            Error::EntryAlreadyExists,
+            Error::EntryNotFound,
+            Error::EntryConflict,
+            Error::EncryptionFailed,
+            Error::SigningFailed,
+            Error::StoreNotEmpty,
+            Error::StoreAlreadyInitialized,
+            Error::MissingHome,
+        ];
+        let localization = Localization::english();
+        for error in errors {
+            let id = core_error_id(&error);
+            assert_ne!(localization.text(id), id, "missing Fluent message: {id}");
+        }
+
+        for id in [
+            "status-generating-and-encrypting-entry",
+            "status-pass-generates-before-encryption",
+            "status-encrypting-new-entry",
+            "status-text-stays-in-memory-until-encryption",
+            "status-preparing-entry-update",
+            "status-updated-content-stays-in-memory-until-encryption",
+            "status-copying-entry",
+            "status-follow-prompt-for-copy",
+            "status-preparing-entry-move",
+            "status-original-stays-until-destination-ready",
+            "status-unlocking-entry",
+            "status-entry-hidden-during-unlock",
+            "status-continue-security-key",
+            "status-finish-system-prompt-and-touch",
+            "status-complete-system-prompt",
+            "status-follow-prompt-to-unlock",
+            "status-check-security-key",
+            "status-security-key-busy",
+            "status-connect-security-key",
+            "status-insert-smartcard-follow-prompt",
+            "status-waiting-for-operation",
+            "status-another-app-using-security-key",
+            "status-decrypting-entry",
+            "status-entry-hidden-until-integrity-checks",
+            "status-write-only-after-gnupg-success",
+            "smartcard-unknown-application",
+            "smartcard-generic-application",
+            "smartcard-key-label",
+            "smartcard-key-purpose",
+            "smartcard-key-purpose-signing",
+            "smartcard-key-purpose-encryption",
+            "smartcard-key-purpose-authentication",
+            "smartcard-unknown-key-algorithm",
+            "smartcard-usb-location-value",
+            "gpg-key-label",
+            "onboarding-demo-key",
+            "memorable-word-count",
+            "memorable-strength-summary",
+        ] {
+            assert_ne!(localization.text(id), id, "missing Fluent message: {id}");
+        }
     }
 }

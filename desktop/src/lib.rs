@@ -409,7 +409,10 @@ mod card_detection_tests {
         let (_, receiver) = mpsc::sync_channel(1);
         let pending = PendingCopy {
             entry: Entry::from_relative_file("test.gpg").unwrap(),
-            progress: OperationProgress::new(OperationStatus::working("Copying", "Working")),
+            progress: OperationProgress::new(OperationStatus::working(
+                "status-copying-entry",
+                "status-follow-prompt-for-copy",
+            )),
             cancellation: cancellation.clone(),
             receiver,
         };

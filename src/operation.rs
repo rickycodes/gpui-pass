@@ -10,7 +10,7 @@ pub enum StatusKind {
     Attention,
 }
 
-/// Only application-owned static copy can enter the operation status UI.
+/// `title` and `detail` are application-owned localization identifiers resolved by the UI.
 /// Secret text, raw subprocess diagnostics, key IDs, and filenames cannot be passed here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OperationStatus {

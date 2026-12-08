@@ -1,5 +1,10 @@
 use super::*;
 use crate::composer_mode::CREATE_CONTENT_HEIGHT;
+fn memorable_word_count(count: usize) -> String {
+    let mut args = FluentArgs::new();
+    args.set("count", count as i64);
+    i18n::text_with_args("memorable-word-count", &args)
+}
 
 impl PassApp {
     pub(super) fn composer_content_area(
@@ -156,8 +161,8 @@ impl PassApp {
                     .font_family(self.state.theme.mono_font)
                     .text_size(px(9.))
                     .text_color(rgb(self.state.theme.colors.muted))
-                    .child(format!("{MIN_MEMORABLE_WORDS} WORDS"))
-                    .child(format!("{MAX_MEMORABLE_WORDS} WORDS")),
+                    .child(memorable_word_count(MIN_MEMORABLE_WORDS))
+                    .child(memorable_word_count(MAX_MEMORABLE_WORDS)),
             );
         div()
             .flex()
@@ -176,11 +181,12 @@ impl PassApp {
                             .font_family(self.state.theme.mono_font)
                             .text_size(px(11.))
                             .text_color(rgb(self.state.theme.colors.accent))
-                            .child(format!(
-                                "{} WORDS  ·  {:.0} BITS",
-                                options.words,
-                                options.entropy_bits()
-                            )),
+                            .child({
+                                let mut args = FluentArgs::new();
+                                args.set("words", options.words as i64);
+                                args.set("bits", format!("{:.0}", options.entropy_bits()));
+                                i18n::text_with_args("memorable-strength-summary", &args)
+                            }),
                     ),
             )
             .child(
