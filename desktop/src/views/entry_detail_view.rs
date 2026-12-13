@@ -301,53 +301,42 @@ impl PassApp {
                             .child(i18n::text("esc-to-cancel")),
                     )
                 });
-            body = body.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(16.))
-                    .child(controls)
-                    .when(!self.state.entry_edit.editing, |row| {
-                        row.child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(8.))
-                                .when(
-                                    !self.state.demo
-                                        && self.state.store.is_some()
-                                        && self.state.saving.is_none()
-                                        && self.state.move_dialog.is_none()
-                                        && self.state.copy_pending.is_none()
-                                        && !pending,
-                                    |actions| {
-                                        actions.child(
-                                            self.state
-                                                .theme
-                                                .button(
-                                                    "move-entry",
-                                                    i18n::text("move-entry"),
-                                                    false,
-                                                )
-                                                .debug_selector(|| "move-entry".to_owned())
-                                                .on_click(cx.listener(|app, _, window, cx| {
-                                                    app.request_move_entry(window, cx)
-                                                })),
-                                        )
-                                    },
-                                )
-                                .child(
-                                    self.state
-                                        .theme
-                                        .danger_button("delete-entry", i18n::text("delete"))
-                                        .on_click(
-                                            cx.listener(|app, _, _, cx| app.request_delete(cx)),
-                                        ),
-                                ),
-                        )
-                    }),
-            );
+            body = body.child(div().flex().flex_col().gap(px(8.)).child(controls).when(
+                !self.state.entry_edit.editing,
+                |row| {
+                    row.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .when(
+                                !self.state.demo
+                                    && self.state.store.is_some()
+                                    && self.state.saving.is_none()
+                                    && self.state.move_dialog.is_none()
+                                    && self.state.copy_pending.is_none()
+                                    && !pending,
+                                |actions| {
+                                    actions.child(
+                                        self.state
+                                            .theme
+                                            .button("move-entry", i18n::text("move-entry"), false)
+                                            .debug_selector(|| "move-entry".to_owned())
+                                            .on_click(cx.listener(|app, _, window, cx| {
+                                                app.request_move_entry(window, cx)
+                                            })),
+                                    )
+                                },
+                            )
+                            .child(
+                                self.state
+                                    .theme
+                                    .danger_button("delete-entry", i18n::text("delete"))
+                                    .on_click(cx.listener(|app, _, _, cx| app.request_delete(cx))),
+                            ),
+                    )
+                },
+            ));
             if preview.is_some_and(|(_, omitted)| !omitted.is_empty()) {
                 body = body.child(
                     div()

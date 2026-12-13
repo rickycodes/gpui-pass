@@ -133,18 +133,28 @@ impl PassApp {
         close: bool,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        let foreground = self.state.theme.colors.nav_foreground;
-        let border = self.state.theme.colors.nav_border;
-        let hover = if close {
-            self.state.theme.colors.danger_hover
+        let colors = &self.state.theme.colors;
+        let (foreground, border, background, hover) = if close {
+            (
+                colors.danger,
+                colors.danger_border,
+                colors.danger_surface,
+                colors.danger_surface_hover,
+            )
         } else {
-            self.state.theme.colors.nav_hover
+            (
+                colors.nav_foreground,
+                colors.nav_border,
+                colors.nav_background,
+                colors.nav_hover,
+            )
         };
         let button = div()
             .id(id)
             .size(px(30.))
             .border_1()
             .border_color(rgb(border))
+            .bg(rgb(background))
             .flex()
             .items_center()
             .justify_center()
