@@ -19,6 +19,12 @@ impl PassApp {
             .filter(|_| !self.state.entry_edit.editing)
             .map(|secret| split_preview(secret.expose()));
         let pending = self.state.session.is_pending();
+        let can_move_entry = !self.state.demo
+            && self.state.store.is_some()
+            && self.state.saving.is_none()
+            && self.state.move_dialog.is_none()
+            && self.state.copy_pending.is_none()
+            && !pending;
         let qr_available = entry.is_some();
         let mut detail = div()
             .flex_1()
@@ -309,25 +315,17 @@ impl PassApp {
                             .flex()
                             .items_center()
                             .gap(px(8.))
-                            .when(
-                                !self.state.demo
-                                    && self.state.store.is_some()
-                                    && self.state.saving.is_none()
-                                    && self.state.move_dialog.is_none()
-                                    && self.state.copy_pending.is_none()
-                                    && !pending,
-                                |actions| {
-                                    actions.child(
-                                        self.state
-                                            .theme
-                                            .button("move-entry", i18n::text("move-entry"), false)
-                                            .debug_selector(|| "move-entry".to_owned())
-                                            .on_click(cx.listener(|app, _, window, cx| {
-                                                app.request_move_entry(window, cx)
-                                            })),
-                                    )
-                                },
-                            )
+                            .when(can_move_entry, |actions| {
+                                actions.child(
+                                    self.state
+                                        .theme
+                                        .button("move-entry", i18n::text("move-entry"), false)
+                                        .debug_selector(|| "move-entry".to_owned())
+                                        .on_click(cx.listener(|app, _, window, cx| {
+                                            app.request_move_entry(window, cx)
+                                        })),
+                                )
+                            })
                             .child(
                                 self.state
                                     .theme
