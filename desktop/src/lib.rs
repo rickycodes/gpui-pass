@@ -46,6 +46,8 @@ mod composer_mode;
 mod composer_operations;
 #[path = "views/composer_view.rs"]
 mod composer_view;
+#[path = "views/confirmation_view.rs"]
+mod confirmation_view;
 #[path = "constants.rs"]
 mod constants;
 #[path = "input/editor_input.rs"]
@@ -72,8 +74,6 @@ mod move_operations;
 mod onboarding_operations;
 #[path = "views/onboarding_view.rs"]
 mod onboarding_view;
-#[path = "views/overwrite_view.rs"]
-mod overwrite_view;
 #[path = "qr_code.rs"]
 mod qr_code;
 #[path = "views/qr_code_view.rs"]
@@ -309,8 +309,7 @@ pub(crate) enum Screen {
     Composer,
     MoveEntry,
     QrCode,
-    Delete,
-    Overwrite,
+    Confirmation,
     Onboarding,
 }
 pub(crate) struct PassApp {

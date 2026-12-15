@@ -10,8 +10,7 @@ impl Render for PassApp {
         let main_content = match screen {
             Screen::MoveEntry => self.move_entry_view(window, cx),
             Screen::QrCode => self.qr_code_view(cx),
-            Screen::Delete => self.delete_confirmation_view(cx),
-            Screen::Overwrite => self.overwrite_confirmation_view(cx),
+            Screen::Confirmation => self.confirmation_view(cx),
             Screen::Onboarding => self.onboarding_view(window, cx),
             Screen::Composer => self.composer_view(window, cx),
             Screen::CardStatus => self.card_status_view(cx),
@@ -52,10 +51,7 @@ impl Render for PassApp {
                     )
                     .child(main_content)
                     .when(
-                        !matches!(
-                            screen,
-                            Screen::MoveEntry | Screen::Delete | Screen::Overwrite
-                        ),
+                        !matches!(screen, Screen::MoveEntry | Screen::Confirmation),
                         |view| view.child(self.footer(window, cx)),
                     ),
             )

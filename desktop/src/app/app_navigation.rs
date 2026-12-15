@@ -53,11 +53,8 @@ impl PassApp {
             Screen::MoveEntry
         } else if self.state.qr_source.is_some() {
             Screen::QrCode
-        } else if let Some(confirmation) = &self.state.pending_confirmation {
-            match confirmation {
-                PendingConfirmation::Delete(_) => Screen::Delete,
-                PendingConfirmation::Overwrite(_) => Screen::Overwrite,
-            }
+        } else if self.state.pending_confirmation.is_some() {
+            Screen::Confirmation
         } else if self.state.onboarding.is_some() {
             Screen::Onboarding
         } else if self.state.navigation.composer_open() {
@@ -110,7 +107,7 @@ impl PassApp {
         match self.active_screen() {
             Screen::MoveEntry => return self.cancel_move_entry(cx),
             Screen::QrCode => self.clear_qr(),
-            Screen::Delete | Screen::Overwrite => self.state.pending_confirmation = None,
+            Screen::Confirmation => self.state.pending_confirmation = None,
             Screen::Composer => return self.close_composer(cx),
             Screen::CardStatus => return self.leave_card_status(cx),
             Screen::Entries if self.state.entry_edit.editing => self.cancel_edit(cx),

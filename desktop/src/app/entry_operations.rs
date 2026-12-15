@@ -178,64 +178,6 @@ impl PassApp {
         cx.notify();
     }
 
-    pub(super) fn delete_confirmation_view(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let Some(PendingConfirmation::Delete(entry)) = self.state.pending_confirmation.as_ref()
-        else {
-            return div().into_any_element();
-        };
-        app_view::centered_screen("delete-confirmation")
-            .child(
-                self.state
-                    .theme
-                    .panel()
-                    .w(px(520.))
-                    .max_w(px(520.))
-                    .p(px(32.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(20.))
-                    .child(self.state.theme.label(i18n::text("remove-password-entry")))
-                    .child(
-                        div()
-                            .text_size(px(24.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(entry.name().to_owned()),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(13.))
-                            .line_height(px(21.))
-                            .text_color(rgb(self.state.theme.colors.muted))
-                            .child(i18n::text("delete-entry-history-warning")),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .gap(px(10.))
-                            .child(
-                                self.state
-                                    .theme
-                                    .button("cancel-delete", i18n::text("cancel"), false)
-                                    .on_click(cx.listener(|app, _, _, cx| {
-                                        app.state.pending_confirmation = None;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                self.state
-                                    .theme
-                                    .destructive_button(
-                                        "confirm-delete",
-                                        i18n::text("delete-entry"),
-                                    )
-                                    .on_click(cx.listener(|app, _, _, cx| app.confirm_delete(cx))),
-                            ),
-                    ),
-            )
-            .into_any_element()
-    }
-
     pub(super) fn copy_to_clipboard(
         &mut self,
         content: String,
