@@ -102,7 +102,7 @@ impl PassApp {
         cx.notify();
     }
 
-    pub(super) fn save_entry(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn save_entry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.state.saving.is_some() || self.state.pending_confirmation.is_some() {
             return;
         }
@@ -138,6 +138,7 @@ impl PassApp {
                         entry,
                         revision,
                     }));
+                self.state.focus.focus(window);
                 cx.notify();
             }
             Err(Error::EntryNotFound) => self.start_entry_save(entry, None, cx),

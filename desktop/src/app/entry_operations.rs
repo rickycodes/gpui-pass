@@ -25,7 +25,7 @@ impl PassApp {
         cx.notify();
     }
 
-    pub(super) fn request_delete(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn request_delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.state.saving.is_some()
             || self.state.pending_confirmation.is_some()
             || self.state.move_dialog.is_some()
@@ -37,6 +37,7 @@ impl PassApp {
             self.state.session.hide();
             self.state.reveal = None;
             self.state.pending_confirmation = Some(PendingConfirmation::Delete(entry));
+            self.state.focus.focus(window);
             cx.notify();
         }
     }
@@ -182,17 +183,7 @@ impl PassApp {
         else {
             return div().into_any_element();
         };
-        div()
-            .id("delete-confirmation")
-            .absolute()
-            .top_0()
-            .left_0()
-            .right_0()
-            .bottom_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(rgb(self.state.theme.colors.background))
+        app_view::centered_screen("delete-confirmation")
             .child(
                 self.state
                     .theme

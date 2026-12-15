@@ -5,7 +5,7 @@ pub(crate) enum Page {
     CardDetails,
 }
 
-/// The composer is an overlay; opening it preserves the underlying page.
+/// Keep the return page while the composer is open.
 #[derive(Default)]
 pub(crate) struct Navigation {
     page: Page,

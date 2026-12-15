@@ -101,8 +101,8 @@ pub(super) fn bind_actions(view: Div, cx: &mut Context<PassApp>) -> Div {
     }))
     .on_action(cx.listener(|app, _: &FocusSearch, window, cx| {
         if matches!(
-            app.shortcut_view(),
-            ShortcutView::Entries | ShortcutView::CardStatus | ShortcutView::Composer
+            app.active_screen(),
+            Screen::Entries | Screen::CardStatus | Screen::Composer
         ) {
             app.focus_search(window, cx);
         }

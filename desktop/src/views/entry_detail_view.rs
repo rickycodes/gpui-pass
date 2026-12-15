@@ -330,7 +330,9 @@ impl PassApp {
                                 self.state
                                     .theme
                                     .danger_button("delete-entry", i18n::text("delete"))
-                                    .on_click(cx.listener(|app, _, _, cx| app.request_delete(cx))),
+                                    .on_click(cx.listener(|app, _, window, cx| {
+                                        app.request_delete(window, cx)
+                                    })),
                             ),
                     )
                 },

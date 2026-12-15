@@ -80,16 +80,15 @@ impl PassApp {
                         .on_click(cx.listener(|app, _, _, cx| app.restore_pass_clipboard(cx))),
                 )
         } else {
-            let shortcut_view = self.shortcut_view();
+            let screen = self.active_screen();
             let text_input_focused = self.state.custom_entry_name_focus.is_focused(window)
                 || self.state.composer_content_focus.is_focused(window);
             let show_search = matches!(
-                shortcut_view,
-                ShortcutView::Entries | ShortcutView::CardStatus | ShortcutView::Composer
+                screen,
+                Screen::Entries | Screen::CardStatus | Screen::Composer
             );
-            let entry_actions_available = shortcut_view == ShortcutView::Entries
-                && !text_input_focused
-                && !self.state.entry_edit.editing;
+            let entry_actions_available =
+                screen == Screen::Entries && !text_input_focused && !self.state.entry_edit.editing;
             let selected_entry = self.state.session.selected().is_some();
             let entry_revealed =
                 selected_entry && self.state.session.revealed(Instant::now()).is_some();
@@ -100,10 +99,9 @@ impl PassApp {
             let show_new_entry = self.can_create_entry_shortcut();
             let show_hide = entry_actions_available && entry_revealed;
             let show_cancel = matches!(
-                shortcut_view,
-                ShortcutView::CardStatus | ShortcutView::Composer | ShortcutView::Confirmation
-            ) || (shortcut_view == ShortcutView::Entries
-                && self.state.entry_edit.editing);
+                screen,
+                Screen::CardStatus | Screen::Composer | Screen::QrCode
+            ) || (screen == Screen::Entries && self.state.entry_edit.editing);
             div()
                 .h(px(self.state.theme.spacing.chrome_height))
                 .flex_shrink_0()

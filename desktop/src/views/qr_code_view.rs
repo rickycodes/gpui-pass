@@ -83,21 +83,7 @@ impl PassApp {
                     .into_any_element()
             });
 
-        div()
-            .id("qr-code-modal")
-            .debug_selector(|| "qr-code-modal".to_owned())
-            .absolute()
-            .top_0()
-            .left_0()
-            .right_0()
-            .bottom(px(self.state.theme.spacing.chrome_height))
-            .cursor(gpui::CursorStyle::Arrow)
-            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(|_, _, cx| cx.stop_propagation())
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(rgb(self.state.theme.colors.background))
+        app_view::centered_screen("qr-code-screen")
             .child(
                 self.state
                     .theme

@@ -303,11 +303,14 @@ impl Drop for PendingCopy {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ShortcutView {
+pub(crate) enum Screen {
     Entries,
     CardStatus,
     Composer,
-    Confirmation,
+    MoveEntry,
+    QrCode,
+    Delete,
+    Overwrite,
     Onboarding,
 }
 pub(crate) struct PassApp {

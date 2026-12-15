@@ -48,41 +48,42 @@ impl PassApp {
         self.state.focus.focus(window);
         cx.notify();
     }
-    pub(crate) fn shortcut_view(&self) -> ShortcutView {
-        if self.state.qr_source.is_some()
-            || self.state.pending_confirmation.is_some()
-            || self.state.move_dialog.is_some()
-        {
-            ShortcutView::Confirmation
+    pub(crate) fn active_screen(&self) -> Screen {
+        if self.state.move_dialog.is_some() {
+            Screen::MoveEntry
+        } else if self.state.qr_source.is_some() {
+            Screen::QrCode
+        } else if let Some(confirmation) = &self.state.pending_confirmation {
+            match confirmation {
+                PendingConfirmation::Delete(_) => Screen::Delete,
+                PendingConfirmation::Overwrite(_) => Screen::Overwrite,
+            }
         } else if self.state.onboarding.is_some() {
-            ShortcutView::Onboarding
+            Screen::Onboarding
         } else if self.state.navigation.composer_open() {
-            ShortcutView::Composer
-        } else if self.state.navigation.page() == Page::CardDetails {
-            ShortcutView::CardStatus
+            Screen::Composer
         } else {
-            ShortcutView::Entries
+            match self.state.navigation.page() {
+                Page::CardDetails => Screen::CardStatus,
+                Page::Entries => Screen::Entries,
+            }
         }
     }
 
     pub(crate) fn entries_shortcuts_available(&self) -> bool {
-        self.shortcut_view() == ShortcutView::Entries
+        self.active_screen() == Screen::Entries
     }
 
     pub(crate) fn can_create_entry_shortcut(&self) -> bool {
-        matches!(
-            self.shortcut_view(),
-            ShortcutView::Entries | ShortcutView::CardStatus
-        ) && self.state.store.is_some()
+        matches!(self.active_screen(), Screen::Entries | Screen::CardStatus)
+            && self.state.store.is_some()
             && !self.state.demo
             && !self.state.entry_edit.editing
     }
 
     pub(crate) fn can_refresh_shortcut(&self) -> bool {
-        matches!(
-            self.shortcut_view(),
-            ShortcutView::Entries | ShortcutView::CardStatus
-        ) && !self.state.entry_edit.editing
+        matches!(self.active_screen(), Screen::Entries | Screen::CardStatus)
+            && !self.state.entry_edit.editing
     }
 
     pub(crate) fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -106,55 +107,20 @@ impl PassApp {
     }
 
     pub(crate) fn hide(&mut self, cx: &mut Context<Self>) {
-        if self.state.move_dialog.is_some() {
-            let running = self
-                .state
-                .move_dialog
-                .as_ref()
-                .is_some_and(|dialog| dialog.pending.is_some());
-            if running {
-                if let Some(pending) = self
-                    .state
-                    .move_dialog
-                    .as_ref()
-                    .and_then(|dialog| dialog.pending.as_ref())
-                {
-                    pending.cancellation.cancel();
-                }
-            } else {
-                self.state.move_dialog = None;
-                self.state.custom_entry_name.zeroize();
-                self.state.custom_entry_name_input.reset();
+        match self.active_screen() {
+            Screen::MoveEntry => return self.cancel_move_entry(cx),
+            Screen::QrCode => self.clear_qr(),
+            Screen::Delete | Screen::Overwrite => self.state.pending_confirmation = None,
+            Screen::Composer => return self.close_composer(cx),
+            Screen::CardStatus => return self.leave_card_status(cx),
+            Screen::Entries if self.state.entry_edit.editing => self.cancel_edit(cx),
+            Screen::Entries | Screen::Onboarding => {
+                self.state.session.hide();
+                self.state.copy_pending = None;
+                self.state.reveal = None;
+                self.clear_message();
             }
-            cx.notify();
-            return;
         }
-        if self.state.qr_source.is_some() {
-            self.clear_qr();
-            cx.notify();
-            return;
-        }
-        if self.state.pending_confirmation.take().is_some() {
-            cx.notify();
-            return;
-        }
-        if self.state.navigation.composer_open() {
-            self.close_composer(cx);
-            return;
-        }
-        if self.state.entry_edit.editing {
-            self.cancel_edit(cx);
-            cx.notify();
-            return;
-        }
-        if self.state.navigation.page() == Page::CardDetails {
-            self.leave_card_status(cx);
-            return;
-        }
-        self.state.session.hide();
-        self.state.copy_pending = None;
-        self.state.reveal = None;
-        self.clear_message();
         cx.notify();
     }
 }
@@ -236,7 +202,7 @@ fn entry_only_shortcuts_are_inactive_on_other_views(cx: &mut gpui::TestAppContex
                 .cloned()
                 .expect("demo store has entries");
             app.state.session.select(Some(selected));
-            assert_eq!(app.shortcut_view(), ShortcutView::Entries);
+            assert_eq!(app.active_screen(), Screen::Entries);
             cx.notify();
         })
         .unwrap();
@@ -248,7 +214,7 @@ fn entry_only_shortcuts_are_inactive_on_other_views(cx: &mut gpui::TestAppContex
             app.state.session.hide();
             app.state.reveal = None;
             app.show_card_status(window, cx);
-            assert_eq!(app.shortcut_view(), ShortcutView::CardStatus);
+            assert_eq!(app.active_screen(), Screen::CardStatus);
             assert!(!app.entries_shortcuts_available());
         })
         .unwrap();
@@ -276,7 +242,7 @@ fn entry_only_shortcuts_are_inactive_on_other_views(cx: &mut gpui::TestAppContex
             app.state.navigation.open_composer();
             app.state.custom_entry_name_focus.focus(window);
             cx.notify();
-            assert_eq!(app.shortcut_view(), ShortcutView::Composer);
+            assert_eq!(app.active_screen(), Screen::Composer);
         })
         .unwrap();
     cx.simulate_keystrokes(window.into(), "ctrl-shift-c");
@@ -291,7 +257,7 @@ fn entry_only_shortcuts_are_inactive_on_other_views(cx: &mut gpui::TestAppContex
 #[cfg(test)]
 fn open_demo_shortcut_view(
     cx: &mut gpui::TestAppContext,
-    view: ShortcutView,
+    view: Screen,
     revealed: bool,
 ) -> gpui::AnyWindowHandle {
     let options = Options {
@@ -318,14 +284,14 @@ fn open_demo_shortcut_view(
                     ));
                 }
                 match view {
-                    ShortcutView::Entries => {}
-                    ShortcutView::CardStatus => app.show_card_status(window, cx),
-                    ShortcutView::Composer => {
+                    Screen::Entries => {}
+                    Screen::CardStatus => app.show_card_status(window, cx),
+                    Screen::Composer => {
                         app.state.navigation.open_composer();
                         app.state.custom_entry_name_focus.focus(window);
                         cx.notify();
                     }
-                    ShortcutView::Confirmation | ShortcutView::Onboarding => {
+                    _ => {
                         unreachable!("only visible shortcut views are opened here")
                     }
                 }
@@ -342,7 +308,7 @@ fn open_demo_shortcut_view(
 fn footer_shortcuts_follow_visible_view(cx: &mut gpui::TestAppContext) {
     cx.update(app_actions::bind_keys);
 
-    let entries = open_demo_shortcut_view(cx, ShortcutView::Entries, false);
+    let entries = open_demo_shortcut_view(cx, Screen::Entries, false);
     let mut entries = gpui::VisualTestContext::from_window(entries, cx);
     entries.run_until_parked();
     assert!(entries.debug_bounds("footer-shortcut-search").is_some());
@@ -351,7 +317,7 @@ fn footer_shortcuts_follow_visible_view(cx: &mut gpui::TestAppContext) {
     assert!(entries.debug_bounds("footer-shortcut-copy").is_some());
     assert!(entries.debug_bounds("footer-shortcut-refresh").is_some());
     assert!(entries.debug_bounds("footer-shortcut-hide").is_none());
-    let revealed_entries = open_demo_shortcut_view(cx, ShortcutView::Entries, true);
+    let revealed_entries = open_demo_shortcut_view(cx, Screen::Entries, true);
     let mut revealed_entries = gpui::VisualTestContext::from_window(revealed_entries, cx);
     revealed_entries.run_until_parked();
     assert!(
@@ -372,7 +338,7 @@ fn footer_shortcuts_follow_visible_view(cx: &mut gpui::TestAppContext) {
 
     assert!(entries.debug_bounds("footer-shortcut-new-entry").is_none());
 
-    let card_status = open_demo_shortcut_view(cx, ShortcutView::CardStatus, false);
+    let card_status = open_demo_shortcut_view(cx, Screen::CardStatus, false);
     let mut card_status = gpui::VisualTestContext::from_window(card_status, cx);
     card_status.run_until_parked();
     assert!(card_status.debug_bounds("footer-shortcut-search").is_some());
@@ -393,7 +359,7 @@ fn footer_shortcuts_follow_visible_view(cx: &mut gpui::TestAppContext) {
             .is_none()
     );
 
-    let composer = open_demo_shortcut_view(cx, ShortcutView::Composer, false);
+    let composer = open_demo_shortcut_view(cx, Screen::Composer, false);
     let mut composer = gpui::VisualTestContext::from_window(composer, cx);
     composer.run_until_parked();
     assert!(composer.debug_bounds("footer-shortcut-search").is_some());
@@ -449,7 +415,7 @@ fn escape_returns_from_composer_then_card_status(cx: &mut gpui::TestAppContext) 
 }
 #[cfg(test)]
 #[gpui::test]
-fn qr_modal_hides_entry_secret_and_expires(cx: &mut gpui::TestAppContext) {
+fn qr_screen_hides_entry_secret_and_expires(cx: &mut gpui::TestAppContext) {
     cx.update(app_actions::bind_keys);
     let options = Options {
         store: None,
@@ -513,17 +479,7 @@ fn qr_modal_hides_entry_secret_and_expires(cx: &mut gpui::TestAppContext) {
     assert!(visual.debug_bounds("qr-code-panel").is_some());
     assert!(visual.debug_bounds("qr-code-image").is_some());
     assert!(visual.debug_bounds("qr-code-countdown").is_some());
-    let underlying_qr_button = visual.debug_bounds("show-entry-qr").unwrap();
-    let initial_deadline = window
-        .update(cx, |app, _, _| app.state.qr_deadline.unwrap())
-        .unwrap();
-    visual.simulate_click(underlying_qr_button.center(), gpui::Modifiers::default());
-    window
-        .update(cx, |app, _, _| {
-            assert_eq!(app.state.qr_deadline, Some(initial_deadline));
-            assert_eq!(app.state.qr_source, Some(QrSource::Entry));
-        })
-        .unwrap();
+    assert!(visual.debug_bounds("show-entry-qr").is_none());
 
     window
         .update(cx, |app, _, cx| {
@@ -543,6 +499,8 @@ fn qr_modal_hides_entry_secret_and_expires(cx: &mut gpui::TestAppContext) {
             assert!(app.state.qr_image.is_none());
         })
         .unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("show-entry-qr").is_some());
 
     window
         .update(cx, |app, window, cx| {
@@ -618,8 +576,7 @@ fn qr_decryption_never_enters_visible_reveal_state(cx: &mut gpui::TestAppContext
         .unwrap();
 }
 #[cfg(test)]
-#[gpui::test]
-fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::TestAppContext) {
+fn open_test_store(cx: &mut gpui::TestAppContext) -> (gpui::WindowHandle<PassApp>, PathBuf) {
     cx.update(app_actions::bind_keys);
     let store_path = std::env::temp_dir().join(format!(
         "gpui-pass-move-test-{}-{}",
@@ -665,12 +622,83 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
         )
         .unwrap()
     });
+    (window, store_path)
+}
+
+#[cfg(test)]
+#[gpui::test]
+fn confirmations_replace_focused_forms_and_escape_restores_content(cx: &mut gpui::TestAppContext) {
+    let (window, store_path) = open_test_store(cx);
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    visual.simulate_keystrokes("ctrl-f");
+    let search = window
+        .update(cx, |app, window, cx| {
+            let search = app.state.input_bounds.unwrap().center();
+            app.request_delete(window, cx);
+            search
+        })
+        .unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("delete-confirmation").is_some());
+    visual.simulate_click(search, gpui::Modifiers::default());
+    window
+        .update(cx, |app, window, _| {
+            assert!(app.state.focus.is_focused(window))
+        })
+        .unwrap();
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("move-entry").is_some());
+
+    visual.simulate_keystrokes("ctrl-n");
+    window
+        .update(cx, |app, window, cx| {
+            app.replace_custom_entry_name(None, "top-level", cx);
+            app.replace_composer_content(None, "draft", cx);
+            app.save_entry(window, cx);
+        })
+        .unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("overwrite-confirmation").is_some());
+    visual.simulate_keystrokes("ctrl-f");
+    window
+        .update(cx, |app, window, _| {
+            assert!(app.state.focus.is_focused(window))
+        })
+        .unwrap();
+    visual.simulate_keystrokes("backspace escape");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("footer-shortcut-search").is_some());
+    window
+        .update(cx, |app, _, _| {
+            assert_eq!(app.active_screen(), Screen::Composer);
+            assert_eq!(app.state.custom_entry_name, "top-level");
+            assert_eq!(app.state.composer_content.as_str(), "draft");
+        })
+        .unwrap();
+    std::fs::remove_dir_all(store_path).unwrap();
+}
+
+#[cfg(test)]
+#[gpui::test]
+fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::TestAppContext) {
+    let (window, store_path) = open_test_store(cx);
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
     let move_button = visual.debug_bounds("move-entry").unwrap();
+    let search = window
+        .update(cx, |app, _, _| app.state.input_bounds.unwrap().center())
+        .unwrap();
     visual.simulate_click(move_button.center(), gpui::Modifiers::default());
     visual.run_until_parked();
     assert!(visual.debug_bounds("move-entry-dialog").is_some());
+    visual.simulate_click(search, gpui::Modifiers::default());
+    window
+        .update(cx, |app, window, _| {
+            assert!(app.state.focus.is_focused(window))
+        })
+        .unwrap();
     let destination = visual.debug_bounds("move-folder-personal").unwrap();
     visual.simulate_click(destination.center(), gpui::Modifiers::default());
     visual.run_until_parked();
@@ -710,7 +738,7 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
     assert!(visual.debug_bounds("confirm-move-entry").is_some());
     window
         .update(cx, |app, _, _| {
-            assert_eq!(app.shortcut_view(), ShortcutView::Confirmation);
+            assert_eq!(app.active_screen(), Screen::MoveEntry);
             assert!(!app.entries_shortcuts_available());
         })
         .unwrap();
@@ -718,8 +746,10 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
     window
         .update(cx, |app, _, _| {
             assert!(app.state.move_dialog.is_none());
-            assert_eq!(app.shortcut_view(), ShortcutView::Entries);
+            assert_eq!(app.active_screen(), Screen::Entries);
         })
         .unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("move-entry").is_some());
     std::fs::remove_dir_all(store_path).unwrap();
 }

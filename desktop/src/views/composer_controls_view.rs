@@ -290,7 +290,7 @@ impl PassApp {
             self.state
                 .theme
                 .button("save-entry", save_label, true)
-                .on_click(cx.listener(|app, _, _, cx| app.save_entry(cx))),
+                .on_click(cx.listener(|app, _, window, cx| app.save_entry(window, cx))),
         )
     }
 }

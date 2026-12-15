@@ -6,24 +6,26 @@ const RESIZE_CORNER_SIZE: f32 = 14.;
 impl Render for PassApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render_sample = diagnostics::measure_render();
-        self.advance_sidebar_scroll(window);
-        let onboarding = self.state.onboarding.is_some();
-        let main_content = if onboarding {
-            self.onboarding_view(window, cx)
-        } else if self.state.navigation.composer_open() {
-            self.composer_view(window, cx)
-        } else if self.state.navigation.page() == Page::CardDetails {
-            self.card_status_view(cx)
-        } else {
-            div()
-                .flex()
-                .flex_1()
-                .min_h_0()
-                .child(self.sidebar(window, cx))
-                .child(self.details(window, cx))
-                .into_any_element()
+        let screen = self.active_screen();
+        let main_content = match screen {
+            Screen::MoveEntry => self.move_entry_view(window, cx),
+            Screen::QrCode => self.qr_code_view(cx),
+            Screen::Delete => self.delete_confirmation_view(cx),
+            Screen::Overwrite => self.overwrite_confirmation_view(cx),
+            Screen::Onboarding => self.onboarding_view(window, cx),
+            Screen::Composer => self.composer_view(window, cx),
+            Screen::CardStatus => self.card_status_view(cx),
+            Screen::Entries => {
+                self.advance_sidebar_scroll(window);
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.sidebar(window, cx))
+                    .child(self.details(window, cx))
+                    .into_any_element()
+            }
         };
-        let footer = self.footer(window, cx);
         app_actions::bind_actions(div().size_full().key_context("Pass"), cx)
             .child(
                 div()
@@ -34,12 +36,12 @@ impl Render for PassApp {
                     .text_color(rgb(self.state.theme.colors.ink))
                     .font_family("Inter")
                     .text_size(px(15.))
-                    .when(self.entries_shortcuts_available(), |view| {
+                    .when(screen == Screen::Entries, |view| {
                         view.key_context("Entries")
                     })
                     .track_focus(&self.state.focus)
                     .when(
-                        !self.state.navigation.composer_open() && !onboarding,
+                        matches!(screen, Screen::Entries | Screen::CardStatus),
                         |view| {
                             view.child(self.titlebar(
                                 "titlebar",
@@ -49,31 +51,13 @@ impl Render for PassApp {
                         },
                     )
                     .child(main_content)
-                    .child(footer)
-                    .when(self.state.qr_source.is_some(), |view| {
-                        view.child(self.qr_code_view(cx))
-                    })
                     .when(
-                        self.state
-                            .pending_confirmation
-                            .as_ref()
-                            .is_some_and(|confirmation| {
-                                matches!(confirmation, PendingConfirmation::Delete(_))
-                            }),
-                        |view| view.child(self.delete_confirmation_view(cx)),
-                    )
-                    .when(
-                        self.state
-                            .pending_confirmation
-                            .as_ref()
-                            .is_some_and(|confirmation| {
-                                matches!(confirmation, PendingConfirmation::Overwrite(_))
-                            }),
-                        |view| view.child(self.overwrite_confirmation_view(cx)),
-                    )
-                    .when(self.state.move_dialog.is_some(), |view| {
-                        view.child(self.move_entry_view(window, cx))
-                    }),
+                        !matches!(
+                            screen,
+                            Screen::MoveEntry | Screen::Delete | Screen::Overwrite
+                        ),
+                        |view| view.child(self.footer(window, cx)),
+                    ),
             )
             .child(resize_handle(
                 "resize-top",
@@ -172,6 +156,17 @@ impl Render for PassApp {
                 },
             ))
     }
+}
+
+pub(super) fn centered_screen(id: &'static str) -> gpui::Stateful<Div> {
+    div()
+        .id(id)
+        .debug_selector(move || id.to_owned())
+        .flex_1()
+        .min_h_0()
+        .flex()
+        .items_center()
+        .justify_center()
 }
 
 #[derive(Default)]

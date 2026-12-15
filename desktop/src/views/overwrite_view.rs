@@ -7,17 +7,7 @@ impl PassApp {
         else {
             return div().into_any_element();
         };
-        div()
-            .id("overwrite-confirmation")
-            .absolute()
-            .top_0()
-            .left_0()
-            .right_0()
-            .bottom_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(rgb(self.state.theme.colors.background))
+        app_view::centered_screen("overwrite-confirmation")
             .child(
                 self.state
                     .theme

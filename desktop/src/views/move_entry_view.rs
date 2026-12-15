@@ -210,21 +210,7 @@ impl PassApp {
         );
         panel = panel.child(actions);
 
-        div()
-            .id("move-entry-dialog")
-            .debug_selector(|| "move-entry-dialog".to_owned())
-            .absolute()
-            .top_0()
-            .left_0()
-            .right_0()
-            .bottom_0()
-            .cursor(CursorStyle::Arrow)
-            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(|_, _, cx| cx.stop_propagation())
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(rgb(self.state.theme.colors.background))
+        app_view::centered_screen("move-entry-dialog")
             .child(panel)
             .into_any_element()
     }
