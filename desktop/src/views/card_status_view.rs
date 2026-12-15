@@ -57,12 +57,12 @@ impl PassApp {
         self.clear_message();
         self.state.verification_state_seen = VerificationState::Idle;
         self.state.verification_notification_until = None;
-        if self.state.reveal.is_some()
+        let card_activity_in_progress = self.state.reveal.is_some()
             || self.state.copy_pending.is_some()
             || self.state.saving.is_some()
             || self.state.card_probe_state.yubikey.check.is_some()
-            || self.state.card_probe_state.gpg.check.is_some()
-        {
+            || self.state.card_probe_state.gpg.check.is_some();
+        if card_activity_in_progress {
             self.state.device_verification.busy();
         } else if let Some(usb) = self
             .state
