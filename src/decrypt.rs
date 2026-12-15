@@ -562,6 +562,65 @@ mod tests {
             b"ciphertext"
         );
     }
+    #[test]
+    fn move_removes_empty_source_directories_but_preserves_policy_files() {
+        let (directory, gpg, store, _) =
+            fake_gpg("raise RuntimeError('GPG should not run for matching recipients')");
+        fs::write(directory.path().join(".gpg-id"), b"recipient\n").unwrap();
+        fs::create_dir(directory.path().join("test")).unwrap();
+        fs::rename(
+            directory.path().join("entry.gpg"),
+            directory.path().join("test/entry.gpg"),
+        )
+        .unwrap();
+        let source = Entry::from_relative_file("test/entry.gpg").unwrap();
+        let destination = Entry::from_relative_file("entry.gpg").unwrap();
+
+        assert!(
+            !gpg.move_entry(
+                &store,
+                &source,
+                &destination,
+                &Cancellation::default(),
+                &OperationProgress::new(ENCRYPTING),
+            )
+            .unwrap()
+        );
+        assert!(!directory.path().join("test").exists());
+        assert_eq!(
+            fs::read(directory.path().join("entry.gpg")).unwrap(),
+            b"ciphertext"
+        );
+
+        fs::create_dir(directory.path().join("policy-folder")).unwrap();
+        fs::write(
+            directory.path().join("policy-folder/.gpg-id"),
+            b"recipient\n",
+        )
+        .unwrap();
+        fs::write(
+            directory.path().join("policy-folder/entry.gpg"),
+            b"ciphertext",
+        )
+        .unwrap();
+        let source = Entry::from_relative_file("policy-folder/entry.gpg").unwrap();
+        let destination = Entry::from_relative_file("moved.gpg").unwrap();
+        assert!(
+            !gpg.move_entry(
+                &store,
+                &source,
+                &destination,
+                &Cancellation::default(),
+                &OperationProgress::new(ENCRYPTING),
+            )
+            .unwrap()
+        );
+        assert!(directory.path().join("policy-folder/.gpg-id").exists());
+        assert_eq!(
+            fs::read(directory.path().join("moved.gpg")).unwrap(),
+            b"ciphertext"
+        );
+    }
 
     #[test]
     fn move_between_recipient_policies_reencrypts_before_removing_source() {
@@ -572,8 +631,15 @@ elif "--encrypt" in sys.argv:
     sys.stdout.buffer.write(b"new-cipher:" + data)
 else:
     sys.exit(2)"#;
-        let (directory, gpg, store, source) = fake_gpg(script);
+        let (directory, gpg, store, _) = fake_gpg(script);
         fs::write(directory.path().join(".gpg-id"), b"old-recipient\n").unwrap();
+        fs::create_dir(directory.path().join("source-folder")).unwrap();
+        fs::rename(
+            directory.path().join("entry.gpg"),
+            directory.path().join("source-folder/entry.gpg"),
+        )
+        .unwrap();
+        let source = Entry::from_relative_file("source-folder/entry.gpg").unwrap();
         fs::create_dir(directory.path().join("target")).unwrap();
         fs::write(directory.path().join("target/.gpg-id"), b"new-recipient\n").unwrap();
         let destination = Entry::from_relative_file("target/entry.gpg").unwrap();
@@ -588,7 +654,7 @@ else:
             )
             .unwrap()
         );
-        assert!(!directory.path().join("entry.gpg").exists());
+        assert!(!directory.path().join("source-folder").exists());
         assert_eq!(
             fs::read(directory.path().join("target/entry.gpg")).unwrap(),
             b"new-cipher:plain secret\n"

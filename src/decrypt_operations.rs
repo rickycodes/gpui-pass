@@ -78,6 +78,7 @@ impl Gpg {
                     &source_policy,
                     &destination_policy,
                 )?;
+                store.remove_empty_entry_parent_directories(source);
                 return Ok(false);
             }
 
@@ -102,9 +103,8 @@ impl Gpg {
                 return Err(Error::Cancelled);
             }
             store.create_entry(destination, &ciphertext, &destination_policy)?;
-            if store.remove_entry_if_unchanged(source, &revision).is_err() {
-                return Err(Error::MoveIncomplete);
-            }
+            store.remove_entry_if_unchanged(source, &revision)?;
+            store.remove_empty_entry_parent_directories(source);
             Ok(true)
         }
         #[cfg(not(unix))]

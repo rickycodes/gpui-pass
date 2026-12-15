@@ -255,3 +255,35 @@ impl Store {
         Err(Error::UnsupportedPlatform)
     }
 }
+impl Store {
+    #[cfg(unix)]
+    pub(crate) fn remove_empty_entry_parent_directories(&self, entry: &Entry) {
+        use rustix::fs::{AtFlags, unlinkat};
+        use std::{ffi::OsString, path::Component};
+
+        let mut parent = match self.directory.try_clone() {
+            Ok(directory) => directory,
+            Err(_) => return,
+        };
+        let mut ancestors = Vec::new();
+        let Some(relative_parent) = entry.relative_file().parent() else {
+            return;
+        };
+        for component in relative_parent.components() {
+            let Component::Normal(name) = component else {
+                return;
+            };
+            let child = match open_child_directory(&parent, name) {
+                Ok(child) => child,
+                Err(_) => return,
+            };
+            ancestors.push((parent, OsString::from(name)));
+            parent = child;
+        }
+        for (parent, name) in ancestors.into_iter().rev() {
+            if unlinkat(&parent, &name, AtFlags::REMOVEDIR).is_err() {
+                break;
+            }
+        }
+    }
+}
