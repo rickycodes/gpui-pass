@@ -187,23 +187,22 @@ impl PassApp {
         cx: &mut Context<Self>,
     ) {
         let selected = self.state.session.selected().cloned();
-        let selected_is_active = self.state.entry_edit.editing
-            || self.state.session.revealed(Instant::now()).is_some()
-            || (self.state.qr_source == Some(QrSource::Entry) && self.state.qr_revision.is_some());
         let selected_revision_changed =
             snapshot
                 .selected_revision
                 .as_ref()
                 .is_some_and(|(entry, revision)| {
-                    selected.as_ref() == Some(entry)
-                        && selected_is_active
-                        && (if self.state.entry_edit.editing {
-                            self.state.entry_edit.revision
-                        } else if self.state.qr_source == Some(QrSource::Entry) {
-                            self.state.qr_revision
-                        } else {
-                            self.state.revealed_revision
-                        }) != *revision
+                    if selected.as_ref() != Some(entry) {
+                        return false;
+                    }
+                    if self.state.entry_edit.editing {
+                        self.state.entry_edit.revision != *revision
+                    } else if let Some(qr_revision) = self.state.qr.entry_revision() {
+                        Some(qr_revision) != *revision
+                    } else {
+                        self.state.session.revealed(Instant::now()).is_some()
+                            && self.state.revealed_revision != *revision
+                    }
                 });
 
         if selected_revision_changed {

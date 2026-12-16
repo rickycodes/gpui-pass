@@ -10,7 +10,7 @@ impl PassApp {
         if let Some(dialog) = self.state.move_dialog.as_mut() {
             dialog.selected_folder = None;
         }
-        if self.state.qr_source == Some(QrSource::Composer) {
+        if self.state.qr.is_composer() {
             self.clear_qr();
         }
         let range = range
@@ -75,7 +75,7 @@ impl PassApp {
         text: &str,
         cx: &mut Context<Self>,
     ) -> Range<usize> {
-        if self.state.qr_source == Some(QrSource::Composer) {
+        if self.state.qr.is_composer() {
             self.clear_qr();
         }
         let range = range

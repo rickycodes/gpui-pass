@@ -97,7 +97,7 @@ mod titlebar_view;
 #[path = "ui/window_control_glyph.rs"]
 mod window_control_glyph;
 use app_state::{
-    AppState, MoveDialogState, NotificationKind, PendingConfirmation, QrSource, SidebarRow,
+    AppState, MoveDialogState, NotificationKind, PendingConfirmation, SidebarRow,
     StoreChangeSnapshot, StoreChangeWatcher, TransientNotification,
 };
 use card_detection::{
@@ -120,6 +120,7 @@ use gpui_pass_core::{
 };
 use loading_spinner::loading_spinner;
 use qr_code::{QrCodeError, QrCodeImage};
+use qr_operations::QrState;
 use std::{
     borrow::Cow,
     collections::{BTreeMap, HashSet, VecDeque},

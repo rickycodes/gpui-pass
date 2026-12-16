@@ -70,8 +70,7 @@ impl PassApp {
 
         self.state.sidebar_scroll.cancel();
         // GPG pinentry may deactivate this window; retain only the pending QR request.
-        let qr_decryption_pending = self.state.qr_source == Some(QrSource::Entry)
-            && self.state.qr_image.is_none()
+        let qr_decryption_pending = matches!(self.state.qr, QrState::PreparingEntry)
             && self.state.reveal.is_some()
             && self.state.session.is_pending();
         if !qr_decryption_pending {
@@ -116,7 +115,7 @@ impl PassApp {
         } else if self.state.session.revealed(Instant::now()).is_some()
             || self.state.clipboard.active()
             || self.state.notification.is_some()
-            || self.state.qr_deadline.is_some()
+            || self.state.qr.is_open()
         {
             constants::UI_TIMER_INTERVAL
         } else {

@@ -124,12 +124,12 @@ pub(super) fn bind_actions(view: Div, cx: &mut Context<PassApp>) -> Div {
         }
     }))
     .on_action(cx.listener(|app, _: &Backspace, window, cx| {
-        if app.state.qr_source.is_none() {
+        if !app.state.qr.is_open() {
             app.backspace(window, cx);
         }
     }))
     .on_action(cx.listener(|app, _: &Delete, window, cx| {
-        if app.state.qr_source.is_none() {
+        if !app.state.qr.is_open() {
             app.delete(window, cx);
         }
     }))

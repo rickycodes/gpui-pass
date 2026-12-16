@@ -51,7 +51,7 @@ impl PassApp {
     pub(crate) fn active_screen(&self) -> Screen {
         if self.state.move_dialog.is_some() {
             Screen::MoveEntry
-        } else if self.state.qr_source.is_some() {
+        } else if self.state.qr.is_open() {
             Screen::QrCode
         } else if self.state.pending_confirmation.is_some() {
             Screen::Confirmation
@@ -252,11 +252,22 @@ fn entry_only_shortcuts_are_inactive_on_other_views(cx: &mut gpui::TestAppContex
         .unwrap();
 }
 #[cfg(test)]
+fn reveal_demo_entry(app: &mut PassApp) {
+    let request = app.state.session.begin_reveal().unwrap();
+    let secret = Secret::from_bytes(Zeroizing::new(b"demo secret".to_vec())).unwrap();
+    assert!(
+        app.state
+            .session
+            .finish_reveal(&request, secret, true, Instant::now())
+    );
+}
+
+#[cfg(test)]
 fn open_demo_shortcut_view(
     cx: &mut gpui::TestAppContext,
     view: Screen,
     revealed: bool,
-) -> gpui::AnyWindowHandle {
+) -> gpui::WindowHandle<PassApp> {
     let options = Options {
         store: None,
         gpg: PathBuf::from("/nonexistent/gpg"),
@@ -270,18 +281,14 @@ fn open_demo_shortcut_view(
                 let mut app = PassApp::new(options, window, cx);
                 assert!(!app.state.entries.is_empty(), "demo store has entries");
                 if revealed {
-                    let request = app.state.session.begin_reveal().unwrap();
-                    let secret =
-                        Secret::from_bytes(Zeroizing::new(b"demo secret".to_vec())).unwrap();
-                    assert!(app.state.session.finish_reveal(
-                        &request,
-                        secret,
-                        true,
-                        Instant::now(),
-                    ));
+                    reveal_demo_entry(&mut app);
                 }
                 match view {
                     Screen::Entries => {}
+                    Screen::QrCode => {
+                        app.show_entry_qr(window, cx);
+                        app.set_message("Touch your YubiKey".to_owned());
+                    }
                     Screen::CardStatus => app.show_card_status(window, cx),
                     Screen::Composer => {
                         app.state.navigation.open_composer();
@@ -297,7 +304,6 @@ fn open_demo_shortcut_view(
         })
         .unwrap()
     })
-    .into()
 }
 
 #[cfg(test)]
@@ -306,7 +312,7 @@ fn footer_shortcuts_follow_visible_view(cx: &mut gpui::TestAppContext) {
     cx.update(app_actions::bind_keys);
 
     let entries = open_demo_shortcut_view(cx, Screen::Entries, false);
-    let mut entries = gpui::VisualTestContext::from_window(entries, cx);
+    let mut entries = gpui::VisualTestContext::from_window(entries.into(), cx);
     entries.run_until_parked();
     assert!(entries.debug_bounds("footer-shortcut-search").is_some());
     assert!(entries.debug_bounds("footer-shortcut-browse").is_some());
@@ -315,7 +321,7 @@ fn footer_shortcuts_follow_visible_view(cx: &mut gpui::TestAppContext) {
     assert!(entries.debug_bounds("footer-shortcut-refresh").is_some());
     assert!(entries.debug_bounds("footer-shortcut-hide").is_none());
     let revealed_entries = open_demo_shortcut_view(cx, Screen::Entries, true);
-    let mut revealed_entries = gpui::VisualTestContext::from_window(revealed_entries, cx);
+    let mut revealed_entries = gpui::VisualTestContext::from_window(revealed_entries.into(), cx);
     revealed_entries.run_until_parked();
     assert!(
         revealed_entries
@@ -336,7 +342,7 @@ fn footer_shortcuts_follow_visible_view(cx: &mut gpui::TestAppContext) {
     assert!(entries.debug_bounds("footer-shortcut-new-entry").is_none());
 
     let card_status = open_demo_shortcut_view(cx, Screen::CardStatus, false);
-    let mut card_status = gpui::VisualTestContext::from_window(card_status, cx);
+    let mut card_status = gpui::VisualTestContext::from_window(card_status.into(), cx);
     card_status.run_until_parked();
     assert!(card_status.debug_bounds("footer-shortcut-search").is_some());
     assert!(
@@ -357,7 +363,7 @@ fn footer_shortcuts_follow_visible_view(cx: &mut gpui::TestAppContext) {
     );
 
     let composer = open_demo_shortcut_view(cx, Screen::Composer, false);
-    let mut composer = gpui::VisualTestContext::from_window(composer, cx);
+    let mut composer = gpui::VisualTestContext::from_window(composer.into(), cx);
     composer.run_until_parked();
     assert!(composer.debug_bounds("footer-shortcut-search").is_some());
     assert!(composer.debug_bounds("footer-shortcut-cancel").is_some());
@@ -414,60 +420,12 @@ fn escape_returns_from_composer_then_card_status(cx: &mut gpui::TestAppContext) 
 #[gpui::test]
 fn qr_screen_hides_entry_secret_and_expires(cx: &mut gpui::TestAppContext) {
     cx.update(app_actions::bind_keys);
-    let options = Options {
-        store: None,
-        gpg: PathBuf::from("/nonexistent/gpg"),
-        demo: true,
-        loading_demo: false,
-        onboarding_demo: false,
-    };
-    let window = cx.update(|cx| {
-        let bounds = Bounds::centered(None, size(px(1120.), px(780.)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
-            },
-            move |window, cx| {
-                cx.new(|cx| {
-                    let mut app = PassApp::new(options, window, cx);
-                    let request = app.state.session.begin_reveal().unwrap();
-                    let secret =
-                        Secret::from_bytes(Zeroizing::new(b"fictional QR test secret".to_vec()))
-                            .unwrap();
-                    assert!(app.state.session.finish_reveal(
-                        &request,
-                        secret,
-                        true,
-                        Instant::now(),
-                    ));
-                    app.show_entry_qr(window, cx);
-                    app.state.notification = Some(TransientNotification {
-                        message: "Touch your YubiKey".to_owned(),
-                        kind: NotificationKind::Info,
-                        expires_at: Instant::now() + Duration::from_secs(60),
-                    });
-                    assert_eq!(app.state.qr_source, Some(QrSource::Entry));
-                    assert!(app.state.session.revealed(Instant::now()).is_none());
-                    assert!(
-                        app.state
-                            .qr_image
-                            .as_ref()
-                            .is_some_and(|image| image.is_ok())
-                    );
-                    assert_eq!(app.state.qr_remaining_seconds, Some(60));
-                    app
-                })
-            },
-        )
-        .unwrap()
-    });
-
+    let window = open_demo_shortcut_view(cx, Screen::QrCode, true);
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
     window
         .update(cx, |app, _, _| {
-            assert_eq!(app.state.qr_source, Some(QrSource::Entry));
+            assert_eq!(app.active_screen(), Screen::QrCode);
             assert!(app.state.session.revealed(Instant::now()).is_none());
             assert!(app.state.session.selected().is_some());
         })
@@ -480,20 +438,26 @@ fn qr_screen_hides_entry_secret_and_expires(cx: &mut gpui::TestAppContext) {
 
     window
         .update(cx, |app, _, cx| {
-            app.state.qr_deadline = Some(Instant::now() + Duration::from_secs(59));
-            app.tick(cx);
-            assert_eq!(app.state.qr_remaining_seconds, Some(59));
+            let QrState::Entry(display, _) = &app.state.qr else {
+                panic!("QR should be displayed")
+            };
+            assert_eq!(display.seconds, 60);
+            let now = display.deadline - Duration::from_millis(58_500);
+            assert!(app.state.qr.tick(now));
+            assert!(matches!(&app.state.qr, QrState::Entry(display, _) if display.seconds == 59));
+            cx.notify();
         })
         .unwrap();
     visual.run_until_parked();
     assert!(visual.debug_bounds("qr-code-countdown").is_some());
     window
         .update(cx, |app, _, cx| {
-            app.state.qr_deadline = Some(Instant::now() - Duration::from_secs(1));
+            let QrState::Entry(display, _) = &mut app.state.qr else {
+                panic!("QR should be displayed")
+            };
+            display.deadline = Instant::now();
             app.tick(cx);
-            assert_eq!(app.state.qr_remaining_seconds, None);
-            assert_eq!(app.state.qr_source, None);
-            assert!(app.state.qr_image.is_none());
+            assert!(!app.state.qr.is_open());
         })
         .unwrap();
     visual.run_until_parked();
@@ -501,51 +465,55 @@ fn qr_screen_hides_entry_secret_and_expires(cx: &mut gpui::TestAppContext) {
 
     window
         .update(cx, |app, window, cx| {
-            let request = app.state.session.begin_reveal().unwrap();
-            let secret =
-                Secret::from_bytes(Zeroizing::new(b"fictional QR test secret".to_vec())).unwrap();
-            assert!(
-                app.state
-                    .session
-                    .finish_reveal(&request, secret, true, Instant::now(),)
-            );
+            reveal_demo_entry(app);
             app.show_entry_qr(window, cx);
+            assert_eq!(app.active_screen(), Screen::QrCode);
             assert!(app.state.session.revealed(Instant::now()).is_none());
         })
         .unwrap();
-
     cx.simulate_keystrokes(window.into(), "escape");
     window
         .update(cx, |app, _, _| {
-            assert_eq!(app.state.qr_source, None);
+            assert!(!app.state.qr.is_open());
             assert!(app.state.session.revealed(Instant::now()).is_none());
+        })
+        .unwrap();
+}
+
+#[cfg(test)]
+#[gpui::test]
+fn oversized_composer_qr_expires_without_displaying_a_code(cx: &mut gpui::TestAppContext) {
+    let window = open_demo_shortcut_view(cx, Screen::Composer, false);
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    window
+        .update(cx, |app, window, cx| {
+            app.select_composer_mode(ComposerMode::Memorable, cx);
+            app.replace_composer_content(None, &"x".repeat(3000), cx);
+            app.show_composer_qr(window, cx);
+        })
+        .unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("qr-code-too-large").is_some());
+    assert!(visual.debug_bounds("qr-code-image").is_none());
+    assert!(visual.debug_bounds("qr-code-countdown").is_none());
+    window
+        .update(cx, |app, _, _| {
+            assert!(app.state.qr.tick(Instant::now() + Duration::from_secs(61)));
+            assert_eq!(app.active_screen(), Screen::Composer);
         })
         .unwrap();
 }
 #[cfg(test)]
 #[gpui::test]
 fn qr_decryption_never_enters_visible_reveal_state(cx: &mut gpui::TestAppContext) {
-    let options = Options {
-        store: None,
-        gpg: PathBuf::from("/nonexistent/gpg"),
-        demo: true,
-        loading_demo: false,
-        onboarding_demo: false,
-    };
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), move |window, cx| {
-            cx.new(|cx| PassApp::new(options, window, cx))
-        })
-        .unwrap()
-    });
-
+    let window = open_demo_shortcut_view(cx, Screen::Entries, false);
     window
         .update(cx, |app, _, cx| {
             let request = app.state.session.begin_reveal().unwrap();
             let secret =
                 Secret::from_bytes(Zeroizing::new(b"fictional QR test secret".to_vec())).unwrap();
             let (sender, receiver) = mpsc::sync_channel::<VersionedSecretResult>(1);
-            app.state.qr_source = Some(QrSource::Entry);
+            app.state.qr = QrState::PreparingEntry;
             app.state.reveal = Some((request, receiver));
             app.set_window_active(false);
 
@@ -553,7 +521,7 @@ fn qr_decryption_never_enters_visible_reveal_state(cx: &mut gpui::TestAppContext
             assert!(app.state.reveal.is_some());
             sender.send(Ok((secret, None))).unwrap();
             app.tick(cx);
-            assert!(app.state.qr_image.is_none());
+            assert!(matches!(app.state.qr, QrState::PreparingEntry));
             assert!(app.state.reveal.is_some());
 
             app.set_window_active(true);
@@ -561,14 +529,9 @@ fn qr_decryption_never_enters_visible_reveal_state(cx: &mut gpui::TestAppContext
 
             assert!(app.state.session.revealed(Instant::now()).is_none());
             assert!(app.state.reveal.is_none());
-            assert_eq!(app.state.qr_source, Some(QrSource::Entry));
-            assert!(
-                app.state
-                    .qr_image
-                    .as_ref()
-                    .is_some_and(|image| image.is_ok())
-            );
-            assert!(app.state.qr_deadline.is_some());
+            assert!(matches!(&app.state.qr, QrState::Entry(display, _) if display.image.is_ok()));
+            app.set_window_active(false);
+            assert!(!app.state.qr.is_open());
         })
         .unwrap();
 }

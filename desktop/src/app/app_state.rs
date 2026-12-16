@@ -103,11 +103,6 @@ impl MoveDialogState {
         }
     }
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum QrSource {
-    Entry,
-    Composer,
-}
 pub(crate) struct StoreChangeSnapshot {
     pub(crate) entries: Vec<Entry>,
     pub(crate) selected_revision: Option<(Entry, Option<EntryRevision>)>,
@@ -247,11 +242,7 @@ pub(crate) struct AppState {
     pub(super) persist_path_on_open: Option<PathBuf>,
     pub(super) onboarding: Option<OnboardingState>,
     pub(super) reveal: Option<(RevealRequest, Receiver<VersionedSecretResult>)>,
-    pub(super) qr_source: Option<QrSource>,
-    pub(super) qr_deadline: Option<Instant>,
-    pub(super) qr_remaining_seconds: Option<u64>,
-    pub(super) qr_image: Option<Result<QrCodeImage, QrCodeError>>,
-    pub(super) qr_revision: Option<EntryRevision>,
+    pub(super) qr: QrState,
     pub(super) copy_pending: Option<PendingCopy>,
     pub(super) clipboard: ClipboardState,
     pub(super) clipboard_seconds: Option<u64>,
@@ -358,11 +349,7 @@ impl AppState {
             onboarding: None,
             reveal: None,
             copy_pending: None,
-            qr_source: None,
-            qr_deadline: None,
-            qr_remaining_seconds: None,
-            qr_image: None,
-            qr_revision: None,
+            qr: QrState::Hidden,
             clipboard: ClipboardState::default(),
             clipboard_seconds: None,
             generation_words: 3,

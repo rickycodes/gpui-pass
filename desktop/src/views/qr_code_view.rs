@@ -6,34 +6,42 @@ const QR_QUIET_ZONE: usize = 4;
 
 impl PassApp {
     pub(super) fn qr_code_view(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let Some(source) = self.state.qr_source else {
-            return div().into_any_element();
-        };
-        let title = match source {
-            QrSource::Entry => self
-                .state
-                .session
-                .selected()
-                .map(|entry| entry_title(entry.name())),
-            QrSource::Composer
-                if self.state.composer_mode == ComposerMode::Memorable
-                    && !self.state.composer_content.is_empty() =>
-            {
-                let name = self.state.custom_entry_name.trim();
-                Some(if name.is_empty() {
-                    i18n::text("qr-code-generated-password")
-                } else {
-                    entry_title(name)
-                })
+        let (name, display) = match &self.state.qr {
+            QrState::Hidden => return div().into_any_element(),
+            QrState::PreparingEntry => (self.state.session.selected().map(Entry::name), None),
+            QrState::Entry(display, _) => (
+                self.state.session.selected().map(Entry::name),
+                Some(display),
+            ),
+            QrState::Composer(display) => {
+                (Some(self.state.custom_entry_name.trim()), Some(display))
             }
-            QrSource::Composer => None,
         };
-        let Some(title) = title else {
+        let Some(name) = name else {
             return div().into_any_element();
         };
-        let code_view = match self.state.qr_image.as_ref() {
-            Some(Ok(code)) => qr_code_canvas(code),
-            Some(Err(QrCodeError::PayloadTooLarge)) => div()
+        let title = if name.is_empty() {
+            i18n::text("qr-code-generated-password")
+        } else {
+            entry_title(name)
+        };
+        let mut countdown = None;
+        let code_view = match display.map(|d| (&d.image, d.seconds)) {
+            Some((Ok(code), seconds)) => {
+                let mut args = FluentArgs::new();
+                args.set("seconds", seconds as i64);
+                countdown = Some(
+                    div()
+                        .id("qr-code-countdown")
+                        .debug_selector(|| "qr-code-countdown".to_owned())
+                        .w_full()
+                        .text_size(px(12.))
+                        .text_color(rgb(self.state.theme.colors.muted))
+                        .child(i18n::text_with_args("qr-code-countdown", &args)),
+                );
+                qr_code_canvas(code)
+            }
+            Some((Err(QrCodeError::PayloadTooLarge), _)) => div()
                 .id("qr-code-too-large")
                 .debug_selector(|| "qr-code-too-large".to_owned())
                 .size(px(QR_CODE_SIZE))
@@ -61,27 +69,6 @@ impl PassApp {
                 .child(i18n::text("qr-code-preparing"))
                 .into_any_element(),
         };
-        let countdown_view = self
-            .state
-            .qr_remaining_seconds
-            .filter(|_| {
-                self.state
-                    .qr_image
-                    .as_ref()
-                    .is_some_and(|image| image.is_ok())
-            })
-            .map(|seconds| {
-                let mut args = FluentArgs::new();
-                args.set("seconds", seconds.min(i64::MAX as u64) as i64);
-                div()
-                    .id("qr-code-countdown")
-                    .debug_selector(|| "qr-code-countdown".to_owned())
-                    .w_full()
-                    .text_size(px(12.))
-                    .text_color(rgb(self.state.theme.colors.muted))
-                    .child(i18n::text_with_args("qr-code-countdown", &args))
-                    .into_any_element()
-            });
 
         app_view::centered_screen("qr-code-screen")
             .child(
@@ -106,9 +93,7 @@ impl PassApp {
                             .text_color(rgb(self.state.theme.colors.muted))
                             .child(i18n::text("qr-code-warning")),
                     )
-                    .when(countdown_view.is_some(), |view| {
-                        view.child(countdown_view.expect("QR countdown is available"))
-                    })
+                    .children(countdown)
                     .child(code_view)
                     .child(
                         self.state
