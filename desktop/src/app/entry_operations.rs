@@ -260,11 +260,7 @@ impl PassApp {
     }
 
     pub(super) fn copy_selected(&mut self, cx: &mut Context<Self>) {
-        if self.state.copy_pending.is_some()
-            || self.state.reveal.is_some()
-            || self.state.saving.is_some()
-            || self.state.device_verification.running()
-        {
+        if self.state.foreground_card_active() {
             return;
         }
         let Some(entry) = self.state.session.selected().cloned() else {

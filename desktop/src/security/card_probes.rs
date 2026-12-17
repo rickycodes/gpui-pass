@@ -8,17 +8,14 @@ impl PassApp {
             return;
         }
         if self.state.card_probe_state.yubikey.check.is_some()
-            || self.state.reveal.is_some()
-            || self.state.copy_pending.is_some()
-            || self.state.saving.is_some()
-            || self.state.device_verification.running()
+            || self.state.foreground_card_active()
         {
             if !self.state.card_probe_state.gpg.refresh_pending {
                 trace!(
-                    "probe.deferred ykman={} reveal={} saving={}",
+                    "probe.deferred ykman={} crypto={} verification={}",
                     self.state.card_probe_state.yubikey.check.is_some(),
-                    self.state.reveal.is_some(),
-                    self.state.saving.is_some()
+                    self.state.foreground_crypto_active(),
+                    self.state.device_verification.running()
                 );
             }
             self.state.card_probe_state.gpg.refresh_pending = true;
@@ -51,10 +48,7 @@ impl PassApp {
     }
 
     pub(crate) fn start_yubikey_info_probe(&mut self) {
-        if self.state.device_verification.running()
-            || self.state.reveal.is_some()
-            || self.state.copy_pending.is_some()
-            || self.state.saving.is_some()
+        if self.state.foreground_card_active()
             || self.state.yubikey_status.info.is_some()
             || self.state.card_probe_state.yubikey.check.is_some()
             || self.state.yubikey_usb_watcher.present != Some(true)

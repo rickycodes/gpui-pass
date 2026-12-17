@@ -43,9 +43,7 @@ impl PassApp {
             #[cfg(not(target_os = "linux"))]
             app.start_card_watcher();
             app.start_usb_card_watcher(cx);
-            if app.state.card_probe_state.gpg.check.is_none() {
-                app.start_card_check();
-            }
+            app.start_card_check();
         }
         cx.spawn(async move |entity, cx| {
             loop {
@@ -91,17 +89,9 @@ impl PassApp {
     }
 
     pub(crate) fn tick_interval(&self) -> Duration {
-        if self.state.reveal.is_some()
-            || self.state.copy_pending.is_some()
-            || self.state.saving.is_some()
-            || self
-                .state
-                .move_dialog
-                .as_ref()
-                .is_some_and(|dialog| dialog.pending.is_some())
+        if self.state.foreground_crypto_active()
             || self.state.load.is_some()
-            || self.state.card_probe_state.gpg.check.is_some()
-            || self.state.card_probe_state.yubikey.check.is_some()
+            || self.state.card_probe_state.running()
             || self.state.card_probe_state.gpg.retry_at.is_some()
         {
             constants::ACTIVE_POLL_INTERVAL

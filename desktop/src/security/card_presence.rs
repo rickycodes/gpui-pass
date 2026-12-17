@@ -19,11 +19,7 @@ impl PassApp {
             }
             cx.notify();
         }
-        if self.state.card_probe_state.gpg.check.is_some()
-            || self.state.card_probe_state.yubikey.check.is_some()
-            || self.state.reveal.is_some()
-            || self.state.saving.is_some()
-        {
+        if self.state.card_probe_state.running() || self.state.foreground_card_active() {
             self.state.card_probe_state.gpg.refresh_pending = true;
         } else {
             self.start_card_check();
@@ -107,17 +103,13 @@ impl PassApp {
                 }
             }
         }
-        let paused = self.state.reveal.is_some()
-            || self.state.copy_pending.is_some()
-            || self.state.saving.is_some()
-            || self.state.device_verification.running();
+        let paused = self.state.foreground_card_active();
         if paused != self.state.card_probe_state.polling_paused {
             self.state.card_probe_state.polling_paused = paused;
             trace!(
-                "card.poll paused={} reveal={} saving={} verification={} details={}",
+                "card.poll paused={} crypto={} verification={} details={}",
                 paused,
-                self.state.reveal.is_some(),
-                self.state.saving.is_some(),
+                self.state.foreground_crypto_active(),
                 self.state.device_verification.running(),
                 self.state.card_status.details.is_some()
             );
@@ -240,11 +232,8 @@ impl PassApp {
         {
             self.start_usb_card_watcher(cx);
         }
-        if self.state.card_probe_state.gpg.check.is_none()
-            && self.state.card_probe_state.yubikey.check.is_none()
-            && self.state.card_probe_state.gpg.refresh_pending
+        if !self.state.card_probe_state.running() && self.state.card_probe_state.gpg.refresh_pending
         {
-            self.state.card_probe_state.gpg.refresh_pending = false;
             self.start_card_check();
         }
         if self.state.card_probe_state.gpg.check.is_none()
@@ -275,8 +264,7 @@ impl PassApp {
         // probes when the persistent GnuPG watcher is disabled.
         #[cfg(not(target_os = "linux"))]
         if self.state.gpg_card_watcher.supported != Some(true)
-            && self.state.card_probe_state.gpg.check.is_none()
-            && self.state.card_probe_state.yubikey.check.is_none()
+            && !self.state.card_probe_state.running()
             && !(self.state.yubikey_usb_watcher.watcher.is_some()
                 && self.state.yubikey_usb_watcher.present == Some(true))
             && self
@@ -290,4 +278,74 @@ impl PassApp {
             cx.notify();
         }
     }
+}
+
+#[cfg(test)]
+#[gpui::test]
+fn move_defers_card_probes_but_not_usb_removal(cx: &mut gpui::TestAppContext) {
+    let options = Options {
+        store: None,
+        gpg: PathBuf::from("/nonexistent/gpg"),
+        demo: true,
+        loading_demo: false,
+        onboarding_demo: false,
+    };
+    let window = cx.update(|cx| {
+        cx.open_window(Default::default(), |window, cx| {
+            cx.new(|cx| PassApp::new(options, window, cx))
+        })
+        .unwrap()
+    });
+    window
+        .update(cx, |app, _, cx| {
+            let source = app.state.entries[0].clone();
+            let mut dialog = MoveDialogState::new(source.clone(), Vec::new());
+            let (sender, receiver) = mpsc::sync_channel(1);
+            dialog.pending = Some(PendingMove {
+                source,
+                destination: Entry::from_relative_file("target.gpg").unwrap(),
+                cancellation: Cancellation::default(),
+                progress: OperationProgress::new(OperationStatus::working(
+                    "status-preparing-entry-move",
+                    "status-original-stays-until-destination-ready",
+                )),
+                receiver,
+            });
+            app.state.move_dialog = Some(dialog);
+            app.state.yubikey_usb_watcher.present = Some(true);
+            app.state.card_status.connection = CardConnection::Connected;
+            app.state.yubikey_status.usb_reader = Some(UsbReaderDetails {
+                product: String::new(),
+                vendor_id: 0x1050,
+                product_id: 0,
+                location: String::new(),
+            });
+            app.start_card_check();
+            app.start_yubikey_info_probe();
+            app.verify_device(cx);
+            assert_eq!(
+                app.state.device_verification.state(),
+                VerificationState::Busy
+            );
+            assert!(!app.state.card_probe_state.running());
+            assert!(app.state.card_probe_state.gpg.refresh_pending);
+
+            app.cancel_move_entry(cx);
+            app.apply_yubikey_usb_devices(HashSet::new(), cx);
+            assert_eq!(
+                app.state.card_status.connection,
+                CardConnection::NotDetected
+            );
+            assert!(app.state.yubikey_status.usb_reader.is_none());
+            app.state.yubikey_usb_watcher.last_scan = Some(Instant::now());
+            app.poll_card_connection(cx);
+            assert!(!app.state.card_probe_state.running());
+
+            sender.send(Err(Error::Cancelled)).unwrap();
+            app.poll_move_entry(cx);
+            app.poll_card_connection(cx);
+            assert!(app.state.card_probe_state.gpg.check.is_some());
+            assert!(!app.state.card_probe_state.gpg.refresh_pending);
+        })
+        .unwrap();
 }

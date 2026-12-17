@@ -180,6 +180,12 @@ pub(super) struct CardProbeState {
     pub(super) polling_paused: bool,
 }
 
+impl CardProbeState {
+    pub(super) fn running(&self) -> bool {
+        self.gpg.check.is_some() || self.yubikey.check.is_some()
+    }
+}
+
 pub(super) struct CardStatusState {
     pub(super) history: VecDeque<CardRecord>,
     pub(super) last_observation: Option<Instant>,
@@ -277,6 +283,20 @@ pub(crate) struct AppState {
 }
 
 impl AppState {
+    pub(super) fn foreground_crypto_active(&self) -> bool {
+        self.reveal.is_some()
+            || self.copy_pending.is_some()
+            || self.saving.is_some()
+            || self
+                .move_dialog
+                .as_ref()
+                .is_some_and(|dialog| dialog.pending.is_some())
+    }
+
+    pub(super) fn foreground_card_active(&self) -> bool {
+        self.foreground_crypto_active() || self.device_verification.running()
+    }
+
     pub(super) fn operation_status(&self) -> Option<OperationStatus> {
         self.session
             .pending_status()

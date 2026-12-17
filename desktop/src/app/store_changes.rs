@@ -42,9 +42,7 @@ impl PassApp {
             self.state.store_changes.reset();
             return;
         }
-        if self.state.saving.is_some()
-            || self.state.reveal.is_some()
-            || self.state.copy_pending.is_some()
+        if self.state.foreground_crypto_active()
             || self.state.load.is_some()
             || self.state.store_picker_open
             || self.state.pending_confirmation.is_some()
