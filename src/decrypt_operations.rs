@@ -103,7 +103,9 @@ impl Gpg {
                 return Err(Error::Cancelled);
             }
             store.create_entry(destination, &ciphertext, &destination_policy)?;
-            store.remove_entry_if_unchanged(source, &revision)?;
+            store
+                .remove_entry_if_unchanged(source, &revision)
+                .map_err(|_| Error::MoveIncomplete)?;
             store.remove_empty_entry_parent_directories(source);
             Ok(true)
         }
