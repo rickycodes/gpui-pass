@@ -55,7 +55,7 @@ For the real `pass`/GnuPG compatibility fixture, run `bash scripts/test-pass-com
 ## Code Conventions & Common Patterns
 
 - Keep the root core independent of GPUI and UI concerns. Core operations are synchronous; keep desktop presentation and worker coordination in `desktop/`.
-- Preserve existing module splits: `src/store.rs` and `src/decrypt.rs` declare related sibling modules with `#[path = "..."]`.
+- Keep store submodules under `src/store/`; `src/decrypt.rs` uses `#[path = "..."]` for sibling modules. Both the generator and GPG code use `src/secret.rs`.
 - Do not log plaintext, secret-bearing buffers, or raw GPG output. `Secret` is zeroizing, redacts `Debug`, and intentionally does not implement `Clone`/`Display`; preserve those properties. Map failures through the central core error model and allowlisted GPG status events rather than forwarding subprocess diagnostics.
 - Invoke GPG with `std::process::Command`, never a shell string. Preserve child cleanup, bounded/nonblocking I/O, and cancellation behavior.
 - Keep store mutations atomic and conflict-aware. Recheck entry revision and recipient policy before writes/moves; surface conflicts instead of silently overwriting.

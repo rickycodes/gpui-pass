@@ -16,15 +16,25 @@ struct PendingReveal {
     progress: OperationProgress,
 }
 
-#[derive(Default)]
-pub struct Session {
+pub struct Session<T = Instant> {
     selected: Option<Entry>,
     generation: u64,
     pending: Option<PendingReveal>,
-    visible: Option<(Secret, Instant)>,
+    visible: Option<(Secret, T)>,
 }
 
-impl Session {
+impl<T> Default for Session<T> {
+    fn default() -> Self {
+        Self {
+            selected: None,
+            generation: 0,
+            pending: None,
+            visible: None,
+        }
+    }
+}
+
+impl<T> Session<T> {
     pub fn selected(&self) -> Option<&Entry> {
         self.selected.as_ref()
     }
@@ -68,8 +78,11 @@ impl Session {
         request: &RevealRequest,
         secret: Secret,
         active: bool,
-        now: Instant,
-    ) -> bool {
+        now: T,
+    ) -> bool
+    where
+        T: std::ops::Add<Duration, Output = T>,
+    {
         if !self.is_current(request) {
             return false;
         }
@@ -100,11 +113,14 @@ impl Session {
             self.hide();
         }
     }
-    pub fn expire(&mut self, now: Instant) -> bool {
+}
+
+impl<T: Ord> Session<T> {
+    pub fn expire(&mut self, now: T) -> bool {
         if self
             .visible
             .as_ref()
-            .is_some_and(|(_, deadline)| now >= *deadline)
+            .is_some_and(|(_, deadline)| &now >= deadline)
         {
             self.hide();
             true
@@ -112,12 +128,15 @@ impl Session {
             false
         }
     }
-    pub fn revealed(&self, now: Instant) -> Option<&Secret> {
+    pub fn revealed(&self, now: T) -> Option<&Secret> {
         self.visible
             .as_ref()
-            .filter(|(_, deadline)| now < *deadline)
+            .filter(|(_, deadline)| &now < deadline)
             .map(|(secret, _)| secret)
     }
+}
+
+impl Session<Instant> {
     pub fn remaining_seconds(&self, now: Instant) -> u64 {
         self.visible.as_ref().map_or(0, |(_, deadline)| {
             deadline
@@ -129,7 +148,7 @@ impl Session {
     }
 }
 
-impl Drop for Session {
+impl<T> Drop for Session<T> {
     fn drop(&mut self) {
         self.hide();
     }

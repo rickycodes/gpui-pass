@@ -1,8 +1,5 @@
 use gpui_pass_core::{Entry, Error, OperationStatus, Secret, Session, Store};
-use std::{
-    fs,
-    time::{Duration, Instant},
-};
+use std::{fs, time::Duration};
 use tempfile::tempdir;
 use zeroize::Zeroizing;
 
@@ -176,11 +173,11 @@ fn selection_and_escape_cancel_pending_requests_and_reject_late_results() {
     let first = session.begin_reveal().unwrap();
     session.select(Some(entry("second.gpg")));
     assert!(first.cancellation.is_cancelled());
-    assert!(!session.finish_reveal(&first, secret(), true, Instant::now()));
+    assert!(!session.finish_reveal(&first, secret(), true, Duration::ZERO));
     let second = session.begin_reveal().unwrap();
     session.hide();
-    assert!(!session.finish_reveal(&second, secret(), true, Instant::now()));
-    assert!(session.revealed(Instant::now()).is_none());
+    assert!(!session.finish_reveal(&second, secret(), true, Duration::ZERO));
+    assert!(session.revealed(Duration::ZERO).is_none());
 }
 
 #[test]
@@ -188,12 +185,11 @@ fn reveal_expires_and_does_not_extend_when_read() {
     let mut session = Session::default();
     session.select(Some(entry("first.gpg")));
     let request = session.begin_reveal().unwrap();
-    let now = Instant::now();
-    assert!(session.finish_reveal(&request, secret(), true, now));
-    assert!(session.revealed(now + Duration::from_secs(29)).is_some());
-    assert!(session.revealed(now + Duration::from_secs(30)).is_none());
-    assert!(session.expire(now + Duration::from_secs(30)));
-    assert!(!session.expire(now + Duration::from_secs(31)));
+    assert!(session.finish_reveal(&request, secret(), true, Duration::ZERO));
+    assert!(session.revealed(Duration::from_secs(29)).is_some());
+    assert!(session.revealed(Duration::from_secs(30)).is_none());
+    assert!(session.expire(Duration::from_secs(30)));
+    assert!(!session.expire(Duration::from_secs(31)));
 }
 
 #[test]
@@ -203,12 +199,12 @@ fn deactivation_hides_visible_but_allows_pinentry_and_rejects_background_complet
     let request = session.begin_reveal().unwrap();
     session.deactivate();
     assert!(!request.cancellation.is_cancelled());
-    assert!(!session.finish_reveal(&request, secret(), false, Instant::now()));
+    assert!(!session.finish_reveal(&request, secret(), false, Duration::ZERO));
     assert!(!session.is_pending());
     let request = session.begin_reveal().unwrap();
-    assert!(session.finish_reveal(&request, secret(), true, Instant::now()));
+    assert!(session.finish_reveal(&request, secret(), true, Duration::ZERO));
     session.deactivate();
-    assert!(session.revealed(Instant::now()).is_none());
+    assert!(session.revealed(Duration::ZERO).is_none());
 }
 
 #[test]
@@ -239,7 +235,7 @@ fn operation_status_is_scoped_to_the_pending_request_and_clears_on_completion() 
     ));
     assert_eq!(session.pending_status(), initial);
 
-    assert!(session.finish_reveal(&current, secret(), true, Instant::now()));
+    assert!(session.finish_reveal(&current, secret(), true, Duration::ZERO));
     assert!(session.pending_status().is_none());
     let failed = session.begin_reveal().unwrap();
     assert!(session.fail_reveal(&failed));

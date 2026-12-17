@@ -1,11 +1,11 @@
 use crate::{
-    Entry, EntryRevision, Error, GeneratorOptions, OperationProgress, Store,
+    Entry, EntryRevision, Error, GeneratorOptions, OperationProgress, Secret, Store,
     generate_memorable_password,
     gpg_status::{CHECK_KEY, ENCRYPTING, GpgFailure, StatusReader, UNLOCKING},
+    secret::MAX_SECRET_BYTES,
     store::{MAX_RECIPIENTS_BYTES, RecipientPolicy},
 };
 use std::{
-    fmt,
     fs::File,
     io::{self, Read, Write},
     path::{Path, PathBuf},
@@ -19,7 +19,6 @@ use std::{
 };
 use zeroize::Zeroizing;
 
-pub const MAX_SECRET_BYTES: usize = 1024 * 1024;
 const MAX_CIPHERTEXT_BYTES: usize = 2 * MAX_SECRET_BYTES;
 const SIGNATURE_VERIFY_TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -41,26 +40,6 @@ impl Drop for TemporaryFiles {
         for path in &self.0 {
             let _ = std::fs::remove_file(path);
         }
-    }
-}
-
-/// Plaintext has no Clone/Display implementation; Debug is always redacted.
-pub struct Secret(Zeroizing<Vec<u8>>);
-impl Secret {
-    pub fn from_bytes(bytes: Zeroizing<Vec<u8>>) -> Result<Self, Error> {
-        if bytes.len() > MAX_SECRET_BYTES {
-            return Err(Error::SecretTooLarge);
-        }
-        std::str::from_utf8(&bytes).map_err(|_| Error::InvalidText)?;
-        Ok(Self(bytes))
-    }
-    pub fn expose(&self) -> &str {
-        std::str::from_utf8(&self.0).expect("UTF-8 checked on construction")
-    }
-}
-impl fmt::Debug for Secret {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Secret([REDACTED])")
     }
 }
 
@@ -141,12 +120,30 @@ mod tests {
         )
     }
 
-    fn wait_for_status(progress: &OperationProgress, title: &str) {
-        let deadline = Instant::now() + Duration::from_secs(2);
-        while progress.snapshot().title != title {
-            assert!(Instant::now() < deadline, "operation hint was not received");
-            thread::sleep(Duration::from_millis(5));
-        }
+    // Bound the entire call independently of the GPG worker's own deadline.
+    fn within_deadline<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+        let (send, receive) = std::sync::mpsc::sync_channel(1);
+        thread::spawn(move || {
+            let _ = send.send(work());
+        });
+        receive
+            .recv_timeout(Duration::from_secs(2))
+            .expect("GPG worker did not stop")
+    }
+
+    fn cancel_running_child(body: &str) {
+        let (_dir, mut gpg, store, entry) = fake_gpg(body);
+        gpg.timeout = Duration::from_secs(3);
+        let cancel = Cancellation::default();
+        let child_cancel = cancel.clone();
+        let progress = OperationProgress::new(UNLOCKING);
+        let worker_progress = progress.clone();
+        let worker = thread::spawn(move || {
+            gpg.decrypt_with_progress(&store, &entry, &child_cancel, &worker_progress)
+        });
+        progress.wait_for_status("status-check-security-key");
+        cancel.cancel();
+        assert!(matches!(worker.join().unwrap(), Err(Error::Cancelled)));
     }
 
     #[test]
@@ -264,21 +261,19 @@ mod tests {
 
     #[test]
     fn encryption_deadline_applies_when_child_never_reads_stdin() {
-        let (_dir, mut gpg, _, _) = fake_gpg("time.sleep(10)");
+        let (_dir, mut gpg, _, _) = fake_gpg("import signal\nsignal.alarm(10)\nsignal.pause()");
         gpg.timeout = Duration::from_millis(80);
         let secret = Secret::from_bytes(Zeroizing::new(vec![b'x'; MAX_SECRET_BYTES])).unwrap();
-        let started = Instant::now();
         assert!(matches!(
-            gpg.encrypt_secret(
+            within_deadline(move || gpg.encrypt_secret(
                 &secret,
                 &["fixture".into()],
                 &Cancellation::default(),
                 &OperationProgress::new(ENCRYPTING),
                 false
-            ),
+            )),
             Err(Error::TimedOut)
         ));
-        assert!(started.elapsed() < Duration::from_secs(2));
     }
 
     #[test]
@@ -314,7 +309,7 @@ mod tests {
         let worker = thread::spawn(move || {
             gpg.decrypt_with_progress(&store, &entry, &Cancellation::default(), &worker_progress)
         });
-        wait_for_status(&progress, "status-check-security-key");
+        progress.wait_for_status("status-check-security-key");
         assert_eq!(progress.snapshot().detail, "status-security-key-busy");
         assert!(!worker.is_finished());
         fs::write(dir.path().join("finish"), b"").unwrap();
@@ -370,7 +365,7 @@ mod tests {
         let worker = thread::spawn(move || {
             gpg.decrypt_with_progress(&store, &entry, &Cancellation::default(), &worker_progress)
         });
-        wait_for_status(&progress, CHECK_KEY.title);
+        progress.wait_for_status(CHECK_KEY.title);
         assert_eq!(progress.snapshot(), CHECK_KEY);
         fs::write(dir.path().join("finish"), b"").unwrap();
         assert_eq!(
@@ -397,15 +392,9 @@ mod tests {
 
     #[test]
     fn diagnostic_floods_do_not_starve_cancellation() {
-        let (_dir, mut gpg, store, entry) =
-            fake_gpg("while True:\n sys.stderr.buffer.write(b'x' * 65536)\n sys.stderr.flush()");
-        gpg.timeout = Duration::from_secs(3);
-        let cancel = Cancellation::default();
-        let worker_cancel = cancel.clone();
-        let worker = thread::spawn(move || gpg.decrypt(&store, &entry, &worker_cancel));
-        thread::sleep(Duration::from_millis(50));
-        cancel.cancel();
-        assert!(matches!(worker.join().unwrap(), Err(Error::Cancelled)));
+        cancel_running_child(
+            "sys.stderr.buffer.write(b'x' * 131072 + b'\\n[GNUPG:] PROGRESS card_busy w 0 0\\n')\nwhile True:\n sys.stderr.buffer.write(b'x' * 65536)\n sys.stderr.flush()",
+        );
     }
 
     #[test]
@@ -445,21 +434,16 @@ mod tests {
 
     #[test]
     fn cancellation_and_deadline_stop_running_children() {
-        let (_dir, mut gpg, store, entry) = fake_gpg("time.sleep(10)");
+        let (_dir, mut gpg, store, entry) =
+            fake_gpg("import signal\nsignal.alarm(10)\nsignal.pause()");
         gpg.timeout = Duration::from_millis(60);
-        let now = Instant::now();
         assert!(matches!(
-            gpg.decrypt(&store, &entry, &Cancellation::default()),
+            within_deadline(move || gpg.decrypt(&store, &entry, &Cancellation::default())),
             Err(Error::TimedOut)
         ));
-        assert!(now.elapsed() < Duration::from_secs(2));
-        gpg.timeout = Duration::from_secs(10);
-        let cancel = Cancellation::default();
-        let child_cancel = cancel.clone();
-        let worker = thread::spawn(move || gpg.decrypt(&store, &entry, &child_cancel));
-        thread::sleep(Duration::from_millis(40));
-        cancel.cancel();
-        assert!(matches!(worker.join().unwrap(), Err(Error::Cancelled)));
+        cancel_running_child(
+            "import signal\nsignal.alarm(10)\nprint('[GNUPG:] PROGRESS card_busy w 0 0', file=sys.stderr, flush=True)\nsignal.pause()",
+        );
     }
 
     #[test]

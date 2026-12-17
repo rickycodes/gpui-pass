@@ -6,16 +6,18 @@ mod generator;
 mod gpg_status;
 mod hardening;
 mod operation;
+mod secret;
 mod session;
 mod store;
 
-pub use decrypt::{Cancellation, Gpg, Secret};
+pub use decrypt::{Cancellation, Gpg};
 pub use generator::{
     GeneratorOptions, MAX_MEMORABLE_WORDS, MIN_MEMORABLE_WORDS, generate_memorable_password,
     generate_pass_default_password,
 };
 pub use hardening::harden_process;
 pub use operation::{CardEvent, CardObservation, OperationProgress, OperationStatus, StatusKind};
+pub use secret::Secret;
 pub use session::{REVEAL_DURATION, RevealRequest, Session};
 pub use store::{
     ENTRY_SUFFIX, Entry, EntryRevision, Store, configured_signing_keys, default_store_path,

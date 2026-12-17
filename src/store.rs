@@ -22,19 +22,12 @@ const READ_FILE_FLAGS: rustix::fs::OFlags = rustix::fs::OFlags::RDONLY
     .union(rustix::fs::OFlags::CLOEXEC)
     .union(rustix::fs::OFlags::NONBLOCK);
 
-#[path = "store_access.rs"]
 mod store_access;
-#[path = "store_entry.rs"]
 mod store_entry;
-#[path = "store_move.rs"]
 mod store_move;
-#[path = "store_policy.rs"]
 mod store_policy;
-#[path = "store_policy_access.rs"]
 mod store_policy_access;
-#[path = "store_remove.rs"]
 mod store_remove;
-#[path = "store_write.rs"]
 mod store_write;
 
 pub use store_access::Store;

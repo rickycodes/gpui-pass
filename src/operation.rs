@@ -62,14 +62,21 @@ struct ProgressState {
 }
 
 #[derive(Clone)]
-pub struct OperationProgress(Arc<Mutex<ProgressState>>);
+pub struct OperationProgress(
+    Arc<Mutex<ProgressState>>,
+    #[cfg(all(test, unix))] Arc<std::sync::Condvar>,
+);
 
 impl OperationProgress {
     pub fn new(initial: OperationStatus) -> Self {
-        Self(Arc::new(Mutex::new(ProgressState {
-            status: initial,
-            card_observation: None,
-        })))
+        Self(
+            Arc::new(Mutex::new(ProgressState {
+                status: initial,
+                card_observation: None,
+            })),
+            #[cfg(all(test, unix))]
+            Arc::default(),
+        )
     }
 
     pub fn update(&self, status: OperationStatus) {
@@ -77,6 +84,21 @@ impl OperationProgress {
             .lock()
             .unwrap_or_else(|error| error.into_inner())
             .status = status;
+        #[cfg(all(test, unix))]
+        self.1.notify_all();
+    }
+
+    #[cfg(all(test, unix))]
+    pub(crate) fn wait_for_status(&self, title: &str) {
+        let (state, _) = self
+            .1
+            .wait_timeout_while(
+                self.0.lock().unwrap(),
+                std::time::Duration::from_secs(2),
+                |state| state.status.title != title,
+            )
+            .unwrap();
+        assert_eq!(state.status.title, title, "operation hint was not received");
     }
 
     pub fn snapshot(&self) -> OperationStatus {
