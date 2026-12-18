@@ -299,10 +299,9 @@ fn move_defers_card_probes_but_not_usb_removal(cx: &mut gpui::TestAppContext) {
     window
         .update(cx, |app, _, cx| {
             let source = app.state.entries[0].clone();
-            let mut dialog = MoveDialogState::new(source.clone(), Vec::new());
+            let mut dialog = MoveDialogState::new(source, vec!["other".into()]);
             let (sender, receiver) = mpsc::sync_channel(1);
             dialog.pending = Some(PendingMove {
-                source,
                 destination: Entry::from_relative_file("target.gpg").unwrap(),
                 cancellation: Cancellation::default(),
                 progress: OperationProgress::new(OperationStatus::working(
@@ -312,6 +311,7 @@ fn move_defers_card_probes_but_not_usb_removal(cx: &mut gpui::TestAppContext) {
                 receiver,
             });
             app.state.move_dialog = Some(dialog);
+            app.state.custom_entry_name = "target".into();
             app.state.yubikey_usb_watcher.present = Some(true);
             app.state.card_status.connection = CardConnection::Connected;
             app.state.yubikey_status.usb_reader = Some(UsbReaderDetails {
@@ -331,6 +331,16 @@ fn move_defers_card_probes_but_not_usb_removal(cx: &mut gpui::TestAppContext) {
             assert!(app.state.card_probe_state.gpg.refresh_pending);
 
             app.cancel_move_entry(cx);
+            assert!(
+                app.state
+                    .pending_move()
+                    .unwrap()
+                    .cancellation
+                    .is_cancelled()
+            );
+            app.select_move_folder("other".into(), cx);
+            app.replace_custom_entry_name(Some(0..6), "changed", cx);
+            assert_eq!(app.state.custom_entry_name, "target");
             app.apply_yubikey_usb_devices(HashSet::new(), cx);
             assert_eq!(
                 app.state.card_status.connection,
@@ -343,6 +353,8 @@ fn move_defers_card_probes_but_not_usb_removal(cx: &mut gpui::TestAppContext) {
 
             sender.send(Err(Error::Cancelled)).unwrap();
             app.poll_move_entry(cx);
+            assert!(app.state.move_dialog.is_none());
+            assert!(app.state.custom_entry_name.is_empty());
             app.poll_card_connection(cx);
             assert!(app.state.card_probe_state.gpg.check.is_some());
             assert!(!app.state.card_probe_state.gpg.refresh_pending);

@@ -255,7 +255,6 @@ impl Drop for PendingSave {
     }
 }
 struct PendingMove {
-    source: Entry,
     destination: Entry,
     cancellation: Cancellation,
     progress: OperationProgress,
@@ -264,7 +263,6 @@ struct PendingMove {
 
 impl PendingMove {
     fn start(
-        source: Entry,
         destination: Entry,
         status: OperationStatus,
         work: impl FnOnce(&Cancellation, &OperationProgress) -> MoveResult + Send + 'static,
@@ -278,7 +276,6 @@ impl PendingMove {
             let _ = sender.send(work(&worker_cancel, &worker_progress));
         });
         Self {
-            source,
             destination,
             cancellation,
             progress,

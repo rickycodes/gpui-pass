@@ -86,18 +86,15 @@ pub(super) enum PendingConfirmation {
 pub(super) struct MoveDialogState {
     pub(super) source: Entry,
     pub(super) folders: Vec<String>,
-    pub(super) selected_folder: Option<String>,
     pub(super) scroll: UniformListScrollHandle,
     pub(super) pending: Option<PendingMove>,
 }
 
 impl MoveDialogState {
     pub(super) fn new(source: Entry, folders: Vec<String>) -> Self {
-        let selected_folder = source.folder().to_owned();
         Self {
             source,
             folders,
-            selected_folder: Some(selected_folder),
             scroll: UniformListScrollHandle::new(),
             pending: None,
         }
@@ -283,14 +280,15 @@ pub(crate) struct AppState {
 }
 
 impl AppState {
+    pub(super) fn pending_move(&self) -> Option<&PendingMove> {
+        self.move_dialog.as_ref()?.pending.as_ref()
+    }
+
     pub(super) fn foreground_crypto_active(&self) -> bool {
         self.reveal.is_some()
             || self.copy_pending.is_some()
             || self.saving.is_some()
-            || self
-                .move_dialog
-                .as_ref()
-                .is_some_and(|dialog| dialog.pending.is_some())
+            || self.pending_move().is_some()
     }
 
     pub(super) fn foreground_card_active(&self) -> bool {
@@ -307,9 +305,7 @@ impl AppState {
             })
             .or_else(|| self.saving.as_ref().map(|save| save.progress.snapshot()))
             .or_else(|| {
-                self.move_dialog
-                    .as_ref()
-                    .and_then(|dialog| dialog.pending.as_ref())
+                self.pending_move()
                     .map(|pending| pending.progress.snapshot())
             })
     }

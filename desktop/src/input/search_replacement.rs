@@ -7,8 +7,9 @@ impl PassApp {
         text: &str,
         cx: &mut Context<Self>,
     ) -> Range<usize> {
-        if let Some(dialog) = self.state.move_dialog.as_mut() {
-            dialog.selected_folder = None;
+        if self.state.pending_move().is_some() {
+            let cursor = self.state.custom_entry_name_input.cursor;
+            return cursor..cursor;
         }
         if self.state.qr.is_composer() {
             self.clear_qr();

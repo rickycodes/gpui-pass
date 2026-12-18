@@ -120,13 +120,7 @@ impl PassApp {
     pub(crate) fn refresh(&mut self, cx: &mut Context<Self>) {
         self.state.sidebar_scroll.cancel();
         self.clear_qr();
-        if self.state.saving.is_some()
-            || self
-                .state
-                .move_dialog
-                .as_ref()
-                .is_some_and(|dialog| dialog.pending.is_some())
-        {
+        if self.state.saving.is_some() || self.state.pending_move().is_some() {
             return;
         }
         if self.state.onboarding.is_some() {

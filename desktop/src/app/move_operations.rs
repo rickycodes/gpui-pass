@@ -40,36 +40,40 @@ impl PassApp {
         if dialog.pending.is_some() || !dialog.folders.contains(&folder) {
             return;
         }
-        let basename = dialog.source.title().to_owned();
+        let name = self
+            .state
+            .custom_entry_name
+            .trim()
+            .rsplit('/')
+            .next()
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| dialog.source.title());
         self.state.custom_entry_name = if folder.is_empty() {
-            basename
+            name.to_owned()
         } else {
-            format!("{folder}/{basename}")
+            format!("{folder}/{name}")
         };
         self.state
             .custom_entry_name_input
             .move_to_end(self.state.custom_entry_name.len());
-        if let Some(dialog) = self.state.move_dialog.as_mut() {
-            dialog.selected_folder = Some(folder);
-        }
+        self.clear_message();
         cx.notify();
     }
+
     pub(super) fn confirm_move_entry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.state.focus.focus(window);
-        let Some((source, destination)) = self.state.move_dialog.as_ref().and_then(|dialog| {
-            let destination = destination_entry(self.state.custom_entry_name.trim()).ok()?;
-            Some((dialog.source.clone(), destination))
-        }) else {
+        let Some(dialog) = &self.state.move_dialog else {
             return;
         };
-        if source == destination {
+        if dialog.pending.is_some() {
             return;
         }
-        if self.state.entries.contains(&destination) {
-            self.set_error(i18n::text("move-entry-destination-exists"));
-            cx.notify();
+        let Ok(destination) =
+            dialog.destination(&self.state.custom_entry_name, &self.state.entries)
+        else {
             return;
-        }
+        };
+        let source = dialog.source.clone();
+        self.state.focus.focus(window);
         let Some(store) = self.state.store.clone() else {
             self.set_error(i18n::text("edit-entry-store-required"));
             cx.notify();
@@ -88,12 +92,9 @@ impl PassApp {
             "status-preparing-entry-move",
             "status-original-stays-until-destination-ready",
         );
-        let pending = PendingMove::start(
-            source.clone(),
-            destination.clone(),
-            status,
-            move |cancel, progress| gpg.move_entry(&store, &source, &destination, cancel, progress),
-        );
+        let pending = PendingMove::start(destination.clone(), status, move |cancel, progress| {
+            gpg.move_entry(&store, &source, &destination, cancel, progress)
+        });
         if let Some(dialog) = &mut self.state.move_dialog {
             dialog.pending = Some(pending);
         }
@@ -101,59 +102,42 @@ impl PassApp {
         cx.notify();
     }
 
+    fn close_move_dialog(&mut self) {
+        self.state.move_dialog = None;
+        self.state.custom_entry_name.zeroize();
+        self.state.custom_entry_name_input.reset();
+    }
+
     pub(super) fn cancel_move_entry(&mut self, cx: &mut Context<Self>) {
-        if self.state.move_dialog.is_none() {
-            return;
-        }
-        let running = self
-            .state
-            .move_dialog
-            .as_ref()
-            .is_some_and(|dialog| dialog.pending.is_some());
-        if running {
-            if let Some(pending) = self
-                .state
-                .move_dialog
-                .as_ref()
-                .and_then(|dialog| dialog.pending.as_ref())
-            {
-                pending.cancellation.cancel();
-            }
+        if let Some(pending) = self.state.pending_move() {
+            // The worker may already have committed the move. Keep polling for its result.
+            pending.cancellation.cancel();
+        } else if self.state.move_dialog.is_some() {
+            self.close_move_dialog();
         } else {
-            self.state.move_dialog = None;
-            self.state.custom_entry_name.zeroize();
-            self.state.custom_entry_name_input.reset();
+            return;
         }
         cx.notify();
     }
 
     pub(super) fn poll_move_entry(&mut self, cx: &mut Context<Self>) {
-        let result = self
-            .state
-            .move_dialog
-            .as_ref()
-            .and_then(|dialog| dialog.pending.as_ref())
-            .and_then(|pending| match pending.receiver.try_recv() {
-                Ok(result) => Some(result),
-                Err(mpsc::TryRecvError::Empty) => None,
-                Err(mpsc::TryRecvError::Disconnected) => Some(Err(Error::MoveIncomplete)),
-            });
-        let Some(result) = result else {
+        let Some(dialog) = &self.state.move_dialog else {
             return;
         };
-        let Some(dialog) = self.state.move_dialog.take() else {
+        let Some(pending) = &dialog.pending else {
             return;
         };
-        let Some(pending) = dialog.pending else {
-            return;
+        let result = match pending.receiver.try_recv() {
+            Ok(result) => result,
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => Err(Error::MoveIncomplete),
         };
-        self.state.custom_entry_name.zeroize();
-        self.state.custom_entry_name_input.reset();
-        let source = pending.source.clone();
-        let destination = pending.destination.clone();
         match result {
             Ok(reencrypted) => {
-                self.state.entries.retain(|entry| entry != &source);
+                let source = &dialog.source;
+                let destination = pending.destination.clone();
+                self.state.entries.retain(|entry| entry != source);
+                self.close_move_dialog();
                 if !self.state.entries.contains(&destination) {
                     self.state.entries.push(destination.clone());
                 }
@@ -182,6 +166,7 @@ impl PassApp {
                 }));
             }
             Err(error) => {
+                self.close_move_dialog();
                 let incomplete = matches!(&error, Error::MoveIncomplete);
                 if incomplete
                     || matches!(
@@ -225,6 +210,16 @@ fn folder_choices(entries: &[Entry]) -> Vec<String> {
     folders
 }
 
-pub(super) fn destination_entry(path: &str) -> Result<Entry, Error> {
-    Entry::from_relative_file(format!("{}.gpg", path.trim()))
+impl MoveDialogState {
+    pub(super) fn destination(&self, path: &str, entries: &[Entry]) -> Result<Entry, &'static str> {
+        let entry = Entry::from_relative_file(format!("{}{ENTRY_SUFFIX}", path.trim()))
+            .map_err(|_| "move-entry-invalid-path")?;
+        if entry == self.source {
+            return Err("move-entry-same-path");
+        }
+        if entries.contains(&entry) {
+            return Err("move-entry-destination-exists");
+        }
+        Ok(entry)
+    }
 }

@@ -10,14 +10,9 @@ impl PassApp {
             return div().into_any_element();
         };
         let input_path = self.state.custom_entry_name.trim();
-        let target = (!input_path.is_empty())
-            .then(|| move_operations::destination_entry(input_path).ok())
-            .flatten();
-        let invalid_target = !input_path.is_empty() && target.is_none();
-        let target_exists = target
-            .as_ref()
-            .is_some_and(|target| self.state.entries.contains(target));
         let moving = dialog.pending.is_some();
+        let destination = (!moving && !input_path.is_empty())
+            .then(|| dialog.destination(input_path, &self.state.entries));
         let mut panel = self
             .state
             .theme
@@ -58,16 +53,13 @@ impl PassApp {
                     )
                     .child(self.move_path_card(
                         i18n::text("move-entry-to"),
-                        target.as_ref().map_or_else(
-                            || {
-                                if input_path.is_empty() {
-                                    i18n::text("move-entry-choose-path")
-                                } else {
-                                    input_path.to_owned()
-                                }
-                            },
-                            |entry| entry.name().to_owned(),
-                        ),
+                        if let Some(pending) = &dialog.pending {
+                            pending.destination.name().to_owned()
+                        } else if input_path.is_empty() {
+                            i18n::text("move-entry-choose-path")
+                        } else {
+                            input_path.to_owned()
+                        },
                     )),
             )
             .child(
@@ -76,100 +68,90 @@ impl PassApp {
                     .line_height(px(18.))
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(i18n::text("move-entry-policy-help")),
-            )
-            .child(
+            );
+        if let Some(pending) = &dialog.pending {
+            let status = pending.progress.snapshot();
+            panel = panel.child(
                 div()
-                    .text_size(px(12.))
-                    .line_height(px(18.))
-                    .text_color(rgb(self.state.theme.colors.muted))
-                    .child(i18n::text("move-entry-path-help")),
-            )
-            .child(
-                self.state
-                    .theme
-                    .label(i18n::text("move-entry-destination-path")),
-            )
-            .child(
-                div()
-                    .w_full()
-                    .debug_selector(|| "move-entry-path-field".to_owned())
-                    .child(self.custom_entry_name_field(window, cx)),
-            )
-            .child(
-                self.state
-                    .theme
-                    .label(i18n::text("move-entry-existing-folders")),
-            )
-            .child(
-                div()
-                    .id("move-folder-list")
-                    .debug_selector(|| "move-folder-list".to_owned())
                     .flex_1()
-                    .min_h_0()
-                    .overflow_hidden()
-                    .border_1()
-                    .border_color(rgb(self.state.theme.colors.border))
-                    .rounded(px(self.state.theme.radii.panel))
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(self.state.theme.label(i18n::text(status.title)))
                     .child(
-                        uniform_list(
-                            "move-folders",
-                            dialog.folders.len(),
-                            cx.processor(|app, range: Range<usize>, _, cx| {
-                                let Some(dialog) = app.state.move_dialog.as_ref() else {
-                                    return Vec::new();
-                                };
-                                range
-                                    .filter_map(|index| dialog.folders.get(index))
-                                    .map(|folder| app.move_folder_row(folder, cx))
-                                    .collect::<Vec<_>>()
-                            }),
-                        )
-                        .track_scroll(dialog.scroll.clone())
-                        .size_full(),
+                        div()
+                            .text_size(px(12.))
+                            .line_height(px(18.))
+                            .text_color(rgb(self.state.theme.colors.muted))
+                            .child(i18n::text(status.detail)),
                     ),
             );
-        if moving {
-            if let Some(pending) = dialog.pending.as_ref() {
-                let status = pending.progress.snapshot();
-                panel = panel.child(
+        } else {
+            panel = panel
+                .child(
                     div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(4.))
-                        .child(self.state.theme.label(i18n::text(status.title)))
+                        .text_size(px(12.))
+                        .line_height(px(18.))
+                        .text_color(rgb(self.state.theme.colors.muted))
+                        .child(i18n::text("move-entry-path-help")),
+                )
+                .child(
+                    self.state
+                        .theme
+                        .label(i18n::text("move-entry-destination-path")),
+                )
+                .child(
+                    div()
+                        .w_full()
+                        .debug_selector(|| "move-entry-path-field".to_owned())
+                        .child(self.custom_entry_name_field(window, cx)),
+                )
+                .child(
+                    self.state
+                        .theme
+                        .label(i18n::text("move-entry-existing-folders")),
+                )
+                .child(
+                    div()
+                        .id("move-folder-list")
+                        .debug_selector(|| "move-folder-list".to_owned())
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_hidden()
+                        .border_1()
+                        .border_color(rgb(self.state.theme.colors.border))
+                        .rounded(px(self.state.theme.radii.panel))
                         .child(
-                            div()
-                                .text_size(px(12.))
-                                .line_height(px(18.))
-                                .text_color(rgb(self.state.theme.colors.muted))
-                                .child(i18n::text(status.detail)),
+                            uniform_list(
+                                "move-folders",
+                                dialog.folders.len(),
+                                cx.processor(|app, range: Range<usize>, _, cx| {
+                                    let Some(dialog) = app.state.move_dialog.as_ref() else {
+                                        return Vec::new();
+                                    };
+                                    range
+                                        .filter_map(|index| dialog.folders.get(index))
+                                        .map(|folder| app.move_folder_row(folder, cx))
+                                        .collect::<Vec<_>>()
+                                }),
+                            )
+                            .track_scroll(dialog.scroll.clone())
+                            .size_full(),
                         ),
                 );
+            if let Some(Err(reason)) = destination {
+                let colors = &self.state.theme.colors;
+                panel = panel.child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(rgb(if reason == "move-entry-same-path" {
+                            colors.muted
+                        } else {
+                            colors.danger
+                        }))
+                        .child(i18n::text(reason)),
+                );
             }
-        } else if target
-            .as_ref()
-            .is_some_and(|entry| entry.relative_file() == dialog.source.relative_file())
-        {
-            panel = panel.child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(rgb(self.state.theme.colors.muted))
-                    .child(i18n::text("move-entry-same-path")),
-            );
-        } else if invalid_target {
-            panel = panel.child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(rgb(self.state.theme.colors.danger))
-                    .child(i18n::text("move-entry-invalid-path")),
-            );
-        } else if target_exists {
-            panel = panel.child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(rgb(self.state.theme.colors.danger))
-                    .child(i18n::text("move-entry-destination-exists")),
-            );
         }
 
         let mut actions = div()
@@ -177,11 +159,7 @@ impl PassApp {
             .justify_end()
             .gap(px(10.))
             .debug_selector(|| "move-entry-actions".to_owned());
-        if !moving
-            && target.is_some()
-            && !target_exists
-            && target.as_ref().is_some_and(|entry| entry != &dialog.source)
-        {
+        if matches!(destination, Some(Ok(_))) {
             actions = actions.child(
                 self.state
                     .theme
@@ -240,12 +218,9 @@ impl PassApp {
 
     fn move_folder_row(&self, path: &str, cx: &mut Context<Self>) -> gpui::AnyElement {
         let folder = path.to_owned();
-        let selected = self
-            .state
-            .move_dialog
-            .as_ref()
-            .and_then(|dialog| dialog.selected_folder.as_deref())
-            == Some(path);
+        let input = self.state.custom_entry_name.trim();
+        let selected =
+            !input.is_empty() && input.rsplit_once('/').map_or("", |(folder, _)| folder) == path;
         let depth = if path.is_empty() {
             0
         } else {
