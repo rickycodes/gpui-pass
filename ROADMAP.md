@@ -30,6 +30,7 @@ Implemented:
   completes; the composer stays open for the next entry.
 - Edit and delete individual entries. The editor is bounded and preserves supported text exactly. Revision checks, explicit conflict choices, and a per-entry lock protect app writes; other store writers do not participate in that lock and may still race the final check and rename.
 - Move or rename an entry by choosing an existing folder or entering a relative destination path; create missing folders as needed. Preserve ciphertext when recipient IDs match; otherwise decrypt and re-encrypt for the destination before removing the source. If the source revision changes during re-encryption, retain both copies for recovery.
+- Duplicate an entry without overwriting the destination or removing the original. Copy ciphertext for matching recipients and re-encrypt for different recipients.
 - Use the existing GnuPG agent and card flow, show operation feedback in a shared notification bar, and report card status. YubiKey model and verification support are available where dependencies and hardware permit.
 - Load the English source catalog from Fluent. Completing string migration and adding other languages remain post-v1 work.
 - Share titlebar and window-control construction across the main and create
@@ -77,12 +78,9 @@ These are future improvements, not commitments or release blockers.
 
 ### Next priorities
 
-1. Add **Duplicate entry**. Reuse the move workflow's destination picker and
-   recipient checks, but always keep the source. Preserve ciphertext when
-   recipients match; otherwise re-encrypt for the destination.
-2. Improve search across collapsed folders, starting with full-path matching
+1. Improve search across collapsed folders, starting with full-path matching
    and inline match highlighting. Evaluate fuzzy matching separately.
-3. Add expand/collapse all and breadcrumbs for deeply nested folders.
+2. Add expand/collapse all and breadcrumbs for deeply nested folders.
 
 ### GnuPG smart-card reliability and coexistence
 

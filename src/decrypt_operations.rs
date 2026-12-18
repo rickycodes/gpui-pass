@@ -48,11 +48,11 @@ impl Gpg {
         Ok((secret, revision))
     }
 
-    /// Move an entry without decrypting when both folders use the same recipients.
-    /// A recipient change is handled by encrypting the destination before removing the source.
+    /// Move or duplicate an entry, never replacing an existing destination.
     /// Returns whether the destination was re-encrypted for a different recipient set.
-    pub fn move_entry(
+    pub fn transfer_entry(
         &self,
+        kind: EntryTransfer,
         store: &Store,
         source: &Entry,
         destination: &Entry,
@@ -70,7 +70,34 @@ impl Gpg {
             let revision = store.entry_revision(source)?;
             let source_policy = self.recipient_policy(store, source)?;
             let destination_policy = self.recipient_policy(store, destination)?;
-            if same_recipient_set(&source_policy.recipients, &destination_policy.recipients) {
+            let matching =
+                same_recipient_set(&source_policy.recipients, &destination_policy.recipients);
+            let validate_copy = || {
+                store.check_revision(source, &revision)?;
+                if store.recipients_for_entry(source)? != source_policy {
+                    return Err(Error::RecipientPolicyChanged);
+                }
+                if cancel.is_cancelled() {
+                    return Err(Error::Cancelled);
+                }
+                Ok(())
+            };
+            if matching {
+                if kind == EntryTransfer::Duplicate {
+                    let file = store.open_entry(source)?;
+                    if EntryRevision::from_file(&file)? != revision {
+                        return Err(Error::EntryConflict);
+                    }
+                    let len = file.metadata()?.len();
+                    store.write_entry(
+                        destination,
+                        None,
+                        &destination_policy,
+                        file.take(len),
+                        validate_copy,
+                    )?;
+                    return Ok(false);
+                }
                 store.move_entry_if_unchanged(
                     source,
                     destination,
@@ -102,6 +129,16 @@ impl Gpg {
             if cancel.is_cancelled() {
                 return Err(Error::Cancelled);
             }
+            if kind == EntryTransfer::Duplicate {
+                store.write_entry(
+                    destination,
+                    None,
+                    &destination_policy,
+                    ciphertext.as_slice(),
+                    validate_copy,
+                )?;
+                return Ok(true);
+            }
             store.create_entry(destination, &ciphertext, &destination_policy)?;
             store
                 .remove_entry_if_unchanged(source, &revision)
@@ -111,7 +148,7 @@ impl Gpg {
         }
         #[cfg(not(unix))]
         {
-            let _ = (store, source, destination, cancel, progress);
+            let _ = (kind, store, source, destination, cancel, progress);
             Err(Error::UnsupportedPlatform)
         }
     }

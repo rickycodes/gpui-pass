@@ -59,7 +59,7 @@ impl Store {
         ciphertext: &[u8],
         policy: &RecipientPolicy,
     ) -> Result<(), Error> {
-        self.write_entry(entry, ciphertext, None, policy)
+        self.write_entry(entry, None, policy, ciphertext, || Ok(()))
     }
 
     /// Atomically replace an existing encrypted entry within the pinned store.
@@ -71,7 +71,7 @@ impl Store {
         policy: &RecipientPolicy,
     ) -> Result<(), Error> {
         self.check_revision(entry, expected)?;
-        self.write_entry(entry, ciphertext, Some(expected), policy)
+        self.write_entry(entry, Some(expected), policy, ciphertext, || Ok(()))
     }
 
     pub fn entry_revision(&self, entry: &Entry) -> Result<EntryRevision, Error> {
@@ -145,9 +145,10 @@ impl Store {
     pub(crate) fn write_entry(
         &self,
         entry: &Entry,
-        ciphertext: &[u8],
         expected: Option<&EntryRevision>,
         policy: &RecipientPolicy,
+        mut ciphertext: impl Read,
+        before_publish: impl FnOnce() -> Result<(), Error>,
     ) -> Result<(), Error> {
         #[cfg(unix)]
         {
@@ -193,16 +194,11 @@ impl Store {
             );
             let write_result = (|| {
                 let mut file = file;
-                file.write_all(ciphertext)?;
+                std::io::copy(&mut ciphertext, &mut file)?;
                 file.sync_all()?;
-                let current_policy = self.recipients_for_entry(entry).map_err(|error| {
-                    std::io::Error::new(std::io::ErrorKind::InvalidData, error.to_string())
-                })?;
-                if current_policy != *policy {
-                    return Err(std::io::Error::new(
-                        std::io::ErrorKind::InvalidData,
-                        "recipient policy changed",
-                    ));
+                before_publish()?;
+                if self.recipients_for_entry(entry).as_ref().ok() != Some(policy) {
+                    return Err(Error::RecipientPolicyChanged);
                 }
                 if let Some(expected) = expected {
                     // Check the current destination after taking the process
@@ -211,47 +207,38 @@ impl Store {
                         openat(parent, file_name, READ_FILE_FLAGS, Mode::empty())
                             .map_err(std::io::Error::from)?,
                     );
-                    if EntryRevision::from_file(&destination)
-                        .map_err(|_| std::io::Error::other("entry conflict"))?
-                        != *expected
-                    {
-                        return Err(std::io::Error::new(
-                            std::io::ErrorKind::AlreadyExists,
-                            "entry conflict",
-                        ));
+                    if EntryRevision::from_file(&destination)? != *expected {
+                        return Err(Error::EntryConflict);
                     }
                     renameat(parent, temporary_os, parent, file_name)
                         .map_err(std::io::Error::from)?;
                 } else {
-                    linkat(parent, temporary_os, parent, file_name, AtFlags::empty())
-                        .map_err(std::io::Error::from)?;
+                    linkat(parent, temporary_os, parent, file_name, AtFlags::empty()).map_err(
+                        |error| {
+                            if error == rustix::io::Errno::EXIST {
+                                Error::EntryAlreadyExists
+                            } else {
+                                Error::Io(error.into())
+                            }
+                        },
+                    )?;
                 }
                 if expected.is_none() {
                     unlinkat(parent, temporary_os, AtFlags::empty())
                         .map_err(std::io::Error::from)?;
                 }
                 parent.sync_all()?;
-                Ok::<(), std::io::Error>(())
+                Ok::<(), Error>(())
             })();
             if let Err(error) = write_result {
                 let _ = unlinkat(parent, temporary_os, AtFlags::empty());
-                if error.kind() == std::io::ErrorKind::AlreadyExists {
-                    return Err(if expected.is_some() {
-                        Error::EntryConflict
-                    } else {
-                        Error::EntryAlreadyExists
-                    });
-                }
-                if error.kind() == std::io::ErrorKind::InvalidData {
-                    return Err(Error::RecipientPolicyChanged);
-                }
-                return Err(Error::Io(error));
+                return Err(error);
             }
             Ok(())
         }
         #[cfg(not(unix))]
         {
-            let _ = (entry, ciphertext, expected);
+            let _ = (entry, expected, policy, ciphertext, before_publish);
             Err(Error::UnsupportedPlatform)
         }
     }

@@ -101,15 +101,17 @@ impl PassApp {
             .flex()
             .items_center()
             .gap(px(8.))
-            .when(self.can_move_entry(), |row| {
-                row.child(
+            .when(self.can_transfer_entry(), |row| {
+                let action = |id: &'static str, kind| {
                     theme
-                        .button("move-entry", i18n::text("move-entry"), false)
-                        .debug_selector(|| "move-entry".to_owned())
-                        .on_click(
-                            cx.listener(|app, _, window, cx| app.request_move_entry(window, cx)),
-                        ),
-                )
+                        .button(id, i18n::text(id), false)
+                        .debug_selector(move || id.to_owned())
+                        .on_click(cx.listener(move |app, _, window, cx| {
+                            app.request_transfer(kind, window, cx)
+                        }))
+                };
+                row.child(action("move-entry", EntryTransfer::Move))
+                    .child(action("duplicate-entry", EntryTransfer::Duplicate))
             })
             .child(
                 theme

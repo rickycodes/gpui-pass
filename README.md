@@ -82,6 +82,7 @@ On Linux the folder picker tries the desktop portal and falls back to `zenity`. 
 - **Copy** the complete entry, including notes, with `Ctrl+Shift+C` without revealing it. The previous clipboard item is restored after 45 seconds by default unless you've copied something else in the meantime.
 - **Create and edit** entries with manual text, a pass-compatible random password, or a memorable phrase. Replacing or deleting an entry requires confirmation.
 - **Move or rename** an entry by choosing an existing folder or entering a relative destination path. Choosing a folder keeps any new name you typed. Missing folders are created. Matching recipient sets preserve ciphertext; different recipients trigger GnuPG re-encryption before the original is removed. If the source changes during re-encryption, both copies are retained for recovery.
+- **Duplicate** creates an independent copy and selects it in the sidebar. Choose a different folder or enter a new name. The original stays in place and existing entries are never overwritten. Matching recipients require no unlock; different recipients may prompt for a PIN or touch to re-encrypt the copy.
 
 <details>
 <summary><strong>More screenshots</strong></summary>

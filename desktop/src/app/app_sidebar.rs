@@ -67,7 +67,7 @@ impl PassApp {
         )
     }
 
-    fn add_folder_paths(folder: &str, folders: &mut HashSet<String>) {
+    pub(crate) fn add_folder_paths(folder: &str, folders: &mut HashSet<String>) {
         let mut path = String::new();
         for part in folder.split('/').filter(|part| !part.is_empty()) {
             if !path.is_empty() {

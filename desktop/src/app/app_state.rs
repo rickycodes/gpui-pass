@@ -50,6 +50,7 @@ pub(super) enum PendingConfirmation {
 }
 
 pub(super) struct MoveDialogState {
+    pub(super) kind: EntryTransfer,
     pub(super) source: Entry,
     pub(super) folders: Vec<String>,
     pub(super) scroll: UniformListScrollHandle,
@@ -57,8 +58,9 @@ pub(super) struct MoveDialogState {
 }
 
 impl MoveDialogState {
-    pub(super) fn new(source: Entry, folders: Vec<String>) -> Self {
+    pub(super) fn new(kind: EntryTransfer, source: Entry, folders: Vec<String>) -> Self {
         Self {
+            kind,
             source,
             folders,
             scroll: UniformListScrollHandle::new(),

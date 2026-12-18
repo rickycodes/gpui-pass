@@ -1,6 +1,7 @@
 //! Run through scripts/test-pass-compat.sh to create isolated disposable keys and stores.
 use gpui_pass_core::{
-    Cancellation, Entry, GeneratorOptions, Gpg, OperationProgress, OperationStatus, Secret, Store,
+    Cancellation, Entry, EntryTransfer, GeneratorOptions, Gpg, OperationProgress, OperationStatus,
+    Secret, Store,
 };
 use std::{env, fs};
 use zeroize::Zeroizing;
@@ -46,6 +47,35 @@ fn roundtrips_a_real_pass_store_without_changing_existing_entries() {
     let generated = Entry::from_relative_file("generated/roundtrip.gpg").unwrap();
     let cancel = Cancellation::default();
     let progress = OperationProgress::new(OperationStatus::working("Fixture", "Disposable store"));
+    let source = Entry::from_relative_file("personal/email.gpg").unwrap();
+    for (path, reencrypt) in [("personal/copy.gpg", false), ("work/copy.gpg", true)] {
+        let copy = Entry::from_relative_file(path).unwrap();
+        assert_eq!(
+            gpg.transfer_entry(
+                EntryTransfer::Duplicate,
+                &store,
+                &source,
+                &copy,
+                &cancel,
+                &progress
+            )
+            .unwrap(),
+            reencrypt
+        );
+        assert_eq!(
+            fs::read(store.root().join(path)).unwrap() != before_root,
+            reencrypt
+        );
+        assert_eq!(
+            gpg.decrypt(&store, &copy, &cancel).unwrap().expose(),
+            "fixture-root-secret\nusername: person@example.test\n\nPreserve multiline notes.\n"
+        );
+        store.remove_entry(&copy).unwrap();
+        assert_eq!(
+            fs::read(store.root().join(source.relative_file())).unwrap(),
+            before_root
+        );
+    }
     let password = gpg
         .generate_entry(
             &store,

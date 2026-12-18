@@ -779,3 +779,59 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
     visual.run_until_parked();
     assert!(visual.debug_bounds("move-entry").is_some());
 }
+
+#[cfg(test)]
+#[gpui::test]
+fn duplicate_preserves_source_and_selects_the_copy(cx: &mut gpui::TestAppContext) {
+    let (window, directory) = open_test_store(cx);
+    std::fs::write(directory.path().join(".gpg-id"), "recipient\n").unwrap();
+    window
+        .update(cx, |app, _, _| {
+            app.state.gpg = PathBuf::from("/usr/bin/false")
+        })
+        .unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    let button = visual.debug_bounds("duplicate-entry").unwrap();
+    visual.simulate_click(button.center(), gpui::Modifiers::default());
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("confirm-move-entry").is_none());
+    let folder = visual.debug_bounds("move-folder-personal").unwrap();
+    visual.simulate_click(folder.center(), gpui::Modifiers::default());
+    visual.run_until_parked();
+    let confirm = visual.debug_bounds("confirm-move-entry").unwrap();
+    visual.simulate_click(confirm.center(), gpui::Modifiers::default());
+    window
+        .update(cx, |app, _, cx| {
+            let result = app
+                .state
+                .pending_move()
+                .unwrap()
+                .receiver
+                .recv_timeout(Duration::from_secs(3))
+                .unwrap();
+            app.finish_transfer(result, cx);
+            let state = &app.state;
+            assert_eq!(
+                state.session.selected().unwrap().name(),
+                "personal/top-level"
+            );
+            assert!(
+                state
+                    .entries
+                    .iter()
+                    .any(|entry| entry.name() == "top-level")
+            );
+            assert!(
+                matches!(state.sidebar_rows[state.sidebar_cursor], SidebarRow::Entry {index, ..}
+            if state.entries[index].name() == "personal/top-level")
+            );
+        })
+        .unwrap();
+    for path in ["top-level.gpg", "personal/top-level.gpg"] {
+        assert_eq!(
+            std::fs::read(directory.path().join(path)).unwrap(),
+            b"ciphertext"
+        );
+    }
+}

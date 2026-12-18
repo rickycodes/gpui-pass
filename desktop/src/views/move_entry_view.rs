@@ -13,6 +13,18 @@ impl PassApp {
         let moving = dialog.pending.is_some();
         let destination = (!moving && !input_path.is_empty())
             .then(|| dialog.destination(input_path, &self.state.entries));
+        let (title, help, confirm) = match dialog.kind {
+            EntryTransfer::Move => (
+                "move-entry-title",
+                "move-entry-policy-help",
+                "move-entry-confirm",
+            ),
+            EntryTransfer::Duplicate => (
+                "duplicate-entry-title",
+                "duplicate-entry-policy-help",
+                "duplicate-entry-title",
+            ),
+        };
         let mut panel = self
             .state
             .theme
@@ -29,7 +41,7 @@ impl PassApp {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(self.state.theme.panel_title(i18n::text("move-entry-title")))
+                    .child(self.state.theme.panel_title(i18n::text(title)))
                     .child(
                         self.state
                             .theme
@@ -67,7 +79,7 @@ impl PassApp {
                     .text_size(px(12.))
                     .line_height(px(18.))
                     .text_color(rgb(self.state.theme.colors.muted))
-                    .child(i18n::text("move-entry-policy-help")),
+                    .child(i18n::text(help)),
             );
         if let Some(pending) = &dialog.pending {
             let status = pending.progress.snapshot();
@@ -163,7 +175,7 @@ impl PassApp {
             actions = actions.child(
                 self.state
                     .theme
-                    .button("confirm-move-entry", i18n::text("move-entry-confirm"), true)
+                    .button("confirm-move-entry", i18n::text(confirm), true)
                     .debug_selector(|| "confirm-move-entry".to_owned())
                     .on_click(cx.listener(|app, _, window, cx| app.confirm_move_entry(window, cx))),
             );

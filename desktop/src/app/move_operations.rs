@@ -1,7 +1,7 @@
 use super::*;
 
 impl PassApp {
-    pub(super) fn can_move_entry(&self) -> bool {
+    pub(super) fn can_transfer_entry(&self) -> bool {
         !self.state.demo
             && self.state.store.is_some()
             && self.state.saving.is_none()
@@ -12,8 +12,13 @@ impl PassApp {
             && self.state.copy_pending.is_none()
     }
 
-    pub(super) fn request_move_entry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.can_move_entry() {
+    pub(super) fn request_transfer(
+        &mut self,
+        kind: EntryTransfer,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.can_transfer_entry() {
             return;
         }
         let Some(source) = self.state.session.selected().cloned() else {
@@ -28,6 +33,7 @@ impl PassApp {
             .custom_entry_name_input
             .select_all(self.state.custom_entry_name.len());
         self.state.move_dialog = Some(MoveDialogState::new(
+            kind,
             source,
             folder_choices(&self.state.entries),
         ));
@@ -76,6 +82,7 @@ impl PassApp {
             return;
         };
         let source = dialog.source.clone();
+        let kind = dialog.kind;
         self.state.focus.focus(window);
         let Some(store) = self.state.store.clone() else {
             self.set_error(i18n::text("edit-entry-store-required"));
@@ -91,12 +98,18 @@ impl PassApp {
             }
         };
         self.invalidate_store_change_scan();
-        let status = OperationStatus::working(
-            "status-preparing-entry-move",
-            "status-original-stays-until-destination-ready",
-        );
+        let status = match kind {
+            EntryTransfer::Move => OperationStatus::working(
+                "status-preparing-entry-move",
+                "status-original-stays-until-destination-ready",
+            ),
+            EntryTransfer::Duplicate => OperationStatus::working(
+                "status-preparing-entry-duplicate",
+                "status-original-unchanged",
+            ),
+        };
         let pending = PendingMove::start(destination.clone(), status, move |cancel, progress| {
-            gpg.move_entry(&store, &source, &destination, cancel, progress)
+            gpg.transfer_entry(kind, &store, &source, &destination, cancel, progress)
         });
         if let Some(dialog) = &mut self.state.move_dialog {
             dialog.pending = Some(pending);
@@ -113,7 +126,7 @@ impl PassApp {
 
     pub(super) fn cancel_move_entry(&mut self, cx: &mut Context<Self>) {
         if let Some(pending) = self.state.pending_move() {
-            // The worker may already have committed the move. Keep polling for its result.
+            // The worker may already have published the destination. Keep polling.
             pending.cancellation.cancel();
         } else if self.state.move_dialog.is_some() {
             self.close_move_dialog();
@@ -124,10 +137,7 @@ impl PassApp {
     }
 
     pub(super) fn poll_move_entry(&mut self, cx: &mut Context<Self>) {
-        let Some(dialog) = &self.state.move_dialog else {
-            return;
-        };
-        let Some(pending) = &dialog.pending else {
+        let Some(pending) = self.state.pending_move() else {
             return;
         };
         let result = match pending.receiver.try_recv() {
@@ -135,11 +145,26 @@ impl PassApp {
             Err(mpsc::TryRecvError::Empty) => return,
             Err(mpsc::TryRecvError::Disconnected) => Err(Error::MoveIncomplete),
         };
+        self.finish_transfer(result, cx);
+    }
+
+    pub(super) fn finish_transfer(&mut self, result: MoveResult, cx: &mut Context<Self>) {
+        let Some(MoveDialogState {
+            kind,
+            source,
+            pending: Some(pending),
+            ..
+        }) = &self.state.move_dialog
+        else {
+            return;
+        };
+        let kind = *kind;
         match result {
             Ok(reencrypted) => {
-                let source = &dialog.source;
+                if kind == EntryTransfer::Move {
+                    self.state.entries.retain(|entry| entry != source);
+                }
                 let destination = pending.destination.clone();
-                self.state.entries.retain(|entry| entry != source);
                 self.close_move_dialog();
                 if !self.state.entries.contains(&destination) {
                     self.state.entries.push(destination.clone());
@@ -150,22 +175,24 @@ impl PassApp {
                 self.state.query.clear();
                 self.state.selection = 0..0;
                 self.state.marked = None;
-                let mut prefix = String::new();
-                for component in destination.folder().split('/') {
-                    if !component.is_empty() {
-                        if !prefix.is_empty() {
-                            prefix.push('/');
-                        }
-                        prefix.push_str(component);
-                        self.state.expanded_folders.insert(prefix.clone());
-                    }
-                }
+                Self::add_folder_paths(destination.folder(), &mut self.state.expanded_folders);
                 self.filter(cx);
-                self.state.session.select(Some(destination));
-                self.set_message(i18n::text(if reencrypted {
-                    "move-entry-reencrypted"
-                } else {
-                    "move-entry-complete"
+                if let Some(index) = self
+                    .state
+                    .entries
+                    .iter()
+                    .position(|entry| *entry == destination)
+                {
+                    self.choose(index, cx);
+                    self.state
+                        .list_scroll
+                        .scroll_to_item(self.state.sidebar_cursor, ScrollStrategy::Center);
+                }
+                self.set_message(i18n::text(match (kind, reencrypted) {
+                    (EntryTransfer::Move, false) => "move-entry-complete",
+                    (EntryTransfer::Move, true) => "move-entry-reencrypted",
+                    (EntryTransfer::Duplicate, false) => "duplicate-entry-complete",
+                    (EntryTransfer::Duplicate, true) => "duplicate-entry-reencrypted",
                 }));
             }
             Err(error) => {
@@ -182,8 +209,8 @@ impl PassApp {
                 {
                     self.refresh(cx);
                 }
-                self.set_error(if incomplete {
-                    i18n::text("move-entry-incomplete")
+                self.set_error(if incomplete && kind == EntryTransfer::Duplicate {
+                    i18n::text("duplicate-entry-incomplete")
                 } else {
                     i18n::core_error(&error)
                 });
@@ -196,17 +223,7 @@ impl PassApp {
 fn folder_choices(entries: &[Entry]) -> Vec<String> {
     let mut folders = HashSet::from([String::new()]);
     for entry in entries {
-        let mut path = String::new();
-        for component in entry.folder().split('/') {
-            if component.is_empty() {
-                continue;
-            }
-            if !path.is_empty() {
-                path.push('/');
-            }
-            path.push_str(component);
-            folders.insert(path.clone());
-        }
+        PassApp::add_folder_paths(entry.folder(), &mut folders);
     }
     let mut folders = folders.into_iter().collect::<Vec<_>>();
     folders.sort_by_cached_key(|folder| (folder.to_lowercase(), folder.clone()));

@@ -10,7 +10,7 @@ mod secret;
 mod session;
 mod store;
 
-pub use decrypt::{Cancellation, Gpg};
+pub use decrypt::{Cancellation, EntryTransfer, Gpg};
 pub use generator::{
     GeneratorOptions, MAX_MEMORABLE_WORDS, MIN_MEMORABLE_WORDS, generate_memorable_password,
     generate_pass_default_password,

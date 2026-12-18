@@ -228,7 +228,8 @@ fn move_defers_card_probes_but_not_usb_removal(cx: &mut gpui::TestAppContext) {
     window
         .update(cx, |app, _, cx| {
             let source = app.state.entries[0].clone();
-            let mut dialog = MoveDialogState::new(source, vec!["other".into()]);
+            let mut dialog =
+                MoveDialogState::new(EntryTransfer::Move, source, vec!["other".into()]);
             let (sender, receiver) = mpsc::sync_channel(1);
             dialog.pending = Some(PendingMove {
                 destination: Entry::from_relative_file("target.gpg").unwrap(),

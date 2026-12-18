@@ -124,8 +124,8 @@ use gpui::{
     div, img, prelude::*, px, rgb, size, uniform_list,
 };
 use gpui_pass_core::{
-    Cancellation, CardEvent, CardObservation, ENTRY_SUFFIX, Entry, EntryRevision, Error,
-    GeneratorOptions, Gpg, MAX_MEMORABLE_WORDS, MIN_MEMORABLE_WORDS, OperationProgress,
+    Cancellation, CardEvent, CardObservation, ENTRY_SUFFIX, Entry, EntryRevision, EntryTransfer,
+    Error, GeneratorOptions, Gpg, MAX_MEMORABLE_WORDS, MIN_MEMORABLE_WORDS, OperationProgress,
     OperationStatus, RevealRequest, Secret, Session, Store, configured_signing_keys,
     generate_memorable_password, generate_pass_default_password, harden_process,
 };
