@@ -75,33 +75,54 @@ a claim of coverage across all distributions or devices.
 
 These are future improvements, not commitments or release blockers.
 
-### Code quality and maintainability
+### Next priorities
 
-The earlier splits reduced several large modules, but these Rust files still
-exceed 300 lines. Split only where a cohesive responsibility boundary improves
-readability; 300 lines is a guideline, not a target that justifies fragmentation.
+1. Distinguish USB presence from GnuPG readiness on the card status screen.
+2. Add **Duplicate entry**. Reuse the move workflow's destination picker and
+   recipient checks, but always keep the source. Preserve ciphertext when
+   recipients match; otherwise re-encrypt for the destination.
+3. Improve search across collapsed folders, starting with full-path matching
+   and inline match highlighting. Evaluate fuzzy matching separately.
+4. Add expand/collapse all and breadcrumbs for deeply nested folders.
 
-- `src/decrypt.rs`
-- `desktop/src/app/entry_operations.rs`
-- `desktop/src/input/text_input_views.rs`
-- `desktop/src/views/card_status_view.rs`
-- `desktop/src/lib.rs`
-- `desktop/src/views/entry_detail_view.rs`
-- `desktop/src/ui/sidebar_scroll.rs`
-
-### GnuPG smart-card coexistence
+### GnuPG smart-card reliability and coexistence
 
 On Linux, the app uses udev/USB presence for YubiKey hotplug and does not start
-the persistent GnuPG `SCD DEVINFO --watch` process. It retains a bounded
-one-shot `--card-status all` check at startup and when a YubiKey appears.
+the persistent GnuPG `SCD DEVINFO --watch` process. It runs a bounded
+`--card-status all` probe at startup and when a YubiKey appears. If USB still
+sees the key but GnuPG returns no details, the app keeps retrying, backing
+off to one probe every three seconds.
 Generic CCID-reader card insertion/removal is not observed live, so its
 displayed status can remain stale until the next check. This trades live
 generic-reader status for reduced contention with external GnuPG operations.
 
-The code change is in place; maintainer validation remains:
+In one observed session, USB detected the key at startup but GnuPG returned
+no output for over 30 seconds. The screen stayed on “Loading card details”
+until the key was reinserted. The cause is unknown.
 
+- After repeated misses, show that USB detected the key but GnuPG has not
+  supplied card details. Suggest checking `gpg --card-status` and clear the
+  warning automatically on recovery or removal.
+- Show available USB and YubiKey model information without waiting for GnuPG
+  where possible. Keep hardware verification distinct from GnuPG readiness.
+- Distinguish empty output, command failure, and timeout in diagnostics
+  without logging raw output or device identifiers. Never restart the user's
+  `gpg-agent` or `scdaemon` automatically.
+- Test prolonged misses, recovery without reinsertion, and removal while a
+  retry is pending.
 - Verify coexistence with Git signing, including repeated insert/remove and
   concurrent app/external GnuPG workflows.
+
+### Code quality and maintainability
+
+The entry operations, text input, entry detail, sidebar scroll, app state,
+and card status view cleanups are complete. Treat 300 lines as a guideline;
+keep inline tests with their implementation when that makes them easier to follow.
+
+- Separate USB events, probe results, and retry scheduling in
+  `desktop/src/security/card_presence.rs` before changing retry behavior.
+- Review `src/decrypt.rs` and `desktop/src/lib.rs` for responsibilities that
+  can move into existing modules.
 
 ### YubiKey setup and store migration
 
@@ -157,16 +178,9 @@ The initial format is intentionally not a complete clone of a `pass` store.
   exclusion, partial failures, existing destinations, optional key/ownertrust
   components, and round-trip preservation.
 
-
 ### Additional after-v1 follow-ups
 
-- Duplicate entries with recipient-policy-aware encryption.
 - Complete the Fluent migration and add maintained translations.
-- Folder navigation refinements such as expand/collapse all and
-  breadcrumbs for deeply nested paths.
-- Search refinements such as fuzzy matching, full-path matching, and
-  inline match highlighting while preserving global search across collapsed
-  folders.
 - Generator profiles by folder and named store profiles.
 - Credential rotation sessions, hand-typing view, quick-copy fields, and local TOTP.
 - Export a single entry to another recipient and local links that open a selected entry.
