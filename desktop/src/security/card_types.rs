@@ -14,8 +14,9 @@ pub(crate) enum CardOperation {
     SaveGenerated,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum CardConnection {
+    #[default]
     Checking,
     Connected,
     NotDetected,
@@ -91,4 +92,60 @@ pub(crate) enum ParsedCardStatus {
     Detected(CardDetails),
     NotDetected,
     Unrecognized,
+}
+
+#[derive(Default)]
+pub(crate) struct GpgCardWatcherState {
+    pub(crate) watcher: Option<CardWatcher>,
+    pub(crate) supported: Option<bool>,
+    pub(crate) retry_at: Option<Instant>,
+}
+
+#[derive(Default)]
+pub(crate) struct YubiKeyUsbWatcherState {
+    pub(crate) watcher: Option<UsbCardWatcher>,
+    pub(crate) retry_at: Option<Instant>,
+    pub(crate) present: Option<bool>,
+    pub(crate) last_scan: Option<Instant>,
+}
+
+#[derive(Default)]
+pub(crate) struct GpgCardProbeState {
+    pub(crate) check: Option<CardProbe<CardProbeResult>>,
+    pub(crate) last_checked: Option<Instant>,
+    pub(crate) retry_at: Option<Instant>,
+    pub(crate) detail_retry_at: Option<Instant>,
+    pub(crate) refresh_pending: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct YubiKeyInfoProbeState {
+    pub(crate) check: Option<CardProbe<YubiKeyInfo>>,
+}
+
+#[derive(Default)]
+pub(crate) struct CardProbeState {
+    pub(crate) gpg: GpgCardProbeState,
+    pub(crate) yubikey: YubiKeyInfoProbeState,
+    pub(crate) polling_paused: bool,
+}
+
+impl CardProbeState {
+    pub(crate) fn running(&self) -> bool {
+        self.gpg.check.is_some() || self.yubikey.check.is_some()
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct CardStatusState {
+    pub(crate) history: VecDeque<CardRecord>,
+    pub(crate) last_observation: Option<Instant>,
+    pub(crate) connection: CardConnection,
+    pub(crate) details: Option<CardDetails>,
+}
+
+#[derive(Default)]
+pub(crate) struct YubiKeyStatusState {
+    pub(crate) info: Option<YubiKeyInfo>,
+    pub(crate) usb_reader: Option<UsbReaderDetails>,
 }

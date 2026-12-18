@@ -1,4 +1,5 @@
 use super::*;
+use crate::text_input_state::TextInputState;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum SidebarRow {
@@ -14,37 +15,6 @@ pub(super) enum SidebarRow {
 }
 
 #[derive(Default)]
-pub(super) struct TextInputState {
-    pub(super) selection: Range<usize>,
-    pub(super) anchor: Option<usize>,
-    pub(super) cursor: usize,
-    pub(super) marked: Option<Range<usize>>,
-    pub(super) bounds: Option<Bounds<gpui::Pixels>>,
-}
-
-impl TextInputState {
-    pub(super) fn reset(&mut self) {
-        *self = Self::default();
-    }
-
-    pub(super) fn select_all(&mut self, len: usize) {
-        self.selection = 0..len;
-        self.anchor = Some(0);
-        self.cursor = len;
-    }
-
-    pub(super) fn set_cursor(&mut self, byte: usize) {
-        self.selection = byte..byte;
-        self.anchor = None;
-        self.cursor = byte;
-    }
-
-    pub(super) fn move_to_end(&mut self, len: usize) {
-        self.set_cursor(len);
-        self.marked = None;
-        self.bounds = None;
-    }
-}
 pub(super) struct OnboardingState {
     pub(super) path: PathBuf,
     pub(super) preview: bool,
@@ -62,12 +32,7 @@ impl OnboardingState {
         Self {
             path,
             preview,
-            pending: None,
-            recipient_pending: None,
-            recipient_choices: Vec::new(),
-            recipient_picker_open: false,
-            recipient_picker_bounds: None,
-            recipient_edited: false,
+            ..Self::default()
         }
     }
 }
@@ -83,6 +48,7 @@ pub(super) enum PendingConfirmation {
     Delete(Entry),
     Overwrite(OverwriteConfirmation),
 }
+
 pub(super) struct MoveDialogState {
     pub(super) source: Entry,
     pub(super) folders: Vec<String>,
@@ -100,21 +66,12 @@ impl MoveDialogState {
         }
     }
 }
+
 pub(crate) struct StoreChangeSnapshot {
     pub(crate) entries: Vec<Entry>,
     pub(crate) selected_revision: Option<(Entry, Option<EntryRevision>)>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum NotificationKind {
-    Info,
-    Error,
-}
-pub(super) struct TransientNotification {
-    pub(super) message: String,
-    pub(super) kind: NotificationKind,
-    pub(super) expires_at: Instant,
-}
 pub(crate) struct StoreChangeWatcher {
     pub(crate) _watcher: notify::RecommendedWatcher,
     pub(crate) events: Receiver<()>,
@@ -141,70 +98,16 @@ impl StoreChangeState {
     }
 }
 
-#[derive(Default)]
-pub(super) struct GpgCardWatcherState {
-    pub(super) watcher: Option<CardWatcher>,
-    pub(super) supported: Option<bool>,
-    pub(super) retry_at: Option<Instant>,
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum NotificationKind {
+    Info,
+    Error,
 }
 
-#[derive(Default)]
-pub(super) struct YubiKeyUsbWatcherState {
-    pub(super) watcher: Option<UsbCardWatcher>,
-    pub(super) retry_at: Option<Instant>,
-    pub(super) present: Option<bool>,
-    pub(super) last_scan: Option<Instant>,
-}
-
-#[derive(Default)]
-pub(super) struct GpgCardProbeState {
-    pub(super) check: Option<CardProbe<CardProbeResult>>,
-    pub(super) last_checked: Option<Instant>,
-    pub(super) retry_at: Option<Instant>,
-    pub(super) detail_retry_at: Option<Instant>,
-    pub(super) refresh_pending: bool,
-}
-
-#[derive(Default)]
-pub(super) struct YubiKeyInfoProbeState {
-    pub(super) check: Option<CardProbe<YubiKeyInfo>>,
-}
-
-#[derive(Default)]
-pub(super) struct CardProbeState {
-    pub(super) gpg: GpgCardProbeState,
-    pub(super) yubikey: YubiKeyInfoProbeState,
-    pub(super) polling_paused: bool,
-}
-
-impl CardProbeState {
-    pub(super) fn running(&self) -> bool {
-        self.gpg.check.is_some() || self.yubikey.check.is_some()
-    }
-}
-
-pub(super) struct CardStatusState {
-    pub(super) history: VecDeque<CardRecord>,
-    pub(super) last_observation: Option<Instant>,
-    pub(super) connection: CardConnection,
-    pub(super) details: Option<CardDetails>,
-}
-
-impl Default for CardStatusState {
-    fn default() -> Self {
-        Self {
-            history: VecDeque::new(),
-            last_observation: None,
-            connection: CardConnection::Checking,
-            details: None,
-        }
-    }
-}
-
-#[derive(Default)]
-pub(super) struct YubiKeyStatusState {
-    pub(super) info: Option<YubiKeyInfo>,
-    pub(super) usb_reader: Option<UsbReaderDetails>,
+pub(super) struct TransientNotification {
+    pub(super) message: String,
+    pub(super) kind: NotificationKind,
+    pub(super) expires_at: Instant,
 }
 
 pub(crate) struct AppState {
@@ -226,10 +129,8 @@ pub(crate) struct AppState {
     pub(super) search_focus: FocusHandle,
     pub(super) composer_content_focus: FocusHandle,
     pub(super) custom_entry_name_focus: FocusHandle,
+
     // Store loading, process configuration, and lifecycle.
-    pub(super) composer_content: Zeroizing<String>,
-    pub(super) composer_input: TextInputState,
-    pub(super) composer_editor_layout: Option<entry_editor::TextLayout>,
     pub(super) active: bool,
     pub(super) store: Option<Store>,
     pub(super) path: Option<PathBuf>,
@@ -244,23 +145,32 @@ pub(crate) struct AppState {
     pub(super) store_picker_open: bool,
     pub(super) persist_path_on_open: Option<PathBuf>,
     pub(super) onboarding: Option<OnboardingState>,
+
+    // Entry access and clipboard.
     pub(super) reveal: Option<(RevealRequest, Receiver<VersionedSecretResult>)>,
     pub(super) qr: QrState,
     pub(super) copy_pending: Option<PendingCopy>,
     pub(super) clipboard: ClipboardState,
     pub(super) clipboard_seconds: Option<u64>,
+    pub(super) revealed_revision: Option<EntryRevision>,
+    pub(super) seconds: u64,
+
+    // Composer and entry editing.
+    pub(super) composer_content: Zeroizing<String>,
+    pub(super) composer_input: TextInputState,
+    pub(super) composer_editor_layout: Option<entry_editor::TextLayout>,
     pub(super) generation_words: usize,
     pub(super) composer_mode: ComposerMode,
     pub(super) generation_digits: bool,
     pub(super) generation_separators: bool,
     pub(super) composer_slider_bounds: Option<Bounds<gpui::Pixels>>,
-    // Composer and custom-entry editing.
     pub(super) custom_entry_name: String,
     pub(super) custom_entry_name_input: TextInputState,
-    pub(super) navigation: Navigation,
+    pub(super) entry_edit: EntryEditState,
     pub(super) pending_confirmation: Option<PendingConfirmation>,
     pub(super) move_dialog: Option<MoveDialogState>,
     pub(super) saving: Option<PendingSave>,
+
     // Hardware detection and device verification.
     pub(super) card_status: CardStatusState,
     pub(super) yubikey_status: YubiKeyStatusState,
@@ -271,11 +181,10 @@ pub(crate) struct AppState {
     pub(super) verification_notification_until: Option<Instant>,
     pub(super) gpg_card_watcher: GpgCardWatcherState,
     pub(super) yubikey_usb_watcher: YubiKeyUsbWatcherState,
-    // Entry editing, reveal metadata, and transient UI notifications.
-    pub(super) entry_edit: EntryEditState,
-    pub(super) revealed_revision: Option<EntryRevision>,
+
+    // Navigation and feedback.
+    pub(super) navigation: Navigation,
     pub(super) notification: Option<TransientNotification>,
-    pub(super) seconds: u64,
     pub(super) last_operation_status: Option<OperationStatus>,
 }
 
@@ -311,23 +220,12 @@ impl AppState {
     }
 
     pub(super) fn clear_delete_confirmation(&mut self) {
-        if self
-            .pending_confirmation
-            .as_ref()
-            .is_some_and(|confirmation| matches!(confirmation, PendingConfirmation::Delete(_)))
-        {
+        if let Some(PendingConfirmation::Delete(_)) = &self.pending_confirmation {
             self.pending_confirmation = None;
         }
     }
 
-    pub(super) fn new(
-        options: Options,
-        window: &Window,
-        focus: FocusHandle,
-        search_focus: FocusHandle,
-        composer_content_focus: FocusHandle,
-        custom_entry_name_focus: FocusHandle,
-    ) -> Self {
+    pub(super) fn new(options: Options, window: &Window, cx: &App) -> Self {
         Self {
             theme: Theme::load_user(),
             session: Session::default(),
@@ -342,13 +240,10 @@ impl AppState {
             selection: 0..0,
             marked: None,
             input_bounds: None,
-            focus,
-            search_focus,
-            composer_content_focus,
-            custom_entry_name_focus,
-            composer_content: Zeroizing::new(String::new()),
-            composer_input: TextInputState::default(),
-            composer_editor_layout: None,
+            focus: cx.focus_handle(),
+            search_focus: cx.focus_handle(),
+            composer_content_focus: cx.focus_handle(),
+            custom_entry_name_focus: cx.focus_handle(),
             active: window.is_window_active(),
             store: None,
             path: options.store,
@@ -368,6 +263,11 @@ impl AppState {
             qr: QrState::Hidden,
             clipboard: ClipboardState::default(),
             clipboard_seconds: None,
+            revealed_revision: None,
+            seconds: 0,
+            composer_content: Zeroizing::new(String::new()),
+            composer_input: TextInputState::default(),
+            composer_editor_layout: None,
             generation_words: 3,
             composer_mode: ComposerMode::New,
             generation_digits: true,
@@ -375,7 +275,7 @@ impl AppState {
             composer_slider_bounds: None,
             custom_entry_name: String::new(),
             custom_entry_name_input: TextInputState::default(),
-            navigation: Navigation::default(),
+            entry_edit: EntryEditState::default(),
             pending_confirmation: None,
             move_dialog: None,
             saving: None,
@@ -388,10 +288,8 @@ impl AppState {
             verification_notification_until: None,
             gpg_card_watcher: GpgCardWatcherState::default(),
             yubikey_usb_watcher: YubiKeyUsbWatcherState::default(),
-            entry_edit: EntryEditState::default(),
-            revealed_revision: None,
+            navigation: Navigation::default(),
             notification: None,
-            seconds: 0,
             last_operation_status: None,
         }
     }

@@ -2,24 +2,14 @@ use super::*;
 
 impl PassApp {
     pub(crate) fn new(options: Options, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let focus = cx.focus_handle();
-        let search_focus = cx.focus_handle();
-        let composer_content_focus = cx.focus_handle();
-        let custom_entry_name_focus = cx.focus_handle();
+        let state = AppState::new(options, window, cx);
         let subscription = cx.observe_window_activation(window, |app, window, cx| {
             app.set_window_active(window.is_window_active());
             cx.notify();
         });
-        search_focus.focus(window);
+        state.search_focus.focus(window);
         let mut app = Self {
-            state: AppState::new(
-                options,
-                window,
-                focus,
-                search_focus,
-                composer_content_focus,
-                custom_entry_name_focus,
-            ),
+            state,
             _activation: subscription,
         };
         cx.on_app_quit(|app, cx| {

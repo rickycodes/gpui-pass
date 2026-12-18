@@ -97,6 +97,8 @@ mod sidebar_scroll;
 mod store_picker;
 #[path = "input/text_input_ime.rs"]
 mod text_input_ime;
+#[path = "input/text_input_state.rs"]
+mod text_input_state;
 #[path = "input/text_input_views.rs"]
 mod text_input_views;
 #[path = "ui/theme.rs"]
@@ -110,8 +112,8 @@ use app_state::{
     StoreChangeSnapshot, StoreChangeWatcher, TransientNotification,
 };
 use card_detection::{
-    CardConnection, CardDetails, CardProbeResult, CardRecord, CardWatcher, UsbCardWatcher,
-    UsbReaderDetails, YubiKeyInfo,
+    CardConnection, CardProbeState, CardStatusState, GpgCardWatcherState, YubiKeyStatusState,
+    YubiKeyUsbWatcherState,
 };
 use composer_mode::{ComposerMode, OverwriteConfirmation};
 use fluent_bundle::FluentArgs;
