@@ -4,6 +4,7 @@ use super::*;
 struct FolderTree {
     entries: Vec<usize>,
     children: BTreeMap<String, FolderTree>,
+    first_entry: Option<usize>,
 }
 
 impl FolderTree {
@@ -17,12 +18,11 @@ impl FolderTree {
     }
 }
 
-pub(super) fn matching_entry_indices(entries: &[Entry], query: &str) -> Vec<usize> {
-    let terms: Vec<_> = query.split_whitespace().map(str::to_lowercase).collect();
+pub(super) fn matching_entry_indices(entries: &[Entry], terms: &[String]) -> Vec<usize> {
     entries
         .iter()
         .enumerate()
-        .filter_map(|(index, entry)| entry.matches_terms(&terms).then_some(index))
+        .filter_map(|(index, entry)| entry.matches_terms(terms).then_some(index))
         .collect()
 }
 
@@ -39,7 +39,10 @@ impl PassApp {
         self.state.copy_pending = None;
         self.state.reveal = None;
         self.clear_message();
-        self.state.filtered = matching_entry_indices(&self.state.entries, &self.state.query);
+        self.state.search_terms = Entry::search_terms(&self.state.query);
+        self.state.search_collapsed.clear();
+        self.state.filtered = matching_entry_indices(&self.state.entries, &self.state.search_terms);
+        self.state.sidebar_rows.clear();
         let first = self
             .state
             .filtered
@@ -82,6 +85,7 @@ impl PassApp {
         let mut node = tree;
         for part in entry.folder().split('/').filter(|part| !part.is_empty()) {
             node = node.children.entry(part.to_owned()).or_default();
+            node.first_entry.get_or_insert(index);
         }
         node.entries.push(index);
     }
@@ -90,7 +94,7 @@ impl PassApp {
         tree: &FolderTree,
         prefix: &str,
         depth: usize,
-        expanded: &HashSet<String>,
+        state: &AppState,
         rows: &mut Vec<SidebarRow>,
     ) {
         for index in &tree.entries {
@@ -109,9 +113,10 @@ impl PassApp {
                 path: path.clone(),
                 depth,
                 count: child.entry_count(),
+                first_entry: child.first_entry.expect("folder contains a matching entry"),
             });
-            if expanded.contains(&path) {
-                Self::flatten_sidebar_rows(child, &path, depth + 1, expanded, rows);
+            if state.folder_expanded(&path) {
+                Self::flatten_sidebar_rows(child, &path, depth + 1, state, rows);
             }
         }
     }
@@ -121,21 +126,13 @@ impl PassApp {
         for index in &self.state.filtered {
             Self::insert_entry(&mut tree, &self.state.entries[*index], *index);
         }
-        if !self.state.query.trim().is_empty() {
-            for index in &self.state.filtered {
-                Self::add_folder_paths(
-                    self.state.entries[*index].folder(),
-                    &mut self.state.expanded_folders,
-                );
-            }
-        }
         let previous = self
             .state
             .sidebar_rows
             .get(self.state.sidebar_cursor)
             .cloned();
         let mut rows = Vec::new();
-        Self::flatten_sidebar_rows(&tree, "", 0, &self.state.expanded_folders, &mut rows);
+        Self::flatten_sidebar_rows(&tree, "", 0, &self.state, &mut rows);
         self.state.sidebar_rows = rows;
         self.state.sidebar_cursor = previous
             .and_then(|row| {
@@ -165,10 +162,13 @@ impl PassApp {
     }
 
     pub(crate) fn toggle_folder(&mut self, path: &str, cx: &mut Context<Self>) {
-        if self.state.expanded_folders.contains(path) {
-            self.state.expanded_folders.remove(path);
+        let folders = if self.state.search_terms.is_empty() {
+            &mut self.state.expanded_folders
         } else {
-            self.state.expanded_folders.insert(path.to_owned());
+            &mut self.state.search_collapsed
+        };
+        if !folders.remove(path) {
+            folders.insert(path.to_owned());
         }
         self.rebuild_sidebar_rows();
         self.state.sidebar_cursor = self
@@ -226,5 +226,15 @@ impl PassApp {
             .unwrap_or(self.state.sidebar_cursor);
         cx.notify();
         true
+    }
+}
+
+impl AppState {
+    pub(crate) fn folder_expanded(&self, path: &str) -> bool {
+        if self.search_terms.is_empty() {
+            self.expanded_folders.contains(path)
+        } else {
+            !self.search_collapsed.contains(path)
+        }
     }
 }

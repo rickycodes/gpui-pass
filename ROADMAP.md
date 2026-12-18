@@ -17,8 +17,9 @@ Git integration, remote sync, cross-platform support, key management, and additi
 Implemented:
 
 - Group entries by their existing store folders in an expandable sidebar. Search
-  remains global and expands matching folder paths; keyboard navigation follows
-  visible folders and entries.
+  matches full paths and highlights each term in folder and entry names.
+  Matching folders expand temporarily; clearing search restores the previous
+  layout. Keyboard navigation follows visible folders and entries.
 - Copy a hidden entry without displaying it; if already revealed, reuse the
   in-memory contents. `PASSWORD_STORE_CLIP_TIME` controls the timeout (45
   seconds by default); restore the previous clipboard only while the app still
@@ -78,9 +79,8 @@ These are future improvements, not commitments or release blockers.
 
 ### Next priorities
 
-1. Improve search across collapsed folders, starting with full-path matching
-   and inline match highlighting. Evaluate fuzzy matching separately.
-2. Add expand/collapse all and breadcrumbs for deeply nested folders.
+1. Add expand/collapse all and breadcrumbs for deeply nested folders.
+2. Evaluate optional fuzzy matching alongside literal path search.
 
 ### GnuPG smart-card reliability and coexistence
 

@@ -1,4 +1,5 @@
 use super::*;
+use std::ops::Range;
 
 pub const ENTRY_SUFFIX: &str = ".gpg";
 
@@ -55,13 +56,63 @@ impl Entry {
         &self.relative_file
     }
     pub fn matches(&self, query: &str) -> bool {
-        let terms: Vec<_> = query.split_whitespace().map(str::to_lowercase).collect();
-        self.matches_terms(&terms)
+        self.matches_terms(&Self::search_terms(query))
+    }
+
+    pub fn search_terms(query: &str) -> Vec<String> {
+        let mut terms: Vec<_> = query.split_whitespace().map(str::to_lowercase).collect();
+        terms.sort_unstable();
+        terms.dedup();
+        terms
     }
 
     /// Match a query normalized once for an entire store search.
     pub fn matches_terms(&self, terms: &[String]) -> bool {
         terms.iter().all(|term| self.search_name.contains(term))
+    }
+
+    /// Sorted, disjoint byte ranges in the original path. Only needed for visible rows.
+    pub fn match_ranges(&self, terms: &[String]) -> Vec<Range<usize>> {
+        let mut ranges = Vec::new();
+        for term in terms.iter().filter(|term| !term.is_empty()) {
+            let mut offset = 0;
+            while let Some(found) = self.search_name[offset..].find(term) {
+                let start = offset + found;
+                ranges.push(start..start + term.len());
+                // Advance one character, not one term: "ana" occurs twice in "banana".
+                offset = start + self.search_name[start..].chars().next().unwrap().len_utf8();
+            }
+        }
+        ranges.sort_unstable_by_key(|range| range.start);
+        ranges.dedup_by(|next, prev| {
+            if next.start > prev.end {
+                return false;
+            }
+            prev.end = prev.end.max(next.end);
+            true
+        });
+        if !self.name.is_ascii() && !ranges.is_empty() {
+            // Lowercasing can change byte widths or expand a character (İ → i + dot).
+            let mut chars = self.name.char_indices();
+            let mut byte = 0;
+            let mut folded = 0;
+            let mut advance = |target: usize, round_up: bool| {
+                while folded < target {
+                    let (start, ch) = chars.next().expect("offset in lowercase path");
+                    folded += ch.to_lowercase().map(char::len_utf8).sum::<usize>();
+                    byte = start + ch.len_utf8();
+                    if folded > target && !round_up {
+                        return start;
+                    }
+                }
+                byte
+            };
+            for range in &mut ranges {
+                range.start = advance(range.start, false);
+                range.end = advance(range.end, true);
+            }
+        }
+        ranges
     }
 }
 

@@ -835,3 +835,31 @@ fn duplicate_preserves_source_and_selects_the_copy(cx: &mut gpui::TestAppContext
         );
     }
 }
+
+#[cfg(test)]
+#[gpui::test]
+fn path_search_reveals_collapsed_results_and_restores_browsing(cx: &mut gpui::TestAppContext) {
+    let (window, _directory) = open_test_store(cx);
+    window
+        .update(cx, |app, _, cx| {
+            app.toggle_folder("personal", cx);
+            app.replace_search(None, "WORK/log", cx);
+            assert_eq!(app.state.session.selected().unwrap().name(), "work/login");
+            assert!(matches!(app.state.sidebar_rows.as_slice(), [
+            SidebarRow::Folder { path, .. }, SidebarRow::Entry { .. }
+        ] if path == "work"));
+            assert_eq!(app.state.sidebar_cursor, 1);
+            app.toggle_folder("work", cx);
+            assert_eq!(app.state.sidebar_rows.len(), 1);
+            app.replace_search(Some(0..8), "login work", cx);
+            assert!(app.state.folder_expanded("work"));
+            app.replace_search(Some(0..10), "personal/login", cx);
+            assert!(app.state.sidebar_rows.is_empty());
+            assert!(app.state.session.selected().is_none());
+            app.replace_search(Some(0..14), "", cx);
+            assert!(app.state.folder_expanded("personal"));
+            assert!(!app.state.folder_expanded("work"));
+            assert_eq!(app.state.filtered.len(), 3);
+        })
+        .unwrap();
+}

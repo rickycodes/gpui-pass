@@ -50,6 +50,7 @@ impl PassApp {
     ) -> gpui::AnyElement {
         let entry = &self.state.entries[index];
         let active = self.state.session.selected() == Some(entry);
+        let matches = entry.match_ranges(&self.state.search_terms);
         div()
             .id(("entry", index))
             .w_full()
@@ -83,19 +84,14 @@ impl PassApp {
             .child(
                 div()
                     .w_full()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(10.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(px(14.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(entry.title().to_owned()),
-                    ),
+                    .truncate()
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(self.search_label(
+                        entry.title(),
+                        entry.name().len() - entry.title().len(),
+                        &matches,
+                    )),
             )
             .child(
                 div()
@@ -104,9 +100,9 @@ impl PassApp {
                     .text_size(px(11.))
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(if entry.folder().is_empty() {
-                        i18n::text("root-folder")
+                        gpui::StyledText::new(i18n::text("root-folder"))
                     } else {
-                        entry.folder().to_owned()
+                        self.search_label(entry.folder(), 0, &matches)
                     }),
             )
             .into_any_element()
@@ -116,10 +112,11 @@ impl PassApp {
         &self,
         path: &str,
         depth: usize,
+        first_entry: &Entry,
         count: usize,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        let expanded = self.state.expanded_folders.contains(path);
+        let expanded = self.state.folder_expanded(path);
         let focused = self
             .state
             .sidebar_rows
@@ -133,7 +130,8 @@ impl PassApp {
             .fold(14_695_981_039_346_656_037_u64, |hash, byte| {
                 (hash ^ u64::from(byte)).wrapping_mul(1_099_511_628_211_u64)
             });
-        let label = path.rsplit('/').next().unwrap_or(path).to_owned();
+        let label = path.rsplit('/').next().unwrap_or(path);
+        let matches = first_entry.match_ranges(&self.state.search_terms);
         div()
             .id(("folder", folder_id))
             .w_full()
@@ -169,7 +167,7 @@ impl PassApp {
                     .truncate()
                     .text_size(px(13.))
                     .font_weight(FontWeight::MEDIUM)
-                    .child(label),
+                    .child(self.search_label(label, path.len() - label.len(), &matches)),
             )
             .child(
                 div()
@@ -183,7 +181,12 @@ impl PassApp {
 
     pub(super) fn sidebar_row(&self, row: &SidebarRow, cx: &mut Context<Self>) -> gpui::AnyElement {
         match row {
-            SidebarRow::Folder { path, depth, count } => self.folder_row(path, *depth, *count, cx),
+            SidebarRow::Folder {
+                path,
+                first_entry,
+                depth,
+                count,
+            } => self.folder_row(path, *depth, &self.state.entries[*first_entry], *count, cx),
             SidebarRow::Entry { index, depth } => self.entry_row(*index, *depth, cx),
         }
     }
@@ -236,8 +239,7 @@ impl PassApp {
                                 cx.processor(|app, range: Range<usize>, _, cx| {
                                     range
                                         .map(|position| {
-                                            let row = app.state.sidebar_rows[position].clone();
-                                            app.sidebar_row(&row, cx)
+                                            app.sidebar_row(&app.state.sidebar_rows[position], cx)
                                         })
                                         .collect::<Vec<_>>()
                                 }),

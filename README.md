@@ -76,7 +76,7 @@ On Linux the folder picker tries the desktop portal and falls back to `zenity`. 
 
 ![Entries view showing fictional demo entries](docs/screenshots/entries.png)
 
-- **Search** entry and folder names without decrypting their contents.
+- **Search** full entry paths without decrypting anything. Type `work/email` for a continuous path or `email work` to match both terms in any order. Search ignores case, highlights matches, and temporarily expands matching folders. Clear the query to restore your folder layout.
 - **Reveal** a selected entry with `Enter`. The first line is shown as the password. Revealed content hides after 30 seconds, on `Escape`, on selection or search changes, on refresh, or when the window deactivates.
 - **Show QR code** for a selected entry (decrypts only when requested) or a generated memorable password. Entry codes contain only the first line; anyone who sees the QR can read the secret. Codes render locally without external tools, files, or clipboard use, and close on Escape, selection/search changes, refresh, deactivation, or timeout.
 - **Copy** the complete entry, including notes, with `Ctrl+Shift+C` without revealing it. The previous clipboard item is restored after 45 seconds by default unless you've copied something else in the meantime.

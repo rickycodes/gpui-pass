@@ -44,7 +44,25 @@ fn preserves_nested_names_and_matches_unicode_and_multiple_terms() {
     assert_eq!(item.title(), "account.gpg");
     assert_eq!(item.folder(), "work/Émail");
     assert!(item.matches("éMAIL work"));
+    assert!(item.matches("WORK/émail/acc"));
+    assert!(!item.matches("work/account"));
     assert!(!item.matches("work personal"));
+}
+
+#[test]
+fn path_matches_cover_whole_original_characters_and_merge_overlaps() {
+    let item = entry("KK/İstanbul/Banana.gpg");
+    let hits = |query| {
+        item.match_ranges(&Entry::search_terms(query))
+            .into_iter()
+            .map(|range| &item.name()[range])
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(hits("ANA ana kk/i"), ["KK/İ", "anana"]);
+    assert_eq!(hits("stan \u{307}"), ["İstan"]);
+    assert_eq!(hits("tan an"), ["tan", "anan"]);
+    assert_eq!(hits("kk/İstanbul/ba"), ["KK/İstanbul/Ba"]);
+    assert!(hits("   ").is_empty());
 }
 
 #[test]

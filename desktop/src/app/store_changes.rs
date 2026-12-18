@@ -226,7 +226,7 @@ impl PassApp {
 
         self.clear_qr();
         let filtered =
-            super::app_sidebar::matching_entry_indices(&snapshot.entries, &self.state.query);
+            super::app_sidebar::matching_entry_indices(&snapshot.entries, &self.state.search_terms);
         let next_selected = selection_after_external_scan(
             selected.clone(),
             &snapshot.entries,
