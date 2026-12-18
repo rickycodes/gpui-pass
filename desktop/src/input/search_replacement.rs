@@ -88,33 +88,15 @@ impl PassApp {
             .unwrap_or_else(|| self.state.composer_input.selection.clone());
         let start = range.start.min(range.end);
         let end = range.end.max(range.start);
-        let text = if self.text_editor_active() {
-            zeroize::Zeroizing::new(text.to_owned())
-        } else {
-            let room = 512_usize.saturating_sub(
-                self.state.composer_content[..start].chars().count()
-                    + self.state.composer_content[end..].chars().count(),
-            );
-            zeroize::Zeroizing::new(
-                text.chars()
-                    .filter(|c| !c.is_control())
-                    .take(room)
-                    .collect::<String>(),
-            )
+        let Some(next) =
+            crate::editor_input::replace(&self.state.composer_content, start..end, text)
+        else {
+            self.set_error(crate::i18n::text("editor-limit"));
+            cx.notify();
+            return start..start;
         };
-        if self.text_editor_active() {
-            let Some(next) =
-                crate::editor_input::replace(&self.state.composer_content, start..end, &text)
-            else {
-                self.set_error(crate::i18n::text("editor-limit"));
-                cx.notify();
-                return start..start;
-            };
-            self.state.composer_content = next;
-            self.state.composer_editor_layout = None;
-        } else {
-            self.state.composer_content.replace_range(start..end, &text);
-        }
+        self.state.composer_content = next;
+        self.state.composer_editor_layout = None;
         let inserted = start..start + text.len();
         self.state.composer_input.set_cursor(inserted.end);
         self.state.composer_input.marked = None;

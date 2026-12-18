@@ -159,21 +159,15 @@ impl PassApp {
             return;
         }
         if self.state.composer_content_focus.is_focused(window) {
-            let byte = if self.text_editor_active() {
-                let cursor = self.state.composer_input.cursor;
-                if end {
-                    self.state.composer_content[cursor..]
-                        .find('\n')
-                        .map_or(self.state.composer_content.len(), |offset| cursor + offset)
-                } else {
-                    self.state.composer_content[..cursor]
-                        .rfind('\n')
-                        .map_or(0, |offset| offset + 1)
-                }
-            } else if end {
-                self.state.composer_content.len()
+            let cursor = self.state.composer_input.cursor;
+            let byte = if end {
+                self.state.composer_content[cursor..]
+                    .find('\n')
+                    .map_or(self.state.composer_content.len(), |offset| cursor + offset)
             } else {
-                0
+                self.state.composer_content[..cursor]
+                    .rfind('\n')
+                    .map_or(0, |offset| offset + 1)
             };
             self.state.composer_input.set_cursor(byte);
             self.state.composer_input.marked = None;

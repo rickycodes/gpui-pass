@@ -1,199 +1,74 @@
 use crate::{PassApp, i18n, search::input_byte_at_x};
 use gpui::{Context, ElementInputHandler, Window, canvas, div, prelude::*, px, rgb};
 
+#[derive(Clone, Copy)]
+enum SingleLine {
+    Search,
+    EntryName,
+}
+
 impl PassApp {
     pub(crate) fn composer_content_field(
         &self,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        if self.text_editor_active() {
-            let focused = self.state.composer_content_focus.is_focused(window);
-            return div()
-                .id("entry-editor-field")
-                .track_focus(&self.state.composer_content_focus)
-                .rounded(px(self.state.theme.radii.field))
-                .w_full()
-                .min_w_0()
-                .flex()
-                .items_start()
-                .border_1()
-                .border_color(rgb(if focused {
-                    self.state.theme.colors.accent
-                } else {
-                    self.state.theme.colors.border
-                }))
-                .bg(rgb(self.state.theme.colors.background))
-                .cursor_text()
-                .on_mouse_down(
-                    gpui::MouseButton::Left,
-                    cx.listener(|app, event: &gpui::MouseDownEvent, window, cx| {
-                        app.begin_edit_mouse_selection(
-                            event.position,
-                            event.click_count,
-                            window,
-                            cx,
-                        );
-                    }),
-                )
-                .on_mouse_move(cx.listener(|app, event: &gpui::MouseMoveEvent, _, cx| {
-                    if event.dragging() {
-                        app.drag_edit_mouse_selection(event.position, cx);
-                    }
-                }))
-                .on_mouse_up(
-                    gpui::MouseButton::Left,
-                    cx.listener(|app, _, _, _| app.end_edit_mouse_selection()),
-                )
-                .on_mouse_up_out(
-                    gpui::MouseButton::Left,
-                    cx.listener(|app, _, _, _| app.end_edit_mouse_selection()),
-                )
-                .child(
-                    div()
-                        .id("entry-editor-scroll")
-                        .w_full()
-                        .min_w_0()
-                        .overflow_x_scroll()
-                        .font_family(self.state.theme.mono_font)
-                        .text_size(px(18.))
-                        .line_height(px(26.))
-                        .text_color(rgb(self.state.theme.colors.ink))
-                        .child(crate::entry_editor::EntryTextElement {
-                            editor: cx.entity(),
-                            content: |app| app.state.composer_content.as_str(),
-                            focus: self.state.composer_content_focus.clone(),
-                            selection: self.state.composer_input.selection.clone(),
-                            cursor: self.state.composer_input.cursor,
-                            selection_color: gpui::rgba(self.state.theme.colors.selection),
-                            cursor_color: rgb(self.state.theme.colors.accent),
-                            set_layout: |app, layout| {
-                                app.state.composer_editor_layout = Some(layout)
-                            },
-                        }),
-                )
-                .into_any_element();
-        }
-        let focus = self.state.composer_content_focus.clone();
-        let entity = cx.entity().clone();
-        let focused = focus.is_focused(window);
-        let start = self
-            .state
-            .composer_input
-            .selection
-            .start
-            .min(self.state.composer_content.len());
-        let end = self
-            .state
-            .composer_input
-            .selection
-            .end
-            .min(self.state.composer_content.len());
-        let mut text = div()
-            .flex()
-            .items_center()
-            .whitespace_nowrap()
-            .font_family(self.state.theme.mono_font)
-            .text_size(px(13.));
-        if self.state.composer_content.is_empty() {
-            text = text
-                .when(focused, |view| {
-                    view.child(
-                        div()
-                            .w(px(1.))
-                            .h(px(16.))
-                            .bg(rgb(self.state.theme.colors.accent)),
-                    )
-                })
-                .child(
-                    div()
-                        .text_color(rgb(self.state.theme.colors.muted))
-                        .child(i18n::text("composer-entry-name-placeholder")),
-                );
-        } else {
-            text = text
-                .child(self.state.composer_content[..start].to_owned())
-                .when(start != end, |view| {
-                    view.child(
-                        div()
-                            .bg(rgb(self.state.theme.colors.accent_surface))
-                            .child(self.state.composer_content[start..end].to_owned()),
-                    )
-                })
-                .when(focused && start == end, |view| {
-                    view.child(
-                        div()
-                            .w(px(1.))
-                            .h(px(16.))
-                            .bg(rgb(self.state.theme.colors.accent)),
-                    )
-                })
-                .child(self.state.composer_content[end..].to_owned());
-        }
+        let focused = self.state.composer_content_focus.is_focused(window);
         div()
-            .id("composer-entry-content")
+            .id("entry-editor-field")
             .track_focus(&self.state.composer_content_focus)
             .rounded(px(self.state.theme.radii.field))
-            .h(px(44.))
             .w_full()
             .min_w_0()
             .flex()
-            .items_center()
-            .px(px(self.state.theme.spacing.field_padding))
+            .items_start()
             .border_1()
             .border_color(rgb(if focused {
                 self.state.theme.colors.accent
             } else {
                 self.state.theme.colors.border
             }))
-            .bg(rgb(self.state.theme.colors.surface))
+            .bg(rgb(self.state.theme.colors.background))
             .cursor_text()
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(|app, event: &gpui::MouseDownEvent, window, cx| {
-                    app.state.composer_content_focus.focus(window);
-                    if let Some(bounds) = app.state.composer_input.bounds {
-                        let byte = input_byte_at_x(
-                            window,
-                            &app.state.composer_content,
-                            event.position.x,
-                            bounds.origin.x,
-                            app.state.theme.mono_font,
-                        );
-                        app.state.composer_input.selection = byte..byte;
-                        app.state.composer_input.cursor = byte;
-                    }
-                    cx.notify();
+                    app.begin_edit_mouse_selection(event.position, event.click_count, window, cx);
                 }),
+            )
+            .on_mouse_move(cx.listener(|app, event: &gpui::MouseMoveEvent, _, cx| {
+                if event.dragging() {
+                    app.drag_edit_mouse_selection(event.position, cx);
+                }
+            }))
+            .on_mouse_up(
+                gpui::MouseButton::Left,
+                cx.listener(|app, _, _, _| app.end_edit_mouse_selection()),
+            )
+            .on_mouse_up_out(
+                gpui::MouseButton::Left,
+                cx.listener(|app, _, _, _| app.end_edit_mouse_selection()),
             )
             .child(
                 div()
-                    .id("composer-entry-content-input")
-                    .relative()
-                    .flex_1()
+                    .id("entry-editor-scroll")
+                    .w_full()
                     .min_w_0()
-                    .h(px(20.))
-                    .overflow_hidden()
-                    .child(text)
-                    .child(
-                        canvas(
-                            |_, _, _| (),
-                            move |bounds, (), window, cx| {
-                                entity.update(cx, |app, _| {
-                                    app.state.composer_input.bounds = Some(bounds)
-                                });
-                                if focus.is_focused(window) {
-                                    window.handle_input(
-                                        &focus,
-                                        ElementInputHandler::new(bounds, entity.clone()),
-                                        cx,
-                                    );
-                                }
-                            },
-                        )
-                        .absolute()
-                        .size_full(),
-                    ),
+                    .overflow_x_scroll()
+                    .font_family(self.state.theme.mono_font)
+                    .text_size(px(18.))
+                    .line_height(px(26.))
+                    .text_color(rgb(self.state.theme.colors.ink))
+                    .child(crate::entry_editor::EntryTextElement {
+                        editor: cx.entity(),
+                        content: |app| app.state.composer_content.as_str(),
+                        focus: self.state.composer_content_focus.clone(),
+                        selection: self.state.composer_input.selection.clone(),
+                        cursor: self.state.composer_input.cursor,
+                        selection_color: gpui::rgba(self.state.theme.colors.selection),
+                        cursor_color: rgb(self.state.theme.colors.accent),
+                        set_layout: |app, layout| app.state.composer_editor_layout = Some(layout),
+                    }),
             )
             .into_any_element()
     }
@@ -203,109 +78,113 @@ impl PassApp {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        let focus = self.state.custom_entry_name_focus.clone();
-        let onboarding = self.state.onboarding.is_some();
-        let entity = cx.entity().clone();
+        self.single_line_field(SingleLine::EntryName, window, cx)
+    }
+
+    pub(crate) fn search_field(&self, window: &Window, cx: &mut Context<Self>) -> gpui::AnyElement {
+        self.single_line_field(SingleLine::Search, window, cx)
+    }
+
+    fn single_line_field(
+        &self,
+        field: SingleLine,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let state = &self.state;
+        let theme = &state.theme;
+        let search = matches!(field, SingleLine::Search);
+        let (id, placeholder, focus, value, selection) = match field {
+            SingleLine::Search => (
+                "search-field",
+                "search-entries",
+                &state.search_focus,
+                &state.query,
+                &state.selection,
+            ),
+            SingleLine::EntryName => {
+                let (id, placeholder) = if state.onboarding.is_some() {
+                    (
+                        "onboarding-recipient-field",
+                        "onboarding-recipient-placeholder",
+                    )
+                } else if state.move_dialog.is_some() {
+                    ("custom-entry-name-field", "move-entry-path-placeholder")
+                } else {
+                    ("custom-entry-name-field", "composer-entry-name-placeholder")
+                };
+                (
+                    id,
+                    placeholder,
+                    &state.custom_entry_name_focus,
+                    &state.custom_entry_name,
+                    &state.custom_entry_name_input.selection,
+                )
+            }
+        };
+        let entity = cx.entity();
+        let focus = focus.clone();
         let focused = focus.is_focused(window);
-        let start = self
-            .state
-            .custom_entry_name_input
-            .selection
-            .start
-            .min(self.state.custom_entry_name.len());
-        let end = self
-            .state
-            .custom_entry_name_input
-            .selection
-            .end
-            .min(self.state.custom_entry_name.len());
-        let mut text = div()
-            .flex()
-            .items_center()
-            .whitespace_nowrap()
-            .font_family(self.state.theme.mono_font)
-            .text_size(px(13.));
-        if self.state.custom_entry_name.is_empty() {
-            text = text
-                .when(focused, |view| {
-                    view.child(
-                        div()
-                            .w(px(1.))
-                            .h(px(16.))
-                            .bg(rgb(self.state.theme.colors.accent)),
-                    )
-                })
-                .child(
-                    div()
-                        .text_color(rgb(self.state.theme.colors.muted))
-                        .child(if onboarding {
-                            "e.g. 0xABCD... or user@example.com"
-                        } else if self.state.move_dialog.is_some() {
-                            "e.g. archive/login"
-                        } else {
-                            "e.g. Email/example.com"
-                        }),
-                );
-        } else {
-            text = text
-                .child(self.state.custom_entry_name[..start].to_owned())
-                .when(start != end, |view| {
-                    view.child(
-                        div()
-                            .bg(rgb(self.state.theme.colors.accent_surface))
-                            .child(self.state.custom_entry_name[start..end].to_owned()),
-                    )
-                })
-                .when(focused && start == end, |view| {
-                    view.child(
-                        div()
-                            .w(px(1.))
-                            .h(px(16.))
-                            .bg(rgb(self.state.theme.colors.accent)),
-                    )
-                })
-                .child(self.state.custom_entry_name[end..].to_owned());
-        }
+        let start = selection.start.min(value.len());
+        let end = selection.end.min(value.len());
+        let text = self.single_line_text(value, start..end, focused, placeholder);
         div()
-            .id(if onboarding {
-                "onboarding-recipient-field"
-            } else {
-                "custom-entry-name-field"
-            })
+            .id(id)
             .track_focus(&focus)
-            .rounded(px(self.state.theme.radii.field))
-            .h(px(44.))
+            .rounded(px(theme.radii.field))
+            .h(px(if search { 42. } else { 44. }))
             .w_full()
             .min_w_0()
             .flex()
             .items_center()
-            .px(px(self.state.theme.spacing.field_padding))
+            .px(px(theme.spacing.field_padding))
             .border_1()
             .border_color(rgb(if focused {
-                self.state.theme.colors.accent
+                theme.colors.accent
             } else {
-                self.state.theme.colors.border
+                theme.colors.border
             }))
-            .bg(rgb(self.state.theme.colors.surface))
+            .bg(rgb(theme.colors.surface))
             .cursor_text()
             .on_mouse_down(
                 gpui::MouseButton::Left,
-                cx.listener(|app, event: &gpui::MouseDownEvent, window, cx| {
-                    app.state.custom_entry_name_focus.focus(window);
-                    if let Some(bounds) = app.state.custom_entry_name_input.bounds {
+                cx.listener(move |app, event: &gpui::MouseDownEvent, window, cx| {
+                    let state = &mut app.state;
+                    let (focus, value, bounds) = match field {
+                        SingleLine::Search => {
+                            (&state.search_focus, &state.query, state.input_bounds)
+                        }
+                        SingleLine::EntryName => (
+                            &state.custom_entry_name_focus,
+                            &state.custom_entry_name,
+                            state.custom_entry_name_input.bounds,
+                        ),
+                    };
+                    focus.focus(window);
+                    if let Some(bounds) = bounds {
                         let byte = input_byte_at_x(
                             window,
-                            &app.state.custom_entry_name,
+                            value,
                             event.position.x,
                             bounds.origin.x,
-                            app.state.theme.mono_font,
+                            state.theme.mono_font,
                         );
-                        app.state.custom_entry_name_input.selection = byte..byte;
-                        app.state.custom_entry_name_input.cursor = byte;
+                        match field {
+                            SingleLine::Search => state.selection = byte..byte,
+                            SingleLine::EntryName => state.custom_entry_name_input.set_cursor(byte),
+                        }
                     }
                     cx.notify();
                 }),
             )
+            .when(search, |view| {
+                view.gap(px(10.)).child(
+                    div()
+                        .text_size(px(16.))
+                        .text_color(rgb(theme.colors.muted))
+                        .child("⌕"),
+                )
+            })
             .child(
                 div()
                     .relative()
@@ -318,8 +197,11 @@ impl PassApp {
                         canvas(
                             |_, _, _| (),
                             move |bounds, (), window, cx| {
-                                entity.update(cx, |app, _| {
-                                    app.state.custom_entry_name_input.bounds = Some(bounds)
+                                entity.update(cx, |app, _| match field {
+                                    SingleLine::Search => app.state.input_bounds = Some(bounds),
+                                    SingleLine::EntryName => {
+                                        app.state.custom_entry_name_input.bounds = Some(bounds)
+                                    }
                                 });
                                 if focus.is_focused(window) {
                                     window.handle_input(
@@ -337,120 +219,41 @@ impl PassApp {
             .into_any_element()
     }
 
-    pub(crate) fn search_field(&self, window: &Window, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let focus = self.state.search_focus.clone();
-        let entity = cx.entity();
-        let focused = self.state.search_focus.is_focused(window);
-        let start = self.state.selection.start.min(self.state.query.len());
-        let end = self.state.selection.end.min(self.state.query.len());
+    fn single_line_text(
+        &self,
+        value: &str,
+        selection: std::ops::Range<usize>,
+        focused: bool,
+        placeholder: &'static str,
+    ) -> gpui::Div {
+        let theme = &self.state.theme;
         let mut text = div()
             .flex()
             .items_center()
             .whitespace_nowrap()
-            .font_family(self.state.theme.mono_font)
+            .font_family(theme.mono_font)
             .text_size(px(13.));
-        if self.state.query.is_empty() {
-            text = text
-                .when(focused, |view| {
-                    view.child(
-                        div()
-                            .w(px(1.))
-                            .h(px(16.))
-                            .bg(rgb(self.state.theme.colors.accent)),
-                    )
-                })
-                .child(
-                    div()
-                        .text_color(rgb(self.state.theme.colors.muted))
-                        .child(crate::i18n::text("search-entries")),
-                );
-        } else {
-            text = text
-                .child(self.state.query[..start].to_owned())
-                .when(start != end, |view| {
-                    view.child(
-                        div()
-                            .bg(rgb(self.state.theme.colors.accent_surface))
-                            .child(self.state.query[start..end].to_owned()),
-                    )
-                })
-                .when(focused && start == end, |view| {
-                    view.child(
-                        div()
-                            .w(px(1.))
-                            .h(px(16.))
-                            .bg(rgb(self.state.theme.colors.accent)),
-                    )
-                })
-                .child(self.state.query[end..].to_owned());
+        if selection.start > 0 {
+            text = text.child(value[..selection.start].to_owned());
         }
-        div()
-            .id("search-field")
-            .track_focus(&self.state.search_focus)
-            .rounded(px(self.state.theme.radii.field))
-            .h(px(42.))
-            .w_full()
-            .flex()
-            .items_center()
-            .gap(px(10.))
-            .px(px(self.state.theme.spacing.field_padding))
-            .border_1()
-            .border_color(rgb(if focused {
-                self.state.theme.colors.accent
-            } else {
-                self.state.theme.colors.border
-            }))
-            .bg(rgb(self.state.theme.colors.surface))
-            .cursor_text()
-            .on_mouse_down(
-                gpui::MouseButton::Left,
-                cx.listener(|app, event: &gpui::MouseDownEvent, window, cx| {
-                    app.state.search_focus.focus(window);
-                    if let Some(bounds) = app.state.input_bounds {
-                        let byte = input_byte_at_x(
-                            window,
-                            &app.state.query,
-                            event.position.x,
-                            bounds.origin.x,
-                            app.state.theme.mono_font,
-                        );
-                        app.state.selection = byte..byte;
-                    }
-                    cx.notify();
-                }),
-            )
-            .child(
+        if !selection.is_empty() {
+            text = text.child(
                 div()
-                    .text_size(px(16.))
-                    .text_color(rgb(self.state.theme.colors.muted))
-                    .child("⌕"),
-            )
-            .child(
+                    .bg(rgb(theme.colors.accent_surface))
+                    .child(value[selection.clone()].to_owned()),
+            );
+        } else if focused {
+            text = text.child(div().w(px(1.)).h(px(16.)).bg(rgb(theme.colors.accent)));
+        }
+        if value.is_empty() {
+            text = text.child(
                 div()
-                    .relative()
-                    .flex_1()
-                    .min_w_0()
-                    .h(px(20.))
-                    .overflow_hidden()
-                    .child(text)
-                    .child(
-                        canvas(
-                            |_, _, _| (),
-                            move |bounds, (), window, cx| {
-                                entity.update(cx, |app, _| app.state.input_bounds = Some(bounds));
-                                if focus.is_focused(window) {
-                                    window.handle_input(
-                                        &focus,
-                                        ElementInputHandler::new(bounds, entity.clone()),
-                                        cx,
-                                    );
-                                }
-                            },
-                        )
-                        .absolute()
-                        .size_full(),
-                    ),
-            )
-            .into_any_element()
+                    .text_color(rgb(theme.colors.muted))
+                    .child(i18n::text(placeholder)),
+            );
+        } else if selection.end < value.len() {
+            text = text.child(value[selection.end..].to_owned());
+        }
+        text
     }
 }

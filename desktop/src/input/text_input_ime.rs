@@ -189,31 +189,8 @@ impl EntityInputHandler for PassApp {
         window: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
-        if self.state.custom_entry_name_focus.is_focused(window) {
-            let byte = byte_at_utf16(&self.state.custom_entry_name, range.start);
-            let x = input_x_for_byte(
-                window,
-                &self.state.custom_entry_name,
-                byte,
-                bounds.origin.x,
-                self.state.theme.mono_font,
-            );
-            return Some(Bounds::new(
-                Point {
-                    x,
-                    y: bounds.origin.y,
-                },
-                gpui::size(px(1.), bounds.size.height),
-            ));
-        }
-        let name_focused = self.state.composer_content_focus.is_focused(window);
-        let text = if name_focused {
-            self.state.composer_content.as_str()
-        } else {
-            self.state.query.as_str()
-        };
-        let byte = byte_at_utf16(text, range.start);
-        if name_focused && self.text_editor_active() {
+        if self.state.composer_content_focus.is_focused(window) {
+            let byte = byte_at_utf16(&self.state.composer_content, range.start);
             let line = self
                 .state
                 .composer_editor_layout
@@ -233,6 +210,11 @@ impl EntityInputHandler for PassApp {
                 gpui::size(px(1.), line.bounds.size.height),
             ));
         }
+        let text = if self.state.custom_entry_name_focus.is_focused(window) {
+            &self.state.custom_entry_name
+        } else {
+            &self.state.query
+        };
         let byte = byte_at_utf16(text, range.start);
         let x = input_x_for_byte(
             window,
@@ -256,35 +238,21 @@ impl EntityInputHandler for PassApp {
         window: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<usize> {
-        if self.state.custom_entry_name_focus.is_focused(window) {
-            let text = self.state.custom_entry_name.as_str();
-            let byte = input_byte_at_x(
-                window,
-                text,
-                point.x,
-                self.state.custom_entry_name_input.bounds?.origin.x,
-                self.state.theme.mono_font,
-            );
-            return Some(utf16_at_byte(text, byte));
-        }
-        let name_focused = self.state.composer_content_focus.is_focused(window);
-        let text = if name_focused {
-            self.state.composer_content.as_str()
-        } else {
-            self.state.query.as_str()
-        };
-        if name_focused && self.text_editor_active() {
+        if self.state.composer_content_focus.is_focused(window) {
             let byte = self
                 .state
                 .composer_editor_layout
                 .as_ref()?
                 .index_for_point(point);
-            return Some(utf16_at_byte(text, byte));
+            return Some(utf16_at_byte(&self.state.composer_content, byte));
         }
-        let bounds = if name_focused {
-            self.state.composer_input.bounds?
+        let (text, bounds) = if self.state.custom_entry_name_focus.is_focused(window) {
+            (
+                &self.state.custom_entry_name,
+                self.state.custom_entry_name_input.bounds?,
+            )
         } else {
-            self.state.input_bounds?
+            (&self.state.query, self.state.input_bounds?)
         };
         let byte = input_byte_at_x(
             window,
