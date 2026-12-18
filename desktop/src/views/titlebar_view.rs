@@ -45,6 +45,9 @@ impl PassApp {
                     .cursor_pointer()
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |app, _, window, cx| {
+                        if app.state.lock.locked() {
+                            return;
+                        }
                         app.state.device_verification.cancel();
                         app.state.navigation.go_to(Page::Entries);
                         if composer_open {
@@ -114,6 +117,15 @@ impl PassApp {
                     })
                     .on_click(cx.listener(|app, _, _, cx| app.refresh(cx))),
             )
+            .when(self.can_lock(), |links| {
+                links.child(
+                    self.state
+                        .theme
+                        .nav_link("lock", i18n::text("lock"), false)
+                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .on_click(cx.listener(|app, _, _, cx| app.lock(cx))),
+                )
+            })
             .into_any_element()
     }
 

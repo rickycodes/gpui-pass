@@ -136,6 +136,14 @@ impl Store {
     }
 
     pub(crate) fn recipients_for_entry(&self, entry: &Entry) -> Result<RecipientPolicy, Error> {
+        self.recipient_policy_for(Some(entry))
+    }
+
+    pub(crate) fn root_recipient_policy(&self) -> Result<RecipientPolicy, Error> {
+        self.recipient_policy_for(None)
+    }
+
+    fn recipient_policy_for(&self, entry: Option<&Entry>) -> Result<RecipientPolicy, Error> {
         if let Some(keys) = env::var_os("PASSWORD_STORE_KEY").filter(|value| !value.is_empty()) {
             return Ok(RecipientPolicy {
                 recipients: parse_recipients(&keys.to_string_lossy())?,
@@ -150,12 +158,17 @@ impl Store {
 
             let signing_keys = configured_signing_keys()?;
             let mut ancestors = Vec::new();
-            let parent = self.walk_entry_parent(entry, ParentMode::NearestExisting, |dir| {
-                ancestors.push(dir);
-            })?;
+            let parent = entry
+                .map(|entry| {
+                    self.walk_entry_parent(entry, ParentMode::NearestExisting, |dir| {
+                        ancestors.push(dir)
+                    })
+                })
+                .transpose()?;
             let directories = parent
-                .directory
-                .iter()
+                .as_ref()
+                .and_then(|parent| parent.directory.as_ref())
+                .into_iter()
                 .chain(ancestors.iter().rev())
                 .chain(std::iter::once(self.directory.as_ref()));
             for directory in directories {

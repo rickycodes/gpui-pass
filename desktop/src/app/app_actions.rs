@@ -5,6 +5,8 @@ actions!(
     pass,
     [
         Hide,
+        Lock,
+        Unlock,
         OpenCreateEntry,
         InsertNewline,
         Reveal,
@@ -36,6 +38,8 @@ actions!(
 pub(super) fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("escape", Hide, Some("Pass")),
+        KeyBinding::new("ctrl-l", Lock, Some("Pass")),
+        KeyBinding::new("enter", Unlock, Some("Locked")),
         KeyBinding::new("enter", Reveal, Some("Entries")),
         KeyBinding::new("ctrl-n", OpenCreateEntry, Some("Pass")),
         KeyBinding::new("shift-enter", InsertNewline, Some("Pass")),
@@ -66,7 +70,19 @@ pub(super) fn bind_keys(cx: &mut App) {
 }
 
 impl PassApp {
-    pub(super) fn bind_actions(view: Div, cx: &mut Context<Self>) -> Div {
+    pub(super) fn bind_actions(view: Div, locked: bool, cx: &mut Context<Self>) -> Div {
+        let view = view
+            .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()))
+            .on_action(
+                cx.listener(|_, _: &ToggleFullscreen, window, _| window.toggle_fullscreen()),
+            );
+        if locked {
+            return view
+                .on_action(cx.listener(|app, _: &Hide, _, cx| app.cancel_unlock(cx)))
+                .on_action(cx.listener(|app, _: &Lock, _, cx| app.cancel_unlock(cx)))
+                .on_action(cx.listener(|app, _: &Unlock, _, cx| app.unlock(cx)));
+        }
+        let view = view.on_action(cx.listener(|app, _: &Lock, _, cx| app.lock(cx)));
         view.on_action(cx.listener(|app, _: &Hide, window, cx| {
             let composer_was_open = app.state.navigation.composer_open();
             let move_dialog_was_open = app.state.move_dialog.is_some();
@@ -222,10 +238,6 @@ impl PassApp {
                 }
                 cx.notify();
             }
-        }))
-        .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()))
-        .on_action(cx.listener(|_, _: &ToggleFullscreen, window, _| {
-            window.toggle_fullscreen();
         }))
     }
 }

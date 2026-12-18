@@ -81,6 +81,9 @@ mod decrypt_encrypt;
 mod decrypt_operations;
 #[path = "decrypt_plaintext.rs"]
 mod decrypt_plaintext;
+#[path = "decrypt_unlock.rs"]
+mod decrypt_unlock;
+pub use decrypt_unlock::UnlockPolicy;
 #[path = "decrypt_validation.rs"]
 mod decrypt_validation;
 impl Gpg {
@@ -124,6 +127,32 @@ mod tests {
             store,
             Entry::from_relative_file("entry.gpg").unwrap(),
         )
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn unlock_rejects_wrong_plaintext_and_cancelled_requests() {
+        let (dir, gpg, store, _) = fake_gpg(
+            r#"if "--encrypt" in sys.argv:
+    assert "original" in sys.argv
+    sys.stdin.buffer.read()
+    sys.stdout.buffer.write(b"cipher")
+else:
+    sys.stdout.buffer.write(b"wrong answer")"#,
+        );
+        fs::write(dir.path().join(".gpg-id"), "original\n").unwrap();
+        let policy = store.unlock_policy().unwrap();
+        fs::write(dir.path().join(".gpg-id"), "replacement\n").unwrap();
+        let cancel = Cancellation::default();
+        assert!(matches!(
+            gpg.verify_access(&policy, &cancel),
+            Err(Error::DecryptionFailed)
+        ));
+        cancel.cancel();
+        assert!(matches!(
+            gpg.verify_access(&policy, &cancel),
+            Err(Error::Cancelled)
+        ));
     }
 
     // Bound the entire call independently of the GPG worker's own deadline.

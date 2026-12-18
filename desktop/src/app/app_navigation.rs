@@ -58,6 +58,9 @@ impl PassApp {
     }
 
     pub(crate) fn active_screen(&self) -> Screen {
+        if self.state.lock.locked() {
+            return Screen::Locked;
+        }
         if self.state.move_dialog.is_some() {
             Screen::MoveEntry
         } else if self.state.qr.is_open() {
@@ -114,6 +117,7 @@ impl PassApp {
 
     pub(crate) fn hide(&mut self, cx: &mut Context<Self>) {
         match self.active_screen() {
+            Screen::Locked => return self.cancel_unlock(cx),
             Screen::MoveEntry => return self.cancel_move_entry(cx),
             Screen::QrCode => self.clear_qr(),
             Screen::Confirmation => self.state.pending_confirmation = None,
@@ -860,6 +864,73 @@ fn path_search_reveals_collapsed_results_and_restores_browsing(cx: &mut gpui::Te
             assert!(app.state.folder_expanded("personal"));
             assert!(!app.state.folder_expanded("work"));
             assert_eq!(app.state.filtered.len(), 3);
+        })
+        .unwrap();
+}
+
+#[cfg(test)]
+#[gpui::test]
+fn app_lock_blocks_shortcuts_and_drops_secrets(cx: &mut gpui::TestAppContext) {
+    cx.update(app_actions::bind_keys);
+    let window = open_demo_shortcut_view(cx, Screen::Composer, true);
+    window
+        .update(cx, |app, _, _| {
+            app.set_window_active(true);
+            app.state.custom_entry_name.push_str("private");
+            app.state.composer_content.push_str("draft");
+            app.state.query.push_str("sensitive");
+        })
+        .unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    visual.simulate_keystrokes("ctrl-l");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("escape ctrl-n ctrl-r");
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("lock-screen").is_some());
+    window
+        .update(cx, |app, _, cx| {
+            assert!(app.state.entries.is_empty());
+            assert!(
+                app.state
+                    .session
+                    .revealed(cx.background_executor().now())
+                    .is_none()
+            );
+            assert!(app.state.composer_content.is_empty());
+            assert!(app.state.custom_entry_name.is_empty());
+            assert!(app.state.query.is_empty());
+            assert!(!app.state.navigation.composer_open());
+        })
+        .unwrap();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    window
+        .update(cx, |app, _, _| {
+            assert_eq!(app.active_screen(), Screen::Entries);
+            assert!(!app.state.entries.is_empty());
+        })
+        .unwrap();
+}
+
+#[cfg(test)]
+#[gpui::test]
+fn app_lock_idle_cancels_late_reveal(cx: &mut gpui::TestAppContext) {
+    let window = open_demo_shortcut_view(cx, Screen::Entries, false);
+    window
+        .update(cx, |app, _, cx| {
+            let request = app.state.session.begin_reveal().unwrap();
+            let (sender, receiver) = mpsc::sync_channel(1);
+            app.state.reveal = Some((request, receiver));
+            app.state.lock.idle_timeout = Some(Duration::from_secs(5));
+            app.record_activity(cx);
+            app.tick(cx);
+            assert_eq!(app.active_screen(), Screen::Entries);
+            app.state.lock.last_input -= Duration::from_secs(5);
+            app.tick(cx);
+            assert_eq!(app.active_screen(), Screen::Locked);
+            assert!(!app.state.session.is_pending());
+            assert!(sender.send(Err(Error::Cancelled)).is_err());
         })
         .unwrap();
 }

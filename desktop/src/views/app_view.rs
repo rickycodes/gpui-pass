@@ -8,6 +8,10 @@ impl Render for PassApp {
         let _render_sample = diagnostics::measure_render();
         let screen = self.active_screen();
         let main_content = match screen {
+            Screen::Locked => {
+                self.state.focus.focus(window);
+                self.lock_view(cx)
+            }
             Screen::MoveEntry => self.move_entry_view(window, cx),
             Screen::QrCode => self.qr_code_view(cx),
             Screen::Confirmation => self.confirmation_view(cx),
@@ -25,37 +29,49 @@ impl Render for PassApp {
                     .into_any_element()
             }
         };
-        Self::bind_actions(div().size_full().key_context("Pass"), cx)
-            .child(
-                div()
-                    .size_full()
-                    .flex()
-                    .flex_col()
-                    .bg(rgb(self.state.theme.colors.background))
-                    .text_color(rgb(self.state.theme.colors.ink))
-                    .font_family("Inter")
-                    .text_size(px(15.))
-                    .when(screen == Screen::Entries, |view| {
-                        view.key_context("Entries")
-                    })
-                    .track_focus(&self.state.focus)
-                    .when(
-                        matches!(screen, Screen::Entries | Screen::CardStatus),
-                        |view| {
-                            view.child(self.titlebar(
-                                "titlebar",
-                                Some(self.navigation_links(cx)),
-                                cx,
-                            ))
-                        },
-                    )
-                    .child(main_content)
-                    .when(
-                        !matches!(screen, Screen::MoveEntry | Screen::Confirmation),
-                        |view| view.child(self.footer(window, cx)),
+        Self::bind_actions(
+            div().size_full().key_context("Pass"),
+            screen == Screen::Locked,
+            cx,
+        )
+        .when(
+            self.state.lock.idle_timeout.is_some() && screen != Screen::Locked,
+            |view| {
+                view.capture_any_mouse_down(cx.listener(|app, _, _, cx| app.record_activity(cx)))
+                    .on_mouse_move(cx.listener(|app, _, _, cx| app.record_activity(cx)))
+                    .on_scroll_wheel(cx.listener(|app, _, _, cx| app.record_activity(cx)))
+            },
+        )
+        .child(
+            div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .bg(rgb(self.state.theme.colors.background))
+                .text_color(rgb(self.state.theme.colors.ink))
+                .font_family("Inter")
+                .text_size(px(15.))
+                .when(screen == Screen::Entries, |view| {
+                    view.key_context("Entries")
+                })
+                .when(screen == Screen::Locked, |view| view.key_context("Locked"))
+                .track_focus(&self.state.focus)
+                .when(
+                    matches!(screen, Screen::Entries | Screen::CardStatus),
+                    |view| {
+                        view.child(self.titlebar("titlebar", Some(self.navigation_links(cx)), cx))
+                    },
+                )
+                .child(main_content)
+                .when(
+                    !matches!(
+                        screen,
+                        Screen::Locked | Screen::MoveEntry | Screen::Confirmation
                     ),
-            )
-            .children(resize_handles())
+                    |view| view.child(self.footer(window, cx)),
+                ),
+        )
+        .children(resize_handles())
     }
 }
 

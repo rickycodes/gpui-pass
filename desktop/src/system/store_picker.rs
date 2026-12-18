@@ -69,6 +69,7 @@ impl PassApp {
             return;
         }
         self.state.store_picker_open = true;
+        let generation = self.state.lock.generation;
         let label = i18n::text(prompt);
         window.activate_window();
         let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
@@ -95,6 +96,9 @@ impl PassApp {
             };
             let _ = entity.update(cx, |app, cx| {
                 app.state.store_picker_open = false;
+                if app.state.lock.generation != generation {
+                    return;
+                }
                 match result {
                     Ok(Some(path)) => on_selected(app, path, cx),
                     Ok(None) => {}

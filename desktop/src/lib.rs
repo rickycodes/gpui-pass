@@ -28,12 +28,17 @@ use clipboard::ClipboardState;
 mod app_actions;
 #[path = "app/app_lifecycle.rs"]
 mod app_lifecycle;
+#[path = "system/app_lock.rs"]
+mod app_lock;
+use app_lock::{AppLock, LockState};
 #[path = "app/app_state.rs"]
 mod app_state;
 #[path = "views/app_view.rs"]
 mod app_view;
 #[path = "ui/centered_screen.rs"]
 mod centered_screen;
+#[path = "views/lock_view.rs"]
+mod lock_view;
 use centered_screen::centered_screen;
 #[path = "ui/brand.rs"]
 mod brand;
@@ -202,7 +207,14 @@ impl Options {
     }
 }
 
-type LoadedStore = Result<(Store, Vec<Entry>), Error>;
+type LoadedStore = Result<
+    (
+        Store,
+        Vec<Entry>,
+        Result<Arc<gpui_pass_core::UnlockPolicy>, Error>,
+    ),
+    Error,
+>;
 type OnboardingResult = Result<(), Error>;
 
 type VersionedSecretResult = Result<(Secret, Option<EntryRevision>), Error>;
@@ -313,6 +325,7 @@ impl Drop for PendingCopy {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Screen {
+    Locked,
     Entries,
     CardStatus,
     Composer,
@@ -324,6 +337,7 @@ pub(crate) enum Screen {
 pub(crate) struct PassApp {
     pub(crate) state: AppState,
     _activation: Subscription,
+    _input: Option<Subscription>,
 }
 
 impl PassApp {

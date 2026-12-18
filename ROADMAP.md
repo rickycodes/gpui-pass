@@ -173,9 +173,6 @@ The initial format is intentionally not a complete clone of a `pass` store.
 - Generator profiles by folder and named store profiles.
 - Credential rotation sessions, hand-typing view, quick-copy fields, and local TOTP.
 - Export a single entry to another recipient and local links that open a selected entry.
-- Application lock and re-authentication that hide rendered secrets and require
-  a fresh GnuPG operation, while documenting that the app cannot purge
-  authorization cached by the user's GnuPG agent.
 - Bulk selection and explicit multi-entry operations such as delete, export, or recipient-policy-aware re-encryption.
 - Entry history and diff viewing when local history is available, without
   making Git management part of the application.

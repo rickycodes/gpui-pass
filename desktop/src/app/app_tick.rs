@@ -3,6 +3,9 @@ use super::*;
 impl PassApp {
     pub(crate) fn tick(&mut self, cx: &mut Context<Self>) {
         diagnostics::performance_tick(self.store_is_loading(), self.state.active);
+        if self.poll_lock(cx) {
+            return;
+        }
         self.poll_onboarding(cx);
         self.poll_onboarding_recipient(cx);
         if self
@@ -47,7 +50,9 @@ impl PassApp {
             let preview = self.state.preview_store_load;
             self.state.preview_store_load = false;
             match result {
-                Ok((store, entries)) => {
+                Ok((store, entries, policy)) => {
+                    self.state.lock.policy = Some(policy);
+                    self.state.lock.last_input = cx.background_executor().now();
                     let initialized = store.has_root_recipient_policy().unwrap_or(true);
                     self.start_store_change_watcher(store.root().to_path_buf());
                     self.state.store = Some(store);

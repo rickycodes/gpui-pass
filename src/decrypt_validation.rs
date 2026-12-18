@@ -80,6 +80,11 @@ impl Gpg {
         entry: &Entry,
     ) -> Result<RecipientPolicy, Error> {
         let policy = store.recipients_for_entry(entry)?;
+        self.verify_policy(&policy)?;
+        Ok(policy)
+    }
+
+    pub(super) fn verify_policy(&self, policy: &RecipientPolicy) -> Result<(), Error> {
         if let Some(signature) = &policy.signature {
             self.verify_recipient_signature(
                 policy.contents.as_deref().ok_or(Error::InvalidRecipients)?,
@@ -87,7 +92,7 @@ impl Gpg {
                 &policy.signing_keys,
             )?;
         }
-        Ok(policy)
+        Ok(())
     }
 
     #[cfg(unix)]

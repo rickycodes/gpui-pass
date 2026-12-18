@@ -137,6 +137,7 @@ pub(crate) struct AppState {
 
     // Store loading, process configuration, and lifecycle.
     pub(super) active: bool,
+    pub(super) lock: AppLock,
     pub(super) store: Option<Store>,
     pub(super) path: Option<PathBuf>,
     pub(super) gpg: PathBuf,
@@ -199,7 +200,8 @@ impl AppState {
     }
 
     pub(super) fn foreground_crypto_active(&self) -> bool {
-        self.reveal.is_some()
+        self.lock.checking()
+            || self.reveal.is_some()
             || self.copy_pending.is_some()
             || self.saving.is_some()
             || self.pending_move().is_some()
@@ -252,6 +254,7 @@ impl AppState {
             composer_content_focus: cx.focus_handle(),
             custom_entry_name_focus: cx.focus_handle(),
             active: window.is_window_active(),
+            lock: AppLock::new(cx.background_executor().now()),
             store: None,
             path: options.store,
             gpg: options.gpg,

@@ -118,6 +118,12 @@ fn roundtrips_a_real_pass_store_without_changing_existing_entries() {
             Ok(None)
         })
         .unwrap();
+    #[cfg(target_os = "linux")]
+    {
+        let policy = initialized_store.unlock_policy().unwrap();
+        gpg.verify_access(&policy, &cancel).unwrap();
+        assert!(initialized_store.entries().unwrap().is_empty());
+    }
     let initialized_entry = Entry::from_relative_file("app/initialized.gpg").unwrap();
     let initialized_secret =
         Secret::from_bytes(Zeroizing::new(b"created-by-gpui-pass\n".to_vec())).unwrap();

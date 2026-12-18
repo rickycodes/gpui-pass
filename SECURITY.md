@@ -38,6 +38,8 @@ Backend-owned plaintext is zeroized on drop. GPUI receives owned text for shapin
 
 GnuPG may cache key authorization independently. Hiding the UI does not purge or lock the agent. The application never kills the user's normal agent.
 
+`Ctrl+L` locks the current window, not the filesystem or a future launch. The app discards drafts, drops pending results and requests cancellation; a write already committed cannot be undone. Clipboard restoration requires ownership and may wait for window focus. Unlock encrypts a fresh random challenge for the root recipients captured at store load (including `PASSWORD_STORE_KEY` overrides), verifies signed policies as for writes, then decrypts and compares the result. It does not read an entry. Any one matching key suffices; nested recipient policies still govern individual entries. A missing or invalid root policy can prevent unlocking. Lock your OS session to protect against someone who can restart the app or access your files.
+
 Card removal does not currently trigger immediate clearing of already visible content; focus, explicit hide, and timeout still apply. Fresh decryption follows GnuPG's card/PIN/touch policy. Requests are not silently retried, and the app never submits a PIN.
 
 PIN-launch and card-busy events are hints, not a reliable indication of PIN

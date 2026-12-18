@@ -8,9 +8,19 @@ impl PassApp {
             cx.notify();
         });
         state.search_focus.focus(window);
+        let input = state.lock.idle_timeout.map(|_| {
+            let handle = window.window_handle();
+            let entity = cx.weak_entity();
+            cx.intercept_keystrokes(move |_, window, cx| {
+                if window.window_handle() == handle {
+                    let _ = entity.update(cx, |app, cx| app.record_activity(cx));
+                }
+            })
+        });
         let mut app = Self {
             state,
             _activation: subscription,
+            _input: input,
         };
         cx.on_app_quit(|app, cx| {
             app.clear_qr();
@@ -162,8 +172,11 @@ impl PassApp {
             let (sender, receiver) = mpsc::sync_channel(1);
             self.state.load = Some(receiver);
             std::thread::spawn(move || {
-                let result = Store::open(path)
-                    .and_then(|store| store.entries().map(|entries| (store, entries)));
+                let result = Store::open(path).and_then(|store| {
+                    let entries = store.entries()?;
+                    let policy = store.unlock_policy().map(Arc::new);
+                    Ok((store, entries, policy))
+                });
                 let _ = sender.send(result);
             });
         } else {
