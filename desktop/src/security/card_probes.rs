@@ -84,7 +84,62 @@ impl PassApp {
         });
     }
 
-    pub(crate) fn apply_card_probe(&mut self, result: CardProbeResult, cx: &mut Context<Self>) {
+    pub(super) fn poll_card_probes(&mut self, cx: &mut Context<Self>) {
+        let probes = &mut self.state.card_probe_state;
+        let refresh = &self.state.card_refresh;
+        if let Some(ProbeResult::Current(info)) =
+            CardProbe::take_result(&mut probes.yubikey.check, refresh)
+            && self.state.yubikey_usb_watcher.present == Some(true)
+            && self.state.yubikey_status.info.as_ref() != Some(&info)
+        {
+            self.state.yubikey_status.info = Some(info);
+            cx.notify();
+        }
+
+        let gpg = &mut probes.gpg;
+        let Some(result) = CardProbe::take_result(&mut gpg.check, refresh) else {
+            return;
+        };
+        gpg.last_checked = Some(Instant::now());
+        gpg.refresh_pending = false;
+        match result {
+            ProbeResult::Current(result) => {
+                self.state.card_refresh.probe_completed();
+                self.apply_card_probe(result, cx);
+            }
+            ProbeResult::Stale => {
+                trace!("[card-detect] Discarding obsolete probe");
+                self.start_card_check();
+            }
+            ProbeResult::Disconnected => {
+                let delay = self.state.card_refresh.disconnected_retry_delay();
+                gpg.retry_at = Some(Instant::now() + delay);
+                trace!(
+                    "[card-detect] Probe worker disconnected; retrying in {}ms",
+                    delay.as_millis()
+                );
+            }
+        }
+    }
+
+    pub(super) fn retry_card_probes(&mut self) {
+        let probes = &self.state.card_probe_state;
+        if probes.gpg.check.is_some() {
+            return;
+        }
+        let pending = probes.gpg.refresh_pending && !probes.running();
+        let gpg = &mut self.state.card_probe_state.gpg;
+        let due = |at: &mut Instant| *at <= Instant::now();
+        let retry_worker = gpg.retry_at.take_if(due).is_some();
+        let retry_details = self.state.yubikey_usb_watcher.present == Some(true)
+            && self.state.card_status.details.is_none()
+            && gpg.detail_retry_at.take_if(due).is_some();
+        if pending || retry_worker || retry_details {
+            self.start_card_check();
+        }
+    }
+
+    fn apply_card_probe(&mut self, result: CardProbeResult, cx: &mut Context<Self>) {
         trace!(
             "[card-detect] Applying current probe: state={:?}, details={}",
             result.connection,

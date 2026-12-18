@@ -115,7 +115,16 @@ impl<T> CardProbe<T> {
         self.id
     }
 
-    pub fn poll(&self, refresh: &CardRefresh) -> Option<ProbeResult<T>> {
+    pub(crate) fn take_result(
+        slot: &mut Option<Self>,
+        refresh: &CardRefresh,
+    ) -> Option<ProbeResult<T>> {
+        let result = slot.as_ref()?.poll(refresh)?;
+        *slot = None;
+        Some(result)
+    }
+
+    fn poll(&self, refresh: &CardRefresh) -> Option<ProbeResult<T>> {
         match self.receiver.try_recv() {
             Ok(value) => {
                 let current = self.generation == refresh.generation();

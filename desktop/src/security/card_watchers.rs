@@ -1,5 +1,7 @@
 use super::*;
 
+pub(super) const WATCHER_RETRY_DELAY: Duration = Duration::from_secs(2);
+
 impl PassApp {
     pub(crate) fn start_card_watcher(&mut self) {
         let gpg_parent = self
@@ -27,13 +29,13 @@ impl PassApp {
             .spawn()
         else {
             self.state.gpg_card_watcher.supported = Some(false);
-            self.state.gpg_card_watcher.retry_at = Some(Instant::now() + Duration::from_secs(2));
+            self.state.gpg_card_watcher.retry_at = Some(Instant::now() + WATCHER_RETRY_DELAY);
             return;
         };
         let Some(stdout) = child.stdout.take() else {
             let _ = child.kill();
             self.state.gpg_card_watcher.supported = Some(false);
-            self.state.gpg_card_watcher.retry_at = Some(Instant::now() + Duration::from_secs(2));
+            self.state.gpg_card_watcher.retry_at = Some(Instant::now() + WATCHER_RETRY_DELAY);
             return;
         };
 
@@ -96,12 +98,12 @@ impl PassApp {
             .stderr(Stdio::null())
             .spawn()
         else {
-            self.state.yubikey_usb_watcher.retry_at = Some(Instant::now() + Duration::from_secs(2));
+            self.state.yubikey_usb_watcher.retry_at = Some(Instant::now() + WATCHER_RETRY_DELAY);
             return;
         };
         let Some(stdout) = child.stdout.take() else {
             let _ = child.kill();
-            self.state.yubikey_usb_watcher.retry_at = Some(Instant::now() + Duration::from_secs(2));
+            self.state.yubikey_usb_watcher.retry_at = Some(Instant::now() + WATCHER_RETRY_DELAY);
             return;
         };
 
