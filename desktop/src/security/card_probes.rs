@@ -1,6 +1,25 @@
 use super::*;
 
 impl PassApp {
+    pub(crate) fn verify_device(&mut self, cx: &mut Context<Self>) {
+        if self.state.device_verification.running() {
+            return;
+        }
+        self.clear_message();
+        self.state.verification_state_seen = VerificationState::Idle;
+        self.state.verification_notification_until = None;
+        if self.state.foreground_crypto_active() || self.state.card_probe_state.running() {
+            self.state.device_verification.busy();
+        } else if let Some(product_id) = self.state.yubikey_status.usb_product_id() {
+            self.state
+                .device_verification
+                .start(self.state.card_refresh.generation(), product_id);
+        } else {
+            self.state.device_verification.unavailable();
+        }
+        cx.notify();
+    }
+
     pub(crate) fn start_card_check(&mut self) {
         // A refresh request is not a physical card change. Coalesce requests
         // without making the running probe's result stale.
@@ -52,12 +71,7 @@ impl PassApp {
             || self.state.yubikey_status.info.is_some()
             || self.state.card_probe_state.yubikey.check.is_some()
             || self.state.yubikey_usb_watcher.present != Some(true)
-            || !self
-                .state
-                .yubikey_status
-                .usb_reader
-                .as_ref()
-                .is_some_and(|details| details.vendor_id == 0x1050)
+            || self.state.yubikey_status.usb_product_id().is_none()
         {
             return;
         }

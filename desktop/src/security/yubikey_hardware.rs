@@ -1,8 +1,8 @@
 use super::card_hardware::connected_ccid_usb_readers;
 use super::*;
 
-pub(crate) fn yubikey_product_image(device_type: Option<&str>) -> Option<Arc<Image>> {
-    let device_type = device_type?.trim();
+pub(crate) fn yubikey_product_image(device_type: &str) -> Option<Arc<Image>> {
+    let device_type = device_type.trim();
     [
         ("YubiKey 5Ci", &YUBIKEY_5CI_IMAGE),
         ("YubiKey 5C Nano", &YUBIKEY_5C_NANO_IMAGE),
@@ -79,7 +79,7 @@ pub(crate) fn usb_reader_for_yubikey(reader: Option<&str>) -> Option<UsbReaderDe
 
     let mut yubico_readers = readers
         .iter()
-        .filter(|(details, _)| details.vendor_id == 0x1050)
+        .filter(|(details, _)| details.is_yubico())
         .map(|(details, _)| details)
         .collect::<Vec<_>>();
     if yubico_readers.len() == 1 {

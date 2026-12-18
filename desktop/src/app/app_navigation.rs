@@ -48,6 +48,15 @@ impl PassApp {
         self.state.focus.focus(window);
         cx.notify();
     }
+
+    pub(crate) fn leave_card_status(&mut self, cx: &mut Context<Self>) {
+        self.state.device_verification.cancel();
+        self.state.verification_state_seen = self.state.device_verification.state();
+        self.state.verification_notification_until = None;
+        self.state.navigation.go_to(Page::Entries);
+        cx.notify();
+    }
+
     pub(crate) fn active_screen(&self) -> Screen {
         if self.state.move_dialog.is_some() {
             Screen::MoveEntry

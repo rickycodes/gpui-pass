@@ -52,6 +52,21 @@ impl PassApp {
             .scroll_to_item(0, ScrollStrategy::Top);
     }
 
+    pub(crate) fn path_label(&self) -> String {
+        if self.state.demo {
+            return i18n::text("smartcard-fictional-entries-in-memory");
+        }
+        self.state.path.as_ref().map_or_else(
+            || i18n::text("smartcard-no-store-selected"),
+            |path| {
+                path.to_string_lossy()
+                    .chars()
+                    .filter(|c| !c.is_control())
+                    .collect()
+            },
+        )
+    }
+
     fn add_folder_paths(folder: &str, folders: &mut HashSet<String>) {
         let mut path = String::new();
         for part in folder.split('/').filter(|part| !part.is_empty()) {

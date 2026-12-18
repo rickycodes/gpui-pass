@@ -87,6 +87,12 @@ pub(crate) struct UsbReaderDetails {
     pub(crate) location: String,
 }
 
+impl UsbReaderDetails {
+    pub(crate) fn is_yubico(&self) -> bool {
+        self.vendor_id == 0x1050
+    }
+}
+
 #[derive(Clone)]
 pub(crate) enum ParsedCardStatus {
     Detected(CardDetails),
@@ -148,4 +154,13 @@ pub(crate) struct CardStatusState {
 pub(crate) struct YubiKeyStatusState {
     pub(crate) info: Option<YubiKeyInfo>,
     pub(crate) usb_reader: Option<UsbReaderDetails>,
+}
+
+impl YubiKeyStatusState {
+    pub(crate) fn usb_product_id(&self) -> Option<u16> {
+        self.usb_reader
+            .as_ref()
+            .filter(|reader| reader.is_yubico())
+            .map(|reader| reader.product_id)
+    }
 }
