@@ -163,6 +163,7 @@ smartcard-key-algorithms = Key algorithms
 smartcard-pin-retries = PIN retries
 smartcard-signature-count = Signature count
 smartcard-loading-card-details = Loading card details from GnuPG…
+smartcard-gnupg-delayed = USB detected your YubiKey, but GnuPG hasn’t returned card details. Retrying automatically. Run gpg --card-status to check.
 smartcard-no-additional-details = GnuPG has not reported additional card details.
 smartcard-recent-activity = Recent activity: { $event } · { $operation }
 smartcard-fictional-entries-in-memory = Fictional entries · in memory

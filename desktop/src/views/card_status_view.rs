@@ -73,16 +73,20 @@ impl PassApp {
             let loading = probe.check.is_some()
                 || probe.detail_retry_at.is_some()
                 || probe.retry_at.is_some();
-            let key = if loading {
-                "smartcard-loading-card-details"
+            let delayed = self.state.yubikey_usb_watcher.present == Some(true)
+                && self.state.card_refresh.details_delayed();
+            let (key, color) = if delayed {
+                ("smartcard-gnupg-delayed", theme.colors.danger)
+            } else if loading {
+                ("smartcard-loading-card-details", theme.colors.muted)
             } else {
-                "smartcard-no-additional-details"
+                ("smartcard-no-additional-details", theme.colors.muted)
             };
             page = page.child(
                 div()
                     .max_w(px(CARD_WIDTH))
                     .text_size(px(12.))
-                    .text_color(rgb(theme.colors.muted))
+                    .text_color(rgb(color))
                     .child(i18n::text(key)),
             );
         }

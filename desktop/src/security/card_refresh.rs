@@ -53,6 +53,10 @@ impl CardRefresh {
         self.generation
     }
 
+    pub fn details_delayed(&self) -> bool {
+        self.misses >= 4 || self.disconnected_workers >= 4
+    }
+
     pub fn retry_delay(&mut self) -> Duration {
         next_retry_delay(&mut self.misses)
     }
@@ -237,10 +241,13 @@ mod tests {
         assert_eq!(refresh.retry_delay(), Duration::from_millis(250));
         assert_eq!(refresh.retry_delay(), Duration::from_millis(500));
         assert_eq!(refresh.retry_delay(), Duration::from_secs(1));
+        assert!(!refresh.details_delayed());
         for _ in 0..300 {
             assert_eq!(refresh.retry_delay(), Duration::from_secs(3));
         }
+        assert!(refresh.details_delayed());
         refresh.observe(false);
+        assert!(!refresh.details_delayed());
         refresh.observe(true);
         assert_eq!(refresh.retry_delay(), Duration::from_millis(250));
     }

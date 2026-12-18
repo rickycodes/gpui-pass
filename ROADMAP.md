@@ -77,13 +77,12 @@ These are future improvements, not commitments or release blockers.
 
 ### Next priorities
 
-1. Distinguish USB presence from GnuPG readiness on the card status screen.
-2. Add **Duplicate entry**. Reuse the move workflow's destination picker and
+1. Add **Duplicate entry**. Reuse the move workflow's destination picker and
    recipient checks, but always keep the source. Preserve ciphertext when
    recipients match; otherwise re-encrypt for the destination.
-3. Improve search across collapsed folders, starting with full-path matching
+2. Improve search across collapsed folders, starting with full-path matching
    and inline match highlighting. Evaluate fuzzy matching separately.
-4. Add expand/collapse all and breadcrumbs for deeply nested folders.
+3. Add expand/collapse all and breadcrumbs for deeply nested folders.
 
 ### GnuPG smart-card reliability and coexistence
 
@@ -96,20 +95,14 @@ Generic CCID-reader card insertion/removal is not observed live, so its
 displayed status can remain stale until the next check. This trades live
 generic-reader status for reduced contention with external GnuPG operations.
 
-In one observed session, USB detected the key at startup but GnuPG returned
-no output for over 30 seconds. The screen stayed on “Loading card details”
-until the key was reinserted. The cause is unknown.
+After four unsuccessful probes, Card status distinguishes USB detection
+from GnuPG readiness and suggests `gpg --card-status`. Background retries
+continue until recovery or removal. Optional HID metadata does not require
+a successful GnuPG probe. Diagnostics distinguish empty responses, failures,
+and timeouts without recording raw output or device identifiers.
 
-- After repeated misses, show that USB detected the key but GnuPG has not
-  supplied card details. Suggest checking `gpg --card-status` and clear the
-  warning automatically on recovery or removal.
-- Show available USB and YubiKey model information without waiting for GnuPG
-  where possible. Keep hardware verification distinct from GnuPG readiness.
-- Distinguish empty output, command failure, and timeout in diagnostics
-  without logging raw output or device identifiers. Never restart the user's
-  `gpg-agent` or `scdaemon` automatically.
-- Test prolonged misses, recovery without reinsertion, and removal while a
-  retry is pending.
+Remaining hardware validation:
+
 - Verify coexistence with Git signing, including repeated insert/remove and
   concurrent app/external GnuPG workflows.
 
@@ -119,8 +112,6 @@ The entry operations, text input, entry detail, sidebar scroll, app state,
 and card status view cleanups are complete. Treat 300 lines as a guideline;
 keep inline tests with their implementation when that makes them easier to follow.
 
-- Separate USB events, probe results, and retry scheduling in
-  `desktop/src/security/card_presence.rs` before changing retry behavior.
 - Review `src/decrypt.rs` and `desktop/src/lib.rs` for responsibilities that
   can move into existing modules.
 

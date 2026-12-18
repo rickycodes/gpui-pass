@@ -114,6 +114,7 @@ impl PassApp {
             ProbeResult::Disconnected => {
                 let delay = self.state.card_refresh.disconnected_retry_delay();
                 gpg.retry_at = Some(Instant::now() + delay);
+                cx.notify();
                 trace!(
                     "[card-detect] Probe worker disconnected; retrying in {}ms",
                     delay.as_millis()
@@ -145,6 +146,9 @@ impl PassApp {
             result.connection,
             result.details.is_some()
         );
+        // The optional HID query does not depend on OpenPGP enumeration.
+        // Start it between GPG probes so it never competes with a running check.
+        self.start_yubikey_info_probe();
         if self.state.yubikey_usb_watcher.present == Some(true)
             && (result.connection != CardConnection::Connected || result.details.is_none())
         {
@@ -181,10 +185,87 @@ impl PassApp {
         } else if self.state.card_status.details.is_some() {
             self.state.card_probe_state.gpg.detail_retry_at = None;
             self.state.card_refresh.completed();
-            self.start_yubikey_info_probe();
         }
         if changed {
             cx.notify();
         }
     }
+}
+
+#[cfg(test)]
+#[gpui::test]
+fn missing_details_recover_or_clear_on_removal(cx: &mut gpui::TestAppContext) {
+    let window = cx.update(|cx| {
+        cx.open_window(Default::default(), |window, cx| {
+            cx.new(|cx| {
+                PassApp::new(
+                    Options {
+                        store: None,
+                        gpg: PathBuf::from("/nonexistent/gpg"),
+                        demo: true,
+                        loading_demo: false,
+                        onboarding_demo: false,
+                    },
+                    window,
+                    cx,
+                )
+            })
+        })
+        .unwrap()
+    });
+    window
+        .update(cx, |app, _, cx| {
+            app.state.card_refresh.observe(true);
+            app.state.yubikey_usb_watcher.present = Some(true);
+            let miss = || CardProbeResult {
+                connection: CardConnection::NotDetected,
+                details: None,
+            };
+            let mut complete = |app: &mut PassApp, result| {
+                let (sender, receiver) = mpsc::channel();
+                app.state.card_probe_state.gpg.check = Some(CardProbe::new(
+                    "fixture",
+                    app.state.card_refresh.generation(),
+                    receiver,
+                ));
+                sender.send(result).unwrap();
+                app.poll_card_probes(cx);
+            };
+            for attempt in 1..=5 {
+                complete(app, miss());
+                assert_eq!(app.state.card_refresh.details_delayed(), attempt >= 4);
+                assert_eq!(app.state.card_status.connection, CardConnection::Connected);
+                assert!(app.state.card_probe_state.gpg.detail_retry_at.is_some());
+            }
+            let ParsedCardStatus::Detected(details) =
+                parse_card_status("Reader:Fixture:\nversion:0304:\n")
+            else {
+                panic!("expected card details");
+            };
+            complete(
+                app,
+                CardProbeResult {
+                    connection: CardConnection::Connected,
+                    details: Some(details),
+                },
+            );
+            assert!(!app.state.card_refresh.details_delayed());
+            assert!(app.state.card_probe_state.gpg.detail_retry_at.is_none());
+            complete(app, miss());
+            assert!(app.state.card_status.details.is_some());
+
+            app.state.card_status.details = None;
+            for _ in 0..4 {
+                complete(app, miss());
+            }
+            assert!(app.state.card_refresh.details_delayed());
+            app.apply_yubikey_usb_devices(HashSet::new(), cx);
+            assert!(!app.state.card_refresh.details_delayed());
+            assert!(app.state.card_probe_state.gpg.detail_retry_at.is_none());
+            assert_eq!(
+                app.state.card_status.connection,
+                CardConnection::NotDetected
+            );
+        })
+        .unwrap();
 }

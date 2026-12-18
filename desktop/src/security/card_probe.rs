@@ -18,6 +18,7 @@ pub(crate) fn check_card_status(executable: &std::path::Path, probe_id: u64) -> 
         .stderr(Stdio::piped())
         .spawn()
     else {
+        trace!("probe.spawn_error id={probe_id} kind=gpg");
         return CardProbeResult {
             connection: CardConnection::Unavailable,
             details: None,
@@ -40,12 +41,31 @@ pub(crate) fn check_card_status(executable: &std::path::Path, probe_id: u64) -> 
             };
         }
     };
+    let empty = output.stdout.is_empty() && output.stderr.is_empty();
+    let outcome = if !output.status.success() {
+        "failed"
+    } else if empty {
+        "empty"
+    } else {
+        "output"
+    };
     trace!(
-        "probe.output id={probe_id} stdout_bytes={} stderr_bytes={} elapsed_ms={}",
+        "probe.output id={probe_id} outcome={outcome} exit={:?} stdout_bytes={} stderr_bytes={} elapsed_ms={}",
+        output.status.code(),
         output.stdout.len(),
         output.stderr.len(),
         started.elapsed().as_millis()
     );
+    if empty {
+        return CardProbeResult {
+            connection: if output.status.success() {
+                CardConnection::NotDetected
+            } else {
+                CardConnection::Unavailable
+            },
+            details: None,
+        };
+    }
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     let combined_output = format!("{stdout}\n{stderr}");
@@ -84,7 +104,7 @@ pub(crate) fn check_card_status(executable: &std::path::Path, probe_id: u64) -> 
             }
         }
     }
-    let diagnostic = String::from_utf8_lossy(&output.stderr).to_ascii_lowercase();
+    let diagnostic = stderr.to_ascii_lowercase();
     let connection = if diagnostic.contains("no agent running")
         || diagnostic.contains("can't connect to the agent")
         || diagnostic.contains("cannot connect to the agent")
