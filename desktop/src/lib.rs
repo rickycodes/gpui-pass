@@ -57,6 +57,8 @@ mod constants;
 mod editor_input;
 #[path = "app/entry_access.rs"]
 mod entry_access;
+#[path = "views/entry_actions_view.rs"]
+mod entry_actions_view;
 #[path = "views/entry_detail_view.rs"]
 mod entry_detail_view;
 #[path = "input/entry_editor.rs"]

@@ -1,16 +1,19 @@
 use super::*;
 
 impl PassApp {
+    pub(super) fn can_move_entry(&self) -> bool {
+        !self.state.demo
+            && self.state.store.is_some()
+            && self.state.saving.is_none()
+            && self.state.pending_confirmation.is_none()
+            && self.state.move_dialog.is_none()
+            && !self.state.entry_edit.editing
+            && !self.state.session.is_pending()
+            && self.state.copy_pending.is_none()
+    }
+
     pub(super) fn request_move_entry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.state.demo
-            || self.state.store.is_none()
-            || self.state.saving.is_some()
-            || self.state.pending_confirmation.is_some()
-            || self.state.move_dialog.is_some()
-            || self.state.entry_edit.editing
-            || self.state.session.is_pending()
-            || self.state.copy_pending.is_some()
-        {
+        if !self.can_move_entry() {
             return;
         }
         let Some(source) = self.state.session.selected().cloned() else {
