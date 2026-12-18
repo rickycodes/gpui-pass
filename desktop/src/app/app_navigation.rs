@@ -547,6 +547,38 @@ fn qr_decryption_never_enters_visible_reveal_state(cx: &mut gpui::TestAppContext
         })
         .unwrap();
 }
+
+#[cfg(test)]
+#[gpui::test]
+fn disconnected_decryption_releases_the_session_and_allows_retry(cx: &mut gpui::TestAppContext) {
+    let window = open_demo_shortcut_view(cx, Screen::Entries, false);
+    window
+        .update(cx, |app, _, cx| {
+            app.set_window_active(true);
+            let request = app.state.session.begin_reveal().unwrap();
+            let (sender, receiver) = mpsc::sync_channel(1);
+            app.state.reveal = Some((request, receiver));
+            app.state.qr = QrState::PreparingEntry;
+            app.tick(cx);
+            assert!(app.state.session.is_pending());
+            drop(sender);
+            app.tick(cx);
+            assert!(!app.state.session.is_pending());
+            assert!(!app.state.qr.is_open());
+            assert!(!app.state.foreground_crypto_active());
+            app.copy_selected(cx);
+            app.tick(cx);
+            assert!(app.state.clipboard.active());
+            assert!(
+                app.state
+                    .session
+                    .revealed(cx.background_executor().now())
+                    .is_none()
+            );
+        })
+        .unwrap();
+}
+
 #[cfg(test)]
 fn open_test_store(
     cx: &mut gpui::TestAppContext,

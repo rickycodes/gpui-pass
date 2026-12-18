@@ -90,72 +90,8 @@ impl PassApp {
             cx.notify();
         }
         self.poll_store_changes(cx);
-        // Leave QR decrypt results queued while GPG pinentry owns focus.
-        let preparing_qr = matches!(self.state.qr, QrState::PreparingEntry);
-        let defer_qr_reveal = !self.state.active && preparing_qr;
-        if !defer_qr_reveal {
-            if let Some(result) = self
-                .state
-                .reveal
-                .as_ref()
-                .and_then(|(_, receiver)| receiver.try_recv().ok())
-            {
-                let (request, _) = self.state.reveal.take().expect("request available");
-                match result {
-                    Ok((secret, revision)) => {
-                        if preparing_qr && self.state.session.selected() == Some(&request.entry) {
-                            self.display_entry_qr(
-                                QrCodeImage::for_entry(secret.expose()),
-                                revision,
-                            );
-                        } else if !self.state.session.finish_reveal(
-                            &request,
-                            secret,
-                            self.state.active,
-                            Instant::now(),
-                        ) {
-                            self.set_error(i18n::text("entry-stayed-hidden"));
-                            self.clear_qr();
-                        } else {
-                            self.state.revealed_revision = revision;
-                        }
-                    }
-                    Err(error) => {
-                        if self.state.session.fail_reveal(&request) {
-                            self.clear_qr();
-                            self.set_error(i18n::core_error(&error));
-                        }
-                    }
-                }
-                cx.notify();
-            }
-        }
-        if let Some(result) = self
-            .state
-            .copy_pending
-            .as_ref()
-            .and_then(|pending| pending.receiver.try_recv().ok())
-        {
-            let pending = self
-                .state
-                .copy_pending
-                .take()
-                .expect("copy request available");
-            let entry = pending.entry.clone();
-            if self.state.active && self.state.session.selected() == Some(&entry) {
-                match result {
-                    Ok(secret) => {
-                        self.copy_to_clipboard(
-                            secret.expose().to_owned(),
-                            entry.name().to_owned(),
-                            cx,
-                        );
-                    }
-                    Err(error) => self.set_error(i18n::core_error(&error)),
-                }
-            }
-            cx.notify();
-        }
+        self.poll_reveal(cx);
+        self.poll_copy(cx);
         let now = Instant::now();
         if self
             .state

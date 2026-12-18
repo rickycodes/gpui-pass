@@ -55,6 +55,8 @@ mod confirmation_view;
 mod constants;
 #[path = "input/editor_input.rs"]
 mod editor_input;
+#[path = "app/entry_access.rs"]
+mod entry_access;
 #[path = "views/entry_detail_view.rs"]
 mod entry_detail_view;
 #[path = "input/entry_editor.rs"]
@@ -89,6 +91,8 @@ mod recipient_suggestion;
 mod search;
 #[path = "ui/sidebar_scroll.rs"]
 mod sidebar_scroll;
+#[path = "system/store_picker.rs"]
+mod store_picker;
 #[path = "input/text_input_ime.rs"]
 mod text_input_ime;
 #[path = "input/text_input_views.rs"]
@@ -405,23 +409,6 @@ mod card_detection_tests {
         ParsedCardStatus, check_card_status, parse_card_status, update_yubikey_usb_presence,
     };
     use super::*;
-
-    #[test]
-    fn dropping_a_copy_request_cancels_its_worker() {
-        let cancellation = Cancellation::default();
-        let (_, receiver) = mpsc::sync_channel(1);
-        let pending = PendingCopy {
-            entry: Entry::from_relative_file("test.gpg").unwrap(),
-            progress: OperationProgress::new(OperationStatus::working(
-                "status-copying-entry",
-                "status-follow-prompt-for-copy",
-            )),
-            cancellation: cancellation.clone(),
-            receiver,
-        };
-        drop(pending);
-        assert!(cancellation.is_cancelled());
-    }
 
     #[test]
     fn multiple_card_records_are_not_merged() {
