@@ -1,5 +1,4 @@
 use super::*;
-use gpui::{DispatchPhase, HitboxBehavior, ScrollWheelEvent};
 
 // Frequencies are radians/second. Critical damping gives a smooth glide
 // without bounce; preserving velocity keeps trackpad input continuous.
@@ -95,69 +94,41 @@ impl SidebarScroll {
         }
         Some(offset)
     }
-}
 
-impl PassApp {
-    pub(super) fn advance_sidebar_scroll(&mut self, window: &mut Window) {
-        if self.state.navigation.composer_open() || self.state.navigation.page() != Page::Entries {
-            self.state.sidebar_scroll.cancel();
+    pub(super) fn advance_list(&mut self, list: &UniformListScrollHandle, window: &mut Window) {
+        if self.animation.is_none() {
             return;
         }
-        let handle = self.state.list_scroll.0.borrow().base_handle.clone();
-        if let Some(y) = self
-            .state
-            .sidebar_scroll
-            .advance(f32::from(handle.max_offset().height), Instant::now())
-        {
+        let handle = list.0.borrow().base_handle.clone();
+        if let Some(y) = self.advance(f32::from(handle.max_offset().height), Instant::now()) {
             let mut offset = handle.offset();
             offset.y = px(y);
             handle.set_offset(offset);
-            if self.state.sidebar_scroll.animation.is_some() {
+            if self.animation.is_some() {
                 window.request_animation_frame();
             }
         }
     }
 
-    pub(super) fn sidebar_scroll_input(&self, cx: &Context<Self>) -> impl IntoElement {
-        let entity = cx.entity().downgrade();
-        canvas(
-            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
-            move |_, hitbox, window, _| {
-                window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
-                    if phase != DispatchPhase::Capture || !hitbox.should_handle_scroll(window) {
-                        return;
-                    }
-                    let frequency = if event.delta.precise() {
-                        TRACKPAD_FREQUENCY
-                    } else {
-                        WHEEL_FREQUENCY
-                    };
-                    let delta = event.delta.pixel_delta(window.line_height()).y;
-                    if delta == px(0.) {
-                        return;
-                    }
-                    let _ = entity.update(cx, |app, cx| {
-                        let handle = app.state.list_scroll.0.borrow().base_handle.clone();
-                        app.state.sidebar_scroll.scroll(
-                            f32::from(handle.offset().y),
-                            f32::from(delta),
-                            f32::from(handle.max_offset().height),
-                            frequency,
-                            Instant::now(),
-                        );
-                        if app.state.sidebar_scroll.animation.is_some() {
-                            cx.notify();
-                        }
-                    });
-                    // Capture before UniformList applies the same wheel delta.
-                    cx.stop_propagation();
-                });
+    pub(super) fn scroll_list(
+        &mut self,
+        list: &UniformListScrollHandle,
+        delta: gpui::Pixels,
+        precise: bool,
+    ) -> bool {
+        let handle = list.0.borrow().base_handle.clone();
+        self.scroll(
+            f32::from(handle.offset().y),
+            f32::from(delta),
+            f32::from(handle.max_offset().height),
+            if precise {
+                TRACKPAD_FREQUENCY
+            } else {
+                WHEEL_FREQUENCY
             },
-        )
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
+            Instant::now(),
+        );
+        self.animation.is_some()
     }
 }
 

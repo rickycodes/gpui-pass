@@ -118,9 +118,9 @@ fn owns(lease: &Lease, current: Option<&ClipboardItem>) -> bool {
 mod tests {
     use super::*;
 
-    #[test]
-    fn repeated_copies_restore_original_and_keep_source() {
-        let now = Instant::now();
+    #[gpui::test]
+    fn repeated_copies_restore_original_and_keep_source(cx: &mut gpui::TestAppContext) {
+        let now = cx.background_executor.now();
         let mut state = ClipboardState::default();
         let first = state.copy(
             "secret A".into(),
@@ -147,9 +147,9 @@ mod tests {
         assert!(!state.active());
     }
 
-    #[test]
-    fn external_copy_is_preserved_and_indicator_disappears() {
-        let now = Instant::now();
+    #[gpui::test]
+    fn external_copy_is_preserved_and_indicator_disappears(cx: &mut gpui::TestAppContext) {
+        let now = cx.background_executor.now();
         let mut state = ClipboardState::default();
         state.copy(
             "secret".into(),
@@ -165,9 +165,9 @@ mod tests {
         assert!(!state.active());
     }
 
-    #[test]
-    fn identical_external_copy_is_not_mistaken_for_our_lease() {
-        let now = Instant::now();
+    #[gpui::test]
+    fn identical_external_copy_is_not_mistaken_for_our_lease(cx: &mut gpui::TestAppContext) {
+        let now = cx.background_executor.now();
         let mut state = ClipboardState::default();
         state.copy(
             "secret".into(),
@@ -184,9 +184,11 @@ mod tests {
         assert!(!state.active());
     }
 
-    #[test]
-    fn invalid_or_overflowing_timeouts_fall_back_and_zero_expires_now() {
-        let now = Instant::now();
+    #[gpui::test]
+    fn invalid_or_overflowing_timeouts_fall_back_and_zero_expires_now(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let now = cx.background_executor.now();
         for value in [None, Some("invalid"), Some("18446744073709551615")] {
             assert_eq!(
                 clipboard_deadline(now, value),

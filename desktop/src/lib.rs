@@ -32,6 +32,9 @@ mod app_lifecycle;
 mod app_state;
 #[path = "views/app_view.rs"]
 mod app_view;
+#[path = "ui/centered_screen.rs"]
+mod centered_screen;
+use centered_screen::centered_screen;
 #[path = "ui/brand.rs"]
 mod brand;
 #[path = "security/card_detection.rs"]
@@ -439,16 +442,8 @@ mod card_detection_tests {
     #[test]
     fn status_query_detects_generic_openpgp_card_and_classifies_status_codes() {
         use std::{fs, os::unix::fs::PermissionsExt};
-        let unique = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root = std::env::temp_dir().join(format!(
-            "gpui-pass-card-probe-{}-{unique}",
-            std::process::id()
-        ));
-        fs::create_dir(&root).unwrap();
-        let executable = root.join("gpg");
+        let root = tempfile::tempdir().unwrap();
+        let executable = root.path().join("gpg");
         let fixture = |body: &str| {
             fs::write(&executable, format!("#!/usr/bin/python3\nimport sys\nassert sys.argv[-2:] == ['--card-status', 'all']\n{body}\n")).unwrap();
             fs::set_permissions(&executable, fs::Permissions::from_mode(0o700)).unwrap();
@@ -528,7 +523,6 @@ mod card_detection_tests {
             check_card_status(&executable, 0).connection,
             CardConnection::Unavailable
         );
-        fs::remove_dir_all(root).unwrap();
     }
 
     fn usb_event(action: &str, vendor: &str, interfaces: &str) -> Vec<String> {

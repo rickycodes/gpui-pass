@@ -1,8 +1,7 @@
-use crate::PassApp;
 use gpui::{
-    App, Bounds, Element, ElementId, ElementInputHandler, Entity, GlobalElementId,
-    InspectorElementId, LayoutId, PaintQuad, Pixels, Point, ShapedLine, Style, TextRun, Window,
-    fill, point, prelude::*, px, relative, rgba, size,
+    App, Bounds, Element, ElementId, ElementInputHandler, Entity, EntityInputHandler, FocusHandle,
+    GlobalElementId, InspectorElementId, LayoutId, PaintQuad, Pixels, Point, Rgba, ShapedLine,
+    Style, TextRun, Window, fill, point, prelude::*, px, relative, size,
 };
 use std::ops::Range;
 
@@ -46,8 +45,15 @@ impl TextLayout {
     }
 }
 
-pub(crate) struct EntryTextElement {
-    pub app: Entity<PassApp>,
+pub(crate) struct EntryTextElement<T: 'static> {
+    pub editor: Entity<T>,
+    pub content: fn(&T) -> &str,
+    pub focus: FocusHandle,
+    pub selection: Range<usize>,
+    pub cursor: usize,
+    pub selection_color: Rgba,
+    pub cursor_color: Rgba,
+    pub set_layout: fn(&mut T, TextLayout),
 }
 
 struct PreparedLine {
@@ -62,7 +68,7 @@ pub struct PrepaintState {
     layout: TextLayout,
 }
 
-impl IntoElement for EntryTextElement {
+impl<T: EntityInputHandler> IntoElement for EntryTextElement<T> {
     type Element = Self;
 
     fn into_element(self) -> Self::Element {
@@ -70,7 +76,7 @@ impl IntoElement for EntryTextElement {
     }
 }
 
-impl Element for EntryTextElement {
+impl<T: EntityInputHandler> Element for EntryTextElement<T> {
     type RequestLayoutState = ();
     type PrepaintState = PrepaintState;
 
@@ -88,14 +94,7 @@ impl Element for EntryTextElement {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
-        let rows = self
-            .app
-            .read(cx)
-            .state
-            .composer_content
-            .matches('\n')
-            .count()
-            + 1;
+        let rows = (self.content)(self.editor.read(cx)).matches('\n').count() + 1;
         let mut style = Style::default();
         style.size.width = relative(1.).into();
         style.size.height = (window.line_height() * rows as f32).into();
@@ -111,11 +110,10 @@ impl Element for EntryTextElement {
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
-        let app = self.app.read(cx);
-        let content = app.state.composer_content.as_str();
-        let selected = app.state.composer_input.selection.clone();
-        let cursor_offset = app.state.composer_input.cursor;
-        let focused = app.state.composer_content_focus.is_focused(window);
+        let content = (self.content)(self.editor.read(cx));
+        let selected = &self.selection;
+        let cursor_offset = self.cursor;
+        let focused = self.focus.is_focused(window);
         let text_style = window.text_style();
         let font_size = text_style.font_size.to_pixels(window.rem_size());
         let row_height = window.line_height();
@@ -157,7 +155,7 @@ impl Element for EntryTextElement {
                             line_bounds.bottom(),
                         ),
                     ),
-                    rgba(app.state.theme.colors.selection),
+                    self.selection_color,
                 )
             });
             let cursor = (focused
@@ -174,7 +172,7 @@ impl Element for EntryTextElement {
                             ),
                             size(px(1.5), line_bounds.size.height),
                         ),
-                        gpui::rgb(app.state.theme.colors.accent),
+                        self.cursor_color,
                     )
                 });
             layouts.push(LineLayout {
@@ -207,9 +205,8 @@ impl Element for EntryTextElement {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let focus = self.app.read(cx).state.composer_content_focus.clone();
         window.handle_input(
-            &focus,
+            &self.focus,
             ElementInputHandler::new(
                 prepaint
                     .layout
@@ -222,7 +219,7 @@ impl Element for EntryTextElement {
                             point(last.bounds.right(), last.bounds.bottom()),
                         )
                     }),
-                self.app.clone(),
+                self.editor.clone(),
             ),
             cx,
         );
@@ -243,8 +240,8 @@ impl Element for EntryTextElement {
                 window.paint_quad(cursor);
             }
         }
-        self.app.update(cx, |app, _| {
-            app.state.composer_editor_layout = Some(prepaint.layout.clone())
+        self.editor.update(cx, |editor, _| {
+            (self.set_layout)(editor, prepaint.layout.clone())
         });
     }
 }

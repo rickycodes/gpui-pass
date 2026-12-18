@@ -318,57 +318,41 @@ mod tests {
     }
 
     #[cfg(unix)]
-    struct FakeGpg(std::path::PathBuf);
-
-    #[cfg(unix)]
-    impl Drop for FakeGpg {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
-
-    #[cfg(unix)]
-    fn fake_gpg(body: &str) -> FakeGpg {
+    fn fake_gpg(body: &str) -> tempfile::TempPath {
         use std::os::unix::fs::PermissionsExt;
-        static NEXT_ID: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let directory = std::env::temp_dir().join(format!(
-            "gpui-pass-key-discovery-{}-{}",
-            std::process::id(),
-            NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-        ));
-        std::fs::create_dir(&directory).unwrap();
-        std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700)).unwrap();
-        let executable = directory.join("gpg");
+        let executable = tempfile::NamedTempFile::new().unwrap().into_temp_path();
         std::fs::write(
             &executable,
             format!("#!/usr/bin/python3\nimport sys, time\n{body}\n"),
         )
         .unwrap();
         std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
-        FakeGpg(directory)
+        executable
     }
 
     #[cfg(unix)]
     #[test]
     fn key_discovery_stops_hung_and_oversized_gpg_output() {
-        use std::time::Instant;
-
         let hung = fake_gpg("time.sleep(30)");
-        let started = Instant::now();
-        assert!(
-            discover_recipients_with_limits(
-                &hung.0.join("gpg"),
+        let (send, receive) = std::sync::mpsc::sync_channel(1);
+        let worker = std::thread::spawn(move || {
+            let choices = discover_recipients_with_limits(
+                &hung,
                 Duration::from_millis(100),
                 RECIPIENT_DISCOVERY_OUTPUT_LIMIT,
-            )
-            .is_empty()
-        );
-        assert!(started.elapsed() < Duration::from_secs(3));
+            );
+            send.send(choices).unwrap();
+        });
+        let choices = receive
+            .recv_timeout(Duration::from_secs(3))
+            .expect("key discovery did not stop the hung GPG process");
+        worker.join().unwrap();
+        assert!(choices.is_empty());
 
         let noisy = fake_gpg("sys.stdout.buffer.write(b'x' * 1048577)");
         assert!(
             discover_recipients_with_limits(
-                &noisy.0.join("gpg"),
+                &noisy,
                 RECIPIENT_DISCOVERY_TIMEOUT,
                 RECIPIENT_DISCOVERY_OUTPUT_LIMIT,
             )

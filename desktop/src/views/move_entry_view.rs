@@ -210,7 +210,7 @@ impl PassApp {
         );
         panel = panel.child(actions);
 
-        app_view::centered_screen("move-entry-dialog")
+        centered_screen("move-entry-dialog")
             .child(panel)
             .into_any_element()
     }

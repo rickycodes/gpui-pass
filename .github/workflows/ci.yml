@@ -37,6 +37,7 @@ jobs:
               - '**/Cargo.toml'
               - '**/Cargo.lock'
               - '.cargo/**'
+              - 'desktop/tests/fixtures/**'
               - 'assets/**'
               - 'locales/**'
               - 'vendor/**'
@@ -102,6 +103,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Install deslop-please
+        run: cargo install deslop-please --version '=0.3.0' --locked
+      - name: Check core architecture
+        run: deslop-please --lang rust
+      - name: Check desktop architecture
+        working-directory: desktop
+        run: deslop-please --lang rust
       - name: Install cargo-audit
         run: cargo install cargo-audit --locked
       - name: Audit core lockfile

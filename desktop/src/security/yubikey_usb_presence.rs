@@ -32,41 +32,32 @@ fn scan_yubikey_usb_paths(sys_root: &std::path::Path) -> HashSet<String> {
 #[cfg(all(test, target_os = "linux"))]
 mod usb_presence_tests {
     use super::{scan_yubikey_usb_paths, update_yubikey_usb_presence};
-    use std::{fs, os::unix::fs::symlink, path::PathBuf};
+    use std::{collections::HashSet, fs, os::unix::fs::symlink};
 
-    struct UsbFixture(PathBuf);
+    struct UsbFixture(tempfile::TempDir);
 
     impl UsbFixture {
         fn new() -> Self {
-            let unique = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
-            let root = std::env::temp_dir().join(format!(
-                "gpui-pass-usb-presence-{}-{unique}",
-                std::process::id()
-            ));
-            fs::create_dir_all(root.join("bus/usb/devices")).unwrap();
+            let root = tempfile::tempdir().unwrap();
+            fs::create_dir_all(root.path().join("bus/usb/devices")).unwrap();
             Self(root)
         }
 
+        fn scan(&self) -> HashSet<String> {
+            scan_yubikey_usb_paths(self.0.path())
+        }
+
         fn connect(&self, name: &str, vendor: &str, class: &str) {
-            let device = self.0.join("devices").join(name);
+            let device = self.0.path().join("devices").join(name);
             fs::create_dir_all(device.join("interface")).unwrap();
             fs::write(device.join("idVendor"), vendor).unwrap();
             fs::write(device.join("interface/bInterfaceClass"), class).unwrap();
-            symlink(device, self.0.join("bus/usb/devices").join(name)).unwrap();
+            symlink(device, self.0.path().join("bus/usb/devices").join(name)).unwrap();
         }
 
         fn disconnect(&self, name: &str) {
-            fs::remove_file(self.0.join("bus/usb/devices").join(name)).unwrap();
-            fs::remove_dir_all(self.0.join("devices").join(name)).unwrap();
-        }
-    }
-
-    impl Drop for UsbFixture {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
+            fs::remove_file(self.0.path().join("bus/usb/devices").join(name)).unwrap();
+            fs::remove_dir_all(self.0.path().join("devices").join(name)).unwrap();
         }
     }
 
@@ -75,19 +66,13 @@ mod usb_presence_tests {
         let usb = UsbFixture::new();
         usb.connect("unrelated", "1234\n", "0b\n");
         usb.connect("hid-only", "1050\n", "03\n");
-        assert!(scan_yubikey_usb_paths(&usb.0).is_empty());
+        assert!(usb.scan().is_empty());
         usb.connect("key", "1050\n", "0b\n");
-        assert_eq!(
-            scan_yubikey_usb_paths(&usb.0),
-            ["/devices/key".into()].into()
-        );
+        assert_eq!(usb.scan(), ["/devices/key".into()].into());
         usb.disconnect("key");
-        assert!(scan_yubikey_usb_paths(&usb.0).is_empty());
+        assert!(usb.scan().is_empty());
         usb.connect("key", "1050\n", "0b\n");
-        assert_eq!(
-            scan_yubikey_usb_paths(&usb.0),
-            ["/devices/key".into()].into()
-        );
+        assert_eq!(usb.scan(), ["/devices/key".into()].into());
     }
 
     #[test]
@@ -95,18 +80,15 @@ mod usb_presence_tests {
         let usb = UsbFixture::new();
         usb.connect("first", "1050\n", "0b\n");
         usb.connect("second", "1050\n", "0b\n");
-        assert_eq!(scan_yubikey_usb_paths(&usb.0).len(), 2);
+        assert_eq!(usb.scan().len(), 2);
         usb.disconnect("first");
-        assert_eq!(
-            scan_yubikey_usb_paths(&usb.0),
-            ["/devices/second".into()].into()
-        );
+        assert_eq!(usb.scan(), ["/devices/second".into()].into());
     }
     #[test]
     fn udev_removal_matches_devices_seeded_from_sysfs() {
         let usb = UsbFixture::new();
         usb.connect("key", "1050\n", "0b\n");
-        let mut known_devices = scan_yubikey_usb_paths(&usb.0);
+        let mut known_devices = usb.scan();
         let event = |action: &str| {
             vec![
                 format!("ACTION={action}"),
@@ -131,7 +113,7 @@ mod usb_presence_tests {
             update_yubikey_usb_presence(&added, &mut known_devices),
             Some(true)
         );
-        assert_eq!(known_devices, scan_yubikey_usb_paths(&usb.0));
+        assert_eq!(known_devices, usb.scan());
     }
 }
 
@@ -157,12 +139,4 @@ pub(crate) fn update_yubikey_usb_presence(
         "remove" if known_devices.remove(devpath) => Some(!known_devices.is_empty()),
         _ => None,
     }
-}
-
-pub(crate) fn normalize_usb_label(value: &str) -> String {
-    value
-        .chars()
-        .filter(|character| character.is_ascii_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect()
 }

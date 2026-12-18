@@ -33,6 +33,8 @@ cargo fmt --manifest-path desktop/Cargo.toml --all --check
 # Lint
 cargo clippy --all-targets --locked -- -D warnings
 cargo clippy --manifest-path desktop/Cargo.toml --all-targets --locked -- -D warnings
+deslop-please --lang rust
+(cd desktop && deslop-please --lang rust)
 
 # Test
 cargo test --locked -- --test-threads=1

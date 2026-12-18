@@ -70,7 +70,7 @@ impl PassApp {
                 .into_any_element(),
         };
 
-        app_view::centered_screen("qr-code-screen")
+        centered_screen("qr-code-screen")
             .child(
                 self.state
                     .theme

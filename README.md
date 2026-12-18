@@ -246,6 +246,10 @@ cargo fmt --manifest-path desktop/Cargo.toml --all --check
 cargo build --manifest-path desktop/Cargo.toml
 cargo clippy --manifest-path desktop/Cargo.toml --all-targets -- -D warnings
 
+cargo install deslop-please --version '=0.3.0' --locked
+deslop-please --lang rust
+(cd desktop && deslop-please --lang rust)
+
 # Requires gpg, gpg-agent, pass, and Python 3; uses disposable keys and store
 bash scripts/test-pass-compat.sh
 ```

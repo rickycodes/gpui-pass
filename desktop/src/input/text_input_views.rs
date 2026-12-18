@@ -8,7 +8,6 @@ impl PassApp {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         if self.text_editor_active() {
-            let entity = cx.entity().clone();
             let focused = self.state.composer_content_focus.is_focused(window);
             return div()
                 .id("entry-editor-field")
@@ -60,7 +59,18 @@ impl PassApp {
                         .text_size(px(18.))
                         .line_height(px(26.))
                         .text_color(rgb(self.state.theme.colors.ink))
-                        .child(crate::entry_editor::EntryTextElement { app: entity }),
+                        .child(crate::entry_editor::EntryTextElement {
+                            editor: cx.entity(),
+                            content: |app| app.state.composer_content.as_str(),
+                            focus: self.state.composer_content_focus.clone(),
+                            selection: self.state.composer_input.selection.clone(),
+                            cursor: self.state.composer_input.cursor,
+                            selection_color: gpui::rgba(self.state.theme.colors.selection),
+                            cursor_color: rgb(self.state.theme.colors.accent),
+                            set_layout: |app, layout| {
+                                app.state.composer_editor_layout = Some(layout)
+                            },
+                        }),
                 )
                 .into_any_element();
         }

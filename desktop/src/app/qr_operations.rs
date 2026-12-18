@@ -82,27 +82,6 @@ impl PassApp {
         self.state.qr = QrState::Entry(QrDisplay::new(image), revision);
     }
 
-    pub(super) fn show_entry_qr(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.state.session.selected().is_none() {
-            return;
-        }
-        if let Some(secret) = self.state.session.revealed(Instant::now()) {
-            let image = QrCodeImage::for_entry(secret.expose());
-            self.display_entry_qr(image, self.state.revealed_revision);
-            self.state.focus.focus(window);
-            cx.notify();
-            return;
-        }
-
-        self.state.qr = QrState::PreparingEntry;
-        cx.notify();
-        self.reveal(window, cx);
-        if self.state.reveal.is_none() && !self.state.session.is_pending() {
-            self.clear_qr();
-            cx.notify();
-        }
-    }
-
     pub(super) fn show_composer_qr(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.state.composer_mode != ComposerMode::Memorable
             || self.state.composer_content.is_empty()

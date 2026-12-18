@@ -31,7 +31,7 @@ impl PassApp {
             ),
             None => return div().into_any_element(),
         };
-        app_view::centered_screen(screen_id)
+        centered_screen(screen_id)
             .child(
                 theme
                     .panel()

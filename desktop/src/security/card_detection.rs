@@ -28,8 +28,7 @@ pub(super) use card_hardware::is_ccid_usb_device;
 pub(super) use card_parser::{parse_card_status, safe_card_text};
 pub(super) use types::*;
 pub(super) use usb_presence::{
-    USB_PRESENCE_SCAN_INTERVAL, connected_yubikey_usb_paths, normalize_usb_label,
-    update_yubikey_usb_presence,
+    USB_PRESENCE_SCAN_INTERVAL, connected_yubikey_usb_paths, update_yubikey_usb_presence,
 };
 pub(super) use yubikey_hardware::{
     query_yubikey_info, usb_reader_for_yubikey, yubikey_product_image,

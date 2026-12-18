@@ -220,16 +220,12 @@ fn entry_only_shortcuts_are_inactive_on_other_views(cx: &mut gpui::TestAppContex
     cx.simulate_keystrokes(window.into(), "enter");
     cx.simulate_keystrokes(window.into(), "tab");
     window
-        .update(cx, |app, window, _| {
+        .update(cx, |app, window, cx| {
+            let now = cx.background_executor().now();
             assert!(app.state.copy_pending.is_none());
             assert!(app.state.reveal.is_none());
-            assert!(
-                app.state
-                    .clipboard
-                    .remaining_seconds(Instant::now())
-                    .is_none()
-            );
-            assert!(app.state.session.revealed(Instant::now()).is_none());
+            assert!(app.state.clipboard.remaining_seconds(now).is_none());
+            assert!(app.state.session.revealed(now).is_none());
             assert!(!app.state.search_focus.is_focused(window));
         })
         .unwrap();
@@ -252,14 +248,10 @@ fn entry_only_shortcuts_are_inactive_on_other_views(cx: &mut gpui::TestAppContex
         .unwrap();
 }
 #[cfg(test)]
-fn reveal_demo_entry(app: &mut PassApp) {
+fn reveal_demo_entry(app: &mut PassApp, now: Instant) {
     let request = app.state.session.begin_reveal().unwrap();
     let secret = Secret::from_bytes(Zeroizing::new(b"demo secret".to_vec())).unwrap();
-    assert!(
-        app.state
-            .session
-            .finish_reveal(&request, secret, true, Instant::now())
-    );
+    assert!(app.state.session.finish_reveal(&request, secret, true, now));
 }
 
 #[cfg(test)]
@@ -281,7 +273,7 @@ fn open_demo_shortcut_view(
                 let mut app = PassApp::new(options, window, cx);
                 assert!(!app.state.entries.is_empty(), "demo store has entries");
                 if revealed {
-                    reveal_demo_entry(&mut app);
+                    reveal_demo_entry(&mut app, cx.background_executor().now());
                 }
                 match view {
                     Screen::Entries => {}
@@ -424,9 +416,14 @@ fn qr_screen_hides_entry_secret_and_expires(cx: &mut gpui::TestAppContext) {
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
     window
-        .update(cx, |app, _, _| {
+        .update(cx, |app, _, cx| {
             assert_eq!(app.active_screen(), Screen::QrCode);
-            assert!(app.state.session.revealed(Instant::now()).is_none());
+            assert!(
+                app.state
+                    .session
+                    .revealed(cx.background_executor().now())
+                    .is_none()
+            );
             assert!(app.state.session.selected().is_some());
         })
         .unwrap();
@@ -455,7 +452,7 @@ fn qr_screen_hides_entry_secret_and_expires(cx: &mut gpui::TestAppContext) {
             let QrState::Entry(display, _) = &mut app.state.qr else {
                 panic!("QR should be displayed")
             };
-            display.deadline = Instant::now();
+            display.deadline = cx.background_executor().now();
             app.tick(cx);
             assert!(!app.state.qr.is_open());
         })
@@ -465,17 +462,23 @@ fn qr_screen_hides_entry_secret_and_expires(cx: &mut gpui::TestAppContext) {
 
     window
         .update(cx, |app, window, cx| {
-            reveal_demo_entry(app);
+            let now = cx.background_executor().now();
+            reveal_demo_entry(app, now);
             app.show_entry_qr(window, cx);
             assert_eq!(app.active_screen(), Screen::QrCode);
-            assert!(app.state.session.revealed(Instant::now()).is_none());
+            assert!(app.state.session.revealed(now).is_none());
         })
         .unwrap();
     cx.simulate_keystrokes(window.into(), "escape");
     window
-        .update(cx, |app, _, _| {
+        .update(cx, |app, _, cx| {
             assert!(!app.state.qr.is_open());
-            assert!(app.state.session.revealed(Instant::now()).is_none());
+            assert!(
+                app.state
+                    .session
+                    .revealed(cx.background_executor().now())
+                    .is_none()
+            );
         })
         .unwrap();
 }
@@ -498,7 +501,11 @@ fn oversized_composer_qr_expires_without_displaying_a_code(cx: &mut gpui::TestAp
     assert!(visual.debug_bounds("qr-code-countdown").is_none());
     window
         .update(cx, |app, _, _| {
-            assert!(app.state.qr.tick(Instant::now() + Duration::from_secs(61)));
+            let QrState::Composer(display) = &app.state.qr else {
+                panic!("oversized composer QR should be open")
+            };
+            let deadline = display.deadline;
+            assert!(app.state.qr.tick(deadline));
             assert_eq!(app.active_screen(), Screen::Composer);
         })
         .unwrap();
@@ -527,7 +534,12 @@ fn qr_decryption_never_enters_visible_reveal_state(cx: &mut gpui::TestAppContext
             app.set_window_active(true);
             app.tick(cx);
 
-            assert!(app.state.session.revealed(Instant::now()).is_none());
+            assert!(
+                app.state
+                    .session
+                    .revealed(cx.background_executor().now())
+                    .is_none()
+            );
             assert!(app.state.reveal.is_none());
             assert!(matches!(&app.state.qr, QrState::Entry(display, _) if display.image.is_ok()));
             app.set_window_active(false);
@@ -536,16 +548,12 @@ fn qr_decryption_never_enters_visible_reveal_state(cx: &mut gpui::TestAppContext
         .unwrap();
 }
 #[cfg(test)]
-fn open_test_store(cx: &mut gpui::TestAppContext) -> (gpui::WindowHandle<PassApp>, PathBuf) {
+fn open_test_store(
+    cx: &mut gpui::TestAppContext,
+) -> (gpui::WindowHandle<PassApp>, tempfile::TempDir) {
     cx.update(app_actions::bind_keys);
-    let store_path = std::env::temp_dir().join(format!(
-        "gpui-pass-move-test-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
+    let directory = tempfile::tempdir().unwrap();
+    let store_path = directory.path();
     std::fs::create_dir_all(store_path.join("work")).unwrap();
     std::fs::create_dir_all(store_path.join("personal")).unwrap();
     std::fs::write(store_path.join("work/login.gpg"), b"ciphertext").unwrap();
@@ -558,7 +566,6 @@ fn open_test_store(cx: &mut gpui::TestAppContext) -> (gpui::WindowHandle<PassApp
         loading_demo: false,
         onboarding_demo: false,
     };
-    let app_store_path = store_path.clone();
     let window = cx.update(|cx| {
         let bounds = Bounds::centered(None, size(px(1120.), px(780.)), cx);
         cx.open_window(
@@ -567,13 +574,12 @@ fn open_test_store(cx: &mut gpui::TestAppContext) -> (gpui::WindowHandle<PassApp
                 ..Default::default()
             },
             move |window, cx| {
-                let app_store_path = app_store_path.clone();
                 cx.new(move |cx| {
                     let mut app = PassApp::new(options, window, cx);
-                    let store = Store::open(&app_store_path).unwrap();
+                    let store = Store::open(store_path).unwrap();
                     let source = Entry::from_relative_file("top-level.gpg").unwrap();
-                    app.state.store = Some(store.clone());
                     app.state.entries = store.entries().unwrap();
+                    app.state.store = Some(store);
                     app.filter(cx);
                     app.state.session.select(Some(source));
                     app
@@ -582,13 +588,13 @@ fn open_test_store(cx: &mut gpui::TestAppContext) -> (gpui::WindowHandle<PassApp
         )
         .unwrap()
     });
-    (window, store_path)
+    (window, directory)
 }
 
 #[cfg(test)]
 #[gpui::test]
 fn confirmations_replace_focused_forms_and_escape_restores_content(cx: &mut gpui::TestAppContext) {
-    let (window, store_path) = open_test_store(cx);
+    let (window, _directory) = open_test_store(cx);
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
     visual.simulate_keystrokes("ctrl-f");
@@ -637,13 +643,12 @@ fn confirmations_replace_focused_forms_and_escape_restores_content(cx: &mut gpui
             assert_eq!(app.state.composer_content.as_str(), "draft");
         })
         .unwrap();
-    std::fs::remove_dir_all(store_path).unwrap();
 }
 
 #[cfg(test)]
 #[gpui::test]
 fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::TestAppContext) {
-    let (window, store_path) = open_test_store(cx);
+    let (window, _directory) = open_test_store(cx);
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
     let move_button = visual.debug_bounds("move-entry").unwrap();
@@ -711,5 +716,4 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
         .unwrap();
     visual.run_until_parked();
     assert!(visual.debug_bounds("move-entry").is_some());
-    std::fs::remove_dir_all(store_path).unwrap();
 }

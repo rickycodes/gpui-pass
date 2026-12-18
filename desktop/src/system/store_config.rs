@@ -142,31 +142,14 @@ fn write_config_atomically(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{
-        fs,
-        time::{SystemTime, UNIX_EPOCH},
-    };
-
-    fn temp_dir(label: &str) -> PathBuf {
-        let stamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("clock is after the Unix epoch")
-            .as_nanos();
-        let path = env::temp_dir().join(format!(
-            "gpui-pass-config-{label}-{}-{stamp}",
-            std::process::id()
-        ));
-        fs::create_dir(&path).expect("create temporary directory");
-        path
-    }
 
     #[test]
     fn config_round_trip_preserves_spaces_and_requires_absolute_paths() {
-        let root = temp_dir("round-trip");
-        let store = root.join("vault with spaces");
+        let root = tempfile::tempdir().unwrap();
+        let store = root.path().join("vault with spaces");
         fs::create_dir(&store).expect("create store");
-        let config = root.join("config.toml");
-        let temp = root.join("config.tmp");
+        let config = root.path().join("config.toml");
+        let temp = root.path().join("config.tmp");
         let serialized = toml::to_string(&StoreConfig {
             store_path: store.clone(),
         })
@@ -178,7 +161,6 @@ mod tests {
         );
         assert!(parse_store_path("store_path = \"relative/path\"\n").is_err());
         assert!(parse_store_path("not toml").is_err());
-        fs::remove_dir_all(root).expect("remove fixture");
     }
 
     #[test]

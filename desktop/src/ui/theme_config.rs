@@ -64,36 +64,38 @@ impl Theme {
     /// Load the optional user theme over the built-in defaults. Invalid files
     /// are ignored as a whole so partial parsing cannot leave a mixed theme.
     pub fn load_user() -> Self {
-        let defaults = Self::default();
         let Some(path) = theme_config_path() else {
-            return defaults;
+            return Self::default();
         };
         let source = match fs::read_to_string(&path) {
             Ok(source) => source,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return defaults,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Self::default(),
             Err(error) => {
                 eprintln!("Could not read theme config {}: {error}", path.display());
-                return defaults;
+                return Self::default();
             }
         };
         let result = toml::from_str::<ThemeOverrides>(&source)
             .map_err(|error| error.to_string())
-            .and_then(|overrides| overrides.apply(defaults.clone()));
+            .and_then(Theme::try_from);
         match result {
             Ok(theme) => theme,
             Err(error) => {
                 eprintln!("Ignoring invalid theme config {}: {error}", path.display());
-                defaults
+                Self::default()
             }
         }
     }
 }
 
-impl ThemeOverrides {
-    fn apply(self, mut theme: Theme) -> Result<Theme, String> {
+impl TryFrom<ThemeOverrides> for Theme {
+    type Error = String;
+
+    fn try_from(overrides: ThemeOverrides) -> Result<Self, Self::Error> {
+        let mut theme = Self::default();
         macro_rules! color {
             ($field:ident) => {
-                if let Some(value) = self.colors.$field {
+                if let Some(value) = overrides.colors.$field {
                     theme.colors.$field = parse_color(stringify!($field), &value)?;
                 }
             };
@@ -124,98 +126,98 @@ impl ThemeOverrides {
 
         metric(
             &mut theme.spacing.control_height,
-            self.spacing.control_height,
+            overrides.spacing.control_height,
             "spacing.control_height",
             24.0,
             80.0,
         )?;
         metric(
             &mut theme.spacing.control_horizontal,
-            self.spacing.control_horizontal,
+            overrides.spacing.control_horizontal,
             "spacing.control_horizontal",
             0.0,
             48.0,
         )?;
         metric(
             &mut theme.spacing.panel_padding,
-            self.spacing.panel_padding,
+            overrides.spacing.panel_padding,
             "spacing.panel_padding",
             0.0,
             64.0,
         )?;
         metric(
             &mut theme.spacing.field_padding,
-            self.spacing.field_padding,
+            overrides.spacing.field_padding,
             "spacing.field_padding",
             0.0,
             32.0,
         )?;
         metric(
             &mut theme.spacing.chrome_height,
-            self.spacing.chrome_height,
+            overrides.spacing.chrome_height,
             "spacing.chrome_height",
             24.0,
             120.0,
         )?;
         metric(
             &mut theme.spacing.content_horizontal,
-            self.spacing.content_horizontal,
+            overrides.spacing.content_horizontal,
             "spacing.content_horizontal",
             0.0,
             96.0,
         )?;
         metric(
             &mut theme.spacing.content_vertical,
-            self.spacing.content_vertical,
+            overrides.spacing.content_vertical,
             "spacing.content_vertical",
             0.0,
             96.0,
         )?;
         metric(
             &mut theme.spacing.composer_horizontal,
-            self.spacing.composer_horizontal,
+            overrides.spacing.composer_horizontal,
             "spacing.composer_horizontal",
             0.0,
             96.0,
         )?;
         metric(
             &mut theme.spacing.composer_vertical,
-            self.spacing.composer_vertical,
+            overrides.spacing.composer_vertical,
             "spacing.composer_vertical",
             0.0,
             96.0,
         )?;
         metric(
             &mut theme.spacing.footer_horizontal,
-            self.spacing.footer_horizontal,
+            overrides.spacing.footer_horizontal,
             "spacing.footer_horizontal",
             0.0,
             96.0,
         )?;
         metric(
             &mut theme.spacing.section_gap,
-            self.spacing.section_gap,
+            overrides.spacing.section_gap,
             "spacing.section_gap",
             0.0,
             48.0,
         )?;
         metric(
             &mut theme.radii.control,
-            self.radii.control,
+            overrides.radii.control,
             "radii.control",
             0.0,
             32.0,
         )?;
         metric(
             &mut theme.radii.panel,
-            self.radii.panel,
+            overrides.radii.panel,
             "radii.panel",
             0.0,
             32.0,
         )?;
         metric(
             &mut theme.radii.field,
-            self.radii.field,
+            overrides.radii.field,
             "radii.field",
             0.0,
             32.0,

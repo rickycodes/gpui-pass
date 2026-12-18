@@ -16,30 +16,6 @@ impl PassApp {
         self.reset_composer_cursor();
     }
 
-    pub(super) fn open_create_entry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.state.navigation.composer_open() || self.state.pending_confirmation.is_some() {
-            return;
-        }
-        if self.state.saving.is_some() {
-            return;
-        }
-        if self.state.demo || self.state.store.is_none() || self.state.onboarding.is_some() {
-            self.set_error(i18n::text("custom-entry-store-required"));
-            cx.notify();
-            return;
-        }
-        self.cancel_edit(cx);
-        self.state.device_verification.cancel();
-        self.state.copy_pending = None;
-        self.state.session.hide();
-        self.state.reveal = None;
-        self.clear_create_entry();
-        self.state.custom_entry_name_focus.focus(window);
-        self.state.navigation.open_composer();
-        self.clear_message();
-        cx.notify();
-    }
-
     pub(super) fn composer_options(&self) -> GeneratorOptions {
         GeneratorOptions {
             words: self.state.generation_words,

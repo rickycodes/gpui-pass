@@ -204,47 +204,22 @@ impl PassApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{
-        fs,
-        os::unix::fs::PermissionsExt,
-        time::{SystemTime, UNIX_EPOCH},
-    };
+    use std::{fs, os::unix::fs::PermissionsExt};
 
-    fn fixture_root(label: &str) -> PathBuf {
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("system clock is after the Unix epoch")
-            .as_nanos();
-        std::env::temp_dir().join(format!(
-            "gpui-pass-onboarding-{label}-{}-{timestamp}",
-            std::process::id()
-        ))
-    }
-
-    fn fake_gpg(path: &Path, signing_succeeds: bool) {
-        let signing_body = if signing_succeeds {
-            "printf signature\n        exit 0"
-        } else {
-            "exit 1"
-        };
-        let script = format!(
-            "#!/bin/sh\ncase \" $* \" in\n    *\" --list-keys \"*) exit 0 ;;\n    *\" --detach-sign \"*)\n        IFS= read -r recipient || exit 1\n        [ \"$recipient\" = \"alice@example.com\" ] || exit 1\n        if IFS= read -r extra; then exit 1; fi\n        {signing_body}\n        ;;\nesac\nexit 1\n"
-        );
-        fs::write(path, script).unwrap();
-        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
-    }
+    const FAKE_GPG: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/onboarding-gpg.sh"
+    );
 
     #[test]
     fn signed_initialization_writes_policy_and_preserves_non_empty_targets() {
-        let root = fixture_root("signed");
-        fs::create_dir_all(&root).unwrap();
-        let executable = root.join("gpg");
-        fake_gpg(&executable, true);
+        let root = tempfile::tempdir().unwrap();
+        let executable = Path::new(FAKE_GPG);
         let recipients = vec!["alice@example.com".to_owned()];
         let signing_keys = vec!["TEST-FINGERPRINT".to_owned()];
-        let store = root.join("store");
+        let store = root.path().join("store");
 
-        initialize_store(&store, &executable, &recipients, &signing_keys).unwrap();
+        initialize_store(&store, executable, &recipients, &signing_keys).unwrap();
 
         assert_eq!(
             fs::read(store.join(".gpg-id")).unwrap(),
@@ -264,35 +239,27 @@ mod tests {
             0o600
         );
 
-        let non_empty = root.join("non-empty");
+        let non_empty = root.path().join("non-empty");
         fs::create_dir(&non_empty).unwrap();
         fs::write(non_empty.join("KEEP.txt"), b"preserve").unwrap();
         assert!(matches!(
-            initialize_store(&non_empty, &executable, &recipients, &signing_keys),
+            initialize_store(&non_empty, executable, &recipients, &signing_keys),
             Err(Error::StoreNotEmpty)
         ));
         assert_eq!(fs::read(non_empty.join("KEEP.txt")).unwrap(), b"preserve");
         assert!(!non_empty.join(".gpg-id").exists());
-
-        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn failed_signature_does_not_create_a_store() {
-        let root = fixture_root("failed-signature");
-        fs::create_dir_all(&root).unwrap();
-        let executable = root.join("gpg");
-        fake_gpg(&executable, false);
-        let store = root.join("store");
+        let root = tempfile::tempdir().unwrap();
+        let store = root.path().join("store");
         let recipients = vec!["alice@example.com".to_owned()];
-        let signing_keys = vec!["TEST-FINGERPRINT".to_owned()];
+        let signing_keys = vec!["MISSING-FINGERPRINT".to_owned()];
 
-        assert!(matches!(
-            initialize_store(&store, &executable, &recipients, &signing_keys),
-            Err(Error::SigningFailed)
-        ));
+        let error =
+            initialize_store(&store, Path::new(FAKE_GPG), &recipients, &signing_keys).unwrap_err();
+        assert!(matches!(error, Error::SigningFailed), "{error:?}");
         assert!(!store.exists());
-
-        fs::remove_dir_all(root).unwrap();
     }
 }

@@ -25,7 +25,7 @@ impl Render for PassApp {
                     .into_any_element()
             }
         };
-        app_actions::bind_actions(div().size_full().key_context("Pass"), cx)
+        Self::bind_actions(div().size_full().key_context("Pass"), cx)
             .child(
                 div()
                     .size_full()
@@ -57,17 +57,6 @@ impl Render for PassApp {
             )
             .children(resize_handles())
     }
-}
-
-pub(super) fn centered_screen(id: &'static str) -> gpui::Stateful<Div> {
-    div()
-        .id(id)
-        .debug_selector(move || id.to_owned())
-        .flex_1()
-        .min_h_0()
-        .flex()
-        .items_center()
-        .justify_center()
 }
 
 fn resize_handles() -> [gpui::Stateful<Div>; 8] {

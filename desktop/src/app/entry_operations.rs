@@ -25,6 +25,30 @@ impl PassApp {
         cx.notify();
     }
 
+    pub(super) fn open_create_entry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.navigation.composer_open() || self.state.pending_confirmation.is_some() {
+            return;
+        }
+        if self.state.saving.is_some() {
+            return;
+        }
+        if self.state.demo || self.state.store.is_none() || self.state.onboarding.is_some() {
+            self.set_error(i18n::text("custom-entry-store-required"));
+            cx.notify();
+            return;
+        }
+        self.cancel_edit(cx);
+        self.state.device_verification.cancel();
+        self.state.copy_pending = None;
+        self.state.session.hide();
+        self.state.reveal = None;
+        self.clear_create_entry();
+        self.state.custom_entry_name_focus.focus(window);
+        self.state.navigation.open_composer();
+        self.clear_message();
+        cx.notify();
+    }
+
     pub(super) fn request_delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.state.saving.is_some()
             || self.state.pending_confirmation.is_some()
@@ -257,6 +281,27 @@ impl PassApp {
         };
         self.state.reveal = Some((request, result));
         cx.notify();
+    }
+
+    pub(super) fn show_entry_qr(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.session.selected().is_none() {
+            return;
+        }
+        if let Some(secret) = self.state.session.revealed(Instant::now()) {
+            let image = QrCodeImage::for_entry(secret.expose());
+            self.display_entry_qr(image, self.state.revealed_revision);
+            self.state.focus.focus(window);
+            cx.notify();
+            return;
+        }
+
+        self.state.qr = QrState::PreparingEntry;
+        cx.notify();
+        self.reveal(window, cx);
+        if self.state.reveal.is_none() && !self.state.session.is_pending() {
+            self.clear_qr();
+            cx.notify();
+        }
     }
 
     pub(super) fn copy_selected(&mut self, cx: &mut Context<Self>) {
