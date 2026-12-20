@@ -102,10 +102,7 @@ impl PassApp {
                 match result {
                     Ok(Some(path)) => on_selected(app, path, cx),
                     Ok(None) => {}
-                    Err(()) => {
-                        app.set_error(i18n::text("store-folder-picker-error"));
-                        cx.notify();
-                    }
+                    Err(()) => app.show_error(i18n::text("store-folder-picker-error"), cx),
                 }
             });
         })

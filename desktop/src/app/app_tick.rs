@@ -65,14 +65,7 @@ impl PassApp {
                         self.filter(cx);
                     }
                     if let Some(path) = self.state.persist_path_on_open.take() {
-                        if let Err(error) = store_config::save_store_path(&path) {
-                            let mut args = FluentArgs::new();
-                            args.set("error", error.to_string());
-                            self.set_error(i18n::text_with_args(
-                                "opened-store-location-save-failed",
-                                &args,
-                            ));
-                        }
+                        self.persist_store_path(&path, "opened-store-location-save-failed");
                     }
                 }
                 Err(error) => {
@@ -209,6 +202,29 @@ impl PassApp {
             self.close_composer(cx);
         }
         cx.notify();
+    }
+
+    pub(crate) fn persist_store_path(&mut self, path: &std::path::Path, failure_id: &str) {
+        if let Err(error) = store_config::save_store_path(path) {
+            let mut args = FluentArgs::new();
+            args.set("error", error.to_string());
+            self.set_error(i18n::text_with_args(failure_id, &args));
+        }
+    }
+
+    pub(crate) fn show_error(&mut self, message: String, cx: &mut Context<Self>) {
+        self.set_error(message);
+        cx.notify();
+    }
+
+    pub(crate) fn operation_gpg(&mut self, cx: &mut Context<Self>) -> Option<Gpg> {
+        match Gpg::new(&self.state.gpg) {
+            Ok(gpg) => Some(gpg),
+            Err(error) => {
+                self.show_error(i18n::core_error(&error), cx);
+                None
+            }
+        }
     }
 
     pub(crate) fn set_message(&mut self, message: String) {

@@ -36,15 +36,10 @@ impl PassApp {
         if self.state.demo {
             let _ = sender.send(demo_secret().map(|secret| (secret, None)));
         } else {
-            let gpg = match Gpg::new(&self.state.gpg) {
-                Ok(gpg) => gpg,
-                Err(error) => {
-                    self.state.session.fail_reveal(&request);
-                    self.clear_qr();
-                    self.set_error(i18n::core_error(&error));
-                    cx.notify();
-                    return;
-                }
+            let Some(gpg) = self.operation_gpg(cx) else {
+                self.state.session.fail_reveal(&request);
+                self.clear_qr();
+                return;
             };
             let Some(store) = self.state.store.clone() else {
                 self.state.session.fail_reveal(&request);

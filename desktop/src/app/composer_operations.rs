@@ -44,22 +44,17 @@ impl PassApp {
 
     pub(super) fn generate_into_contents(&mut self, cx: &mut Context<Self>) {
         self.clear_qr();
-        let result = match self.state.composer_mode {
-            ComposerMode::New => return,
-            ComposerMode::Memorable => generate_memorable_password(self.composer_options()),
-            ComposerMode::PassDefault => return,
-        };
-        match result {
+        if self.state.composer_mode != ComposerMode::Memorable {
+            return;
+        }
+        match generate_memorable_password(self.composer_options()) {
             Ok(secret) => {
                 self.state.composer_content = Zeroizing::new(secret.expose().to_owned());
                 self.reset_composer_cursor();
-                cx.notify();
             }
-            Err(error) => {
-                self.set_error(i18n::core_error(&error));
-                cx.notify();
-            }
+            Err(error) => self.set_error(i18n::core_error(&error)),
         }
+        cx.notify();
     }
 
     pub(super) fn close_composer(&mut self, cx: &mut Context<Self>) {
@@ -83,29 +78,19 @@ impl PassApp {
             return;
         }
         if self.state.demo {
-            self.set_error(i18n::text("custom-entry-store-required"));
-            cx.notify();
-            return;
+            return self.show_error(i18n::text("custom-entry-store-required"), cx);
         }
         let name = self.state.custom_entry_name.trim();
         let name = name.strip_suffix(ENTRY_SUFFIX).unwrap_or(name);
         if name.is_empty() {
-            self.set_error(i18n::text("custom-entry-name-required"));
-            cx.notify();
-            return;
+            return self.show_error(i18n::text("custom-entry-name-required"), cx);
         }
         let entry = match Entry::from_relative_file(format!("{name}{ENTRY_SUFFIX}")) {
             Ok(entry) => entry,
-            Err(error) => {
-                self.set_error(i18n::core_error(&error));
-                cx.notify();
-                return;
-            }
+            Err(error) => return self.show_error(i18n::core_error(&error), cx),
         };
-        let Some(store) = self.state.store.clone() else {
-            self.set_error(i18n::text("custom-entry-store-required"));
-            cx.notify();
-            return;
+        let Some(store) = self.state.store.as_ref() else {
+            return self.show_error(i18n::text("custom-entry-store-required"), cx);
         };
         match store.entry_revision(&entry) {
             Ok(revision) => {
@@ -119,10 +104,7 @@ impl PassApp {
                 cx.notify();
             }
             Err(Error::EntryNotFound) => self.start_entry_save(entry, None, cx),
-            Err(error) => {
-                self.set_error(i18n::core_error(&error));
-                cx.notify();
-            }
+            Err(error) => self.show_error(i18n::core_error(&error), cx),
         }
     }
 
@@ -139,31 +121,16 @@ impl PassApp {
         let secret = if pass_default {
             None
         } else {
-            Some(
-                match Secret::from_bytes(Zeroizing::new(
-                    self.state.composer_content.as_bytes().to_vec(),
-                )) {
-                    Ok(secret) => secret,
-                    Err(error) => {
-                        self.set_error(i18n::core_error(&error));
-                        cx.notify();
-                        return;
-                    }
-                },
-            )
-        };
-        let gpg = match Gpg::new(&self.state.gpg) {
-            Ok(gpg) => gpg,
-            Err(error) => {
-                self.set_error(i18n::core_error(&error));
-                cx.notify();
-                return;
+            match self.state.composer_secret() {
+                Ok(secret) => Some(secret),
+                Err(error) => return self.show_error(i18n::core_error(&error), cx),
             }
         };
-        let Some(store) = self.state.store.clone() else {
-            self.set_error(i18n::text("custom-entry-store-required"));
-            cx.notify();
+        let Some(gpg) = self.operation_gpg(cx) else {
             return;
+        };
+        let Some(store) = self.state.store.clone() else {
+            return self.show_error(i18n::text("custom-entry-store-required"), cx);
         };
         let kind = if revision.is_some() {
             SaveKind::Replace { pass_default }

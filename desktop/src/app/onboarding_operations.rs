@@ -134,9 +134,7 @@ impl PassApp {
             .map(str::to_owned)
             .collect();
         if recipients.is_empty() {
-            self.set_error(i18n::text("gpg-recipient-required"));
-            cx.notify();
-            return;
+            return self.show_error(i18n::text("gpg-recipient-required"), cx);
         }
         if preview {
             self.finish_onboarding_preview(cx);
@@ -185,14 +183,7 @@ impl PassApp {
                 self.state.persist_path_on_open = None;
                 self.refresh(cx);
                 if let Some(path) = path {
-                    if let Err(error) = store_config::save_store_path(&path) {
-                        let mut args = FluentArgs::new();
-                        args.set("error", error.to_string());
-                        self.set_error(i18n::text_with_args(
-                            "initialized-store-location-save-failed",
-                            &args,
-                        ));
-                    }
+                    self.persist_store_path(&path, "initialized-store-location-save-failed");
                 }
             }
             Err(error) => self.set_error(i18n::core_error(&error)),

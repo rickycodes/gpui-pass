@@ -86,17 +86,10 @@ impl PassApp {
         let kind = dialog.kind;
         self.state.focus.focus(window);
         let Some(store) = self.state.store.clone() else {
-            self.set_error(i18n::text("edit-entry-store-required"));
-            cx.notify();
-            return;
+            return self.show_error(i18n::text("edit-entry-store-required"), cx);
         };
-        let gpg = match Gpg::new(&self.state.gpg) {
-            Ok(gpg) => gpg,
-            Err(error) => {
-                self.set_error(i18n::core_error(&error));
-                cx.notify();
-                return;
-            }
+        let Some(gpg) = self.operation_gpg(cx) else {
+            return;
         };
         self.invalidate_store_change_scan();
         let status = match kind {

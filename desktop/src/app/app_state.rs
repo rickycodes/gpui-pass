@@ -196,6 +196,10 @@ pub(crate) struct AppState {
 }
 
 impl AppState {
+    pub(super) fn composer_secret(&self) -> Result<Secret, Error> {
+        Secret::from_bytes(Zeroizing::new(self.composer_content.as_bytes().to_vec()))
+    }
+
     pub(super) fn pending_move(&self) -> Option<&PendingMove> {
         self.move_dialog.as_ref()?.pending.as_ref()
     }

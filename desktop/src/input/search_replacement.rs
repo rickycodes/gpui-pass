@@ -91,8 +91,7 @@ impl PassApp {
         let Some(next) =
             crate::editor_input::replace(&self.state.composer_content, start..end, text)
         else {
-            self.set_error(crate::i18n::text("editor-limit"));
-            cx.notify();
+            self.show_error(crate::i18n::text("editor-limit"), cx);
             return start..start;
         };
         self.state.composer_content = next;

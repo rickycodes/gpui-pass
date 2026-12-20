@@ -31,9 +31,7 @@ impl PassApp {
             return;
         }
         if self.state.demo || self.state.store.is_none() || self.state.onboarding.is_some() {
-            self.set_error(i18n::text("custom-entry-store-required"));
-            cx.notify();
-            return;
+            return self.show_error(i18n::text("custom-entry-store-required"), cx);
         }
         self.cancel_edit(cx);
         self.state.device_verification.cancel();
@@ -72,14 +70,10 @@ impl PassApp {
         }
         self.clear_qr();
         let Some(secret) = self.state.session.revealed(Instant::now()) else {
-            self.set_error(i18n::text("edit-entry-reveal-required"));
-            cx.notify();
-            return;
+            return self.show_error(i18n::text("edit-entry-reveal-required"), cx);
         };
         if !editor_input::supported(secret.expose()) {
-            self.set_error(i18n::text("editor-limit"));
-            cx.notify();
-            return;
+            return self.show_error(i18n::text("editor-limit"), cx);
         }
         self.state.composer_content = Zeroizing::new(secret.expose().to_owned());
         let len = self.state.composer_content.len();
@@ -107,10 +101,7 @@ impl PassApp {
                 self.state.entry_edit.revision = Some(revision);
                 self.save_edit(cx);
             }
-            Err(error) => {
-                self.set_error(i18n::core_error(&error));
-                cx.notify();
-            }
+            Err(error) => self.show_error(i18n::core_error(&error), cx),
         }
     }
 
@@ -131,32 +122,17 @@ impl PassApp {
             return;
         };
         let Some(store) = self.state.store.clone() else {
-            self.set_error(i18n::text("edit-entry-store-required"));
-            cx.notify();
-            return;
+            return self.show_error(i18n::text("edit-entry-store-required"), cx);
         };
         let Some(revision) = self.state.entry_edit.revision else {
-            self.set_error(i18n::text("edit-entry-reopen-required"));
-            cx.notify();
-            return;
+            return self.show_error(i18n::text("edit-entry-reopen-required"), cx);
         };
-        let secret = match Secret::from_bytes(Zeroizing::new(
-            self.state.composer_content.as_bytes().to_vec(),
-        )) {
+        let secret = match self.state.composer_secret() {
             Ok(secret) => secret,
-            Err(error) => {
-                self.set_error(i18n::core_error(&error));
-                cx.notify();
-                return;
-            }
+            Err(error) => return self.show_error(i18n::core_error(&error), cx),
         };
-        let gpg = match Gpg::new(&self.state.gpg) {
-            Ok(gpg) => gpg,
-            Err(error) => {
-                self.set_error(i18n::core_error(&error));
-                cx.notify();
-                return;
-            }
+        let Some(gpg) = self.operation_gpg(cx) else {
+            return;
         };
         let status = OperationStatus::working(
             "status-preparing-entry-update",
