@@ -74,13 +74,7 @@ impl PassApp {
                         },
                     )),
             )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .line_height(px(18.))
-                    .text_color(rgb(self.state.theme.colors.muted))
-                    .child(i18n::text(help)),
-            );
+            .child(self.state.theme.help_text(i18n::text(help)));
         if let Some(pending) = &dialog.pending {
             let status = pending.worker.progress.snapshot();
             panel = panel.child(
@@ -90,22 +84,14 @@ impl PassApp {
                     .flex_col()
                     .gap(px(4.))
                     .child(self.state.theme.label(i18n::text(status.title)))
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .line_height(px(18.))
-                            .text_color(rgb(self.state.theme.colors.muted))
-                            .child(i18n::text(status.detail)),
-                    ),
+                    .child(self.state.theme.help_text(i18n::text(status.detail))),
             );
         } else {
             panel = panel
                 .child(
-                    div()
-                        .text_size(px(12.))
-                        .line_height(px(18.))
-                        .text_color(rgb(self.state.theme.colors.muted))
-                        .child(i18n::text("move-entry-path-help")),
+                    self.state
+                        .theme
+                        .help_text(i18n::text("move-entry-path-help")),
                 )
                 .child(
                     self.state

@@ -117,13 +117,8 @@ impl PassApp {
         let panel = self
             .state
             .theme
-            .panel()
+            .form_panel()
             .pb(px(0.))
-            .w(px(640.))
-            .max_w(px(640.))
-            .flex()
-            .flex_col()
-            .gap(px(self.state.theme.spacing.section_gap))
             .child(
                 div()
                     .flex()
@@ -188,13 +183,7 @@ impl PassApp {
             .child(self.state.theme.label(i18n::text("gpg-recipients")))
             .child(self.custom_entry_name_field(window, cx))
             .when(choice_count > 0, |panel| panel.child(recipient_picker))
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .line_height(px(18.))
-                    .text_color(rgb(self.state.theme.colors.muted))
-                    .child(recipient_hint),
-            )
+            .child(self.state.theme.help_text(recipient_hint))
             .child(
                 div()
                     .w_full()
@@ -241,17 +230,9 @@ impl PassApp {
             .bg(rgb(self.state.theme.colors.background))
             .child(self.titlebar("onboarding-titlebar", None, cx))
             .child(
-                div()
-                    .id("onboarding-content-scroll")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .flex()
-                    .items_start()
-                    .justify_center()
-                    .px(px(self.state.theme.spacing.composer_horizontal))
-                    .pt(px(self.state.theme.spacing.composer_vertical))
-                    .pb(px(self.state.theme.spacing.composer_vertical))
+                self.state
+                    .theme
+                    .form_scroll("onboarding-content-scroll")
                     .child(panel),
             )
             .when(choices_open && picker_bounds.is_some(), |root| {

@@ -16,15 +16,10 @@ impl PassApp {
         let panel = self
             .state
             .theme
-            .panel()
-            .w(px(640.))
-            .max_w(px(640.))
+            .form_panel()
             .p(px(36.))
             .min_h(px(CREATE_PANEL_MIN_HEIGHT))
-            .flex()
             .flex_shrink_0()
-            .flex_col()
-            .gap(px(self.state.theme.spacing.section_gap))
             .child(
                 div()
                     .flex()
@@ -102,17 +97,9 @@ impl PassApp {
             .bg(rgb(self.state.theme.colors.background))
             .child(self.composer_titlebar(cx))
             .child(
-                div()
-                    .id("composer-content-scroll")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .flex()
-                    .items_start()
-                    .justify_center()
-                    .px(px(self.state.theme.spacing.composer_horizontal))
-                    .pt(px(self.state.theme.spacing.composer_vertical))
-                    .pb(px(self.state.theme.spacing.composer_vertical))
+                self.state
+                    .theme
+                    .form_scroll("composer-content-scroll")
                     .child(panel),
             )
             .into_any_element()

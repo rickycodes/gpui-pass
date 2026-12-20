@@ -118,13 +118,23 @@ impl Theme {
             .child(text.into())
     }
 
-    pub fn button(
-        &self,
-        id: &'static str,
-        text: impl Into<SharedString>,
-        primary: bool,
-    ) -> Stateful<Div> {
-        let colors = self.colors.clone();
+    pub fn help_text(&self, text: impl Into<SharedString>) -> Div {
+        div()
+            .text_size(px(12.))
+            .line_height(px(18.))
+            .text_color(rgb(self.colors.muted))
+            .child(text.into())
+    }
+
+    pub fn secret_text(&self, id: &'static str) -> Stateful<Div> {
+        div()
+            .id(id)
+            .font_family(self.mono_font)
+            .text_size(px(18.))
+            .line_height(px(26.))
+    }
+
+    fn button_base(&self, id: &'static str) -> Stateful<Div> {
         self.control(id)
             .flex()
             .items_center()
@@ -133,6 +143,23 @@ impl Theme {
             .px(px(self.spacing.control_horizontal))
             .rounded(px(self.radii.control))
             .border_1()
+            .font_weight(FontWeight::MEDIUM)
+            .cursor_pointer()
+    }
+
+    pub fn button(
+        &self,
+        id: &'static str,
+        text: impl Into<SharedString>,
+        primary: bool,
+    ) -> Stateful<Div> {
+        let colors = &self.colors;
+        let hover = if primary {
+            colors.accent_hover
+        } else {
+            colors.accent_surface
+        };
+        self.button_base(id)
             .border_color(rgb(if primary {
                 colors.accent
             } else {
@@ -145,35 +172,19 @@ impl Theme {
             }))
             .text_color(rgb(if primary { colors.surface } else { colors.ink }))
             .text_size(px(13.))
-            .font_weight(FontWeight::MEDIUM)
-            .cursor_pointer()
-            .hover(move |style| {
-                style.bg(rgb(if primary {
-                    colors.accent_hover
-                } else {
-                    colors.accent_surface
-                }))
-            })
+            .hover(move |style| style.bg(rgb(hover)))
             .child(text.into())
     }
 
     pub fn danger_button(&self, id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
-        let colors = self.colors.clone();
-        self.control(id)
-            .flex()
-            .items_center()
-            .justify_center()
-            .h(px(self.spacing.control_height))
-            .px(px(self.spacing.control_horizontal))
-            .rounded(px(self.radii.control))
-            .border_1()
+        let colors = &self.colors;
+        let hover = colors.danger_surface_hover;
+        self.button_base(id)
             .border_color(rgb(colors.danger_border))
             .bg(rgb(colors.danger_surface))
             .text_color(rgb(colors.danger))
             .text_size(px(12.))
-            .font_weight(FontWeight::MEDIUM)
-            .cursor_pointer()
-            .hover(move |style| style.bg(rgb(colors.danger_surface_hover)))
+            .hover(move |style| style.bg(rgb(hover)))
             .child(text.into())
     }
 
@@ -182,22 +193,14 @@ impl Theme {
         id: &'static str,
         text: impl Into<SharedString>,
     ) -> Stateful<Div> {
-        let colors = self.colors.clone();
-        self.control(id)
-            .flex()
-            .items_center()
-            .justify_center()
-            .h(px(self.spacing.control_height))
-            .px(px(self.spacing.control_horizontal))
-            .rounded(px(self.radii.control))
-            .border_1()
+        let colors = &self.colors;
+        let hover = colors.danger_hover;
+        self.button_base(id)
             .border_color(rgb(colors.danger))
             .bg(rgb(colors.danger))
             .text_color(rgb(colors.surface))
             .text_size(px(12.))
-            .font_weight(FontWeight::MEDIUM)
-            .cursor_pointer()
-            .hover(move |style| style.bg(rgb(colors.danger_hover)))
+            .hover(move |style| style.bg(rgb(hover)))
             .child(text.into())
     }
 
@@ -208,5 +211,27 @@ impl Theme {
             .border_1()
             .border_color(rgb(self.colors.border))
             .bg(rgb(self.colors.surface))
+    }
+
+    pub fn form_panel(&self) -> Div {
+        self.panel()
+            .w(px(640.))
+            .max_w(px(640.))
+            .flex()
+            .flex_col()
+            .gap(px(self.spacing.section_gap))
+    }
+
+    pub fn form_scroll(&self, id: &'static str) -> Stateful<Div> {
+        div()
+            .id(id)
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .flex()
+            .items_start()
+            .justify_center()
+            .px(px(self.spacing.composer_horizontal))
+            .py(px(self.spacing.composer_vertical))
     }
 }

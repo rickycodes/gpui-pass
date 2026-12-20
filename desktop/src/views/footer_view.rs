@@ -44,15 +44,8 @@ impl PassApp {
                 .source()
                 .map(str::to_owned)
                 .unwrap_or_else(|| i18n::text("generic-entry"));
-            div()
-                .h(px(self.state.theme.spacing.chrome_height))
-                .flex_shrink_0()
-                .px(px(self.state.theme.spacing.footer_horizontal))
-                .flex()
-                .items_center()
+            footer_bar(&self.state.theme)
                 .justify_between()
-                .border_t_1()
-                .border_color(rgb(self.state.theme.colors.border))
                 .bg(rgb(self.state.theme.colors.surface))
                 .child(
                     div()
@@ -102,14 +95,7 @@ impl PassApp {
                 screen,
                 Screen::CardStatus | Screen::Composer | Screen::QrCode
             ) || (screen == Screen::Entries && self.state.entry_edit.editing);
-            div()
-                .h(px(self.state.theme.spacing.chrome_height))
-                .flex_shrink_0()
-                .px(px(self.state.theme.spacing.footer_horizontal))
-                .flex()
-                .items_center()
-                .border_t_1()
-                .border_color(rgb(self.state.theme.colors.border))
+            footer_bar(&self.state.theme)
                 .gap(px(18.))
                 .overflow_hidden()
                 .when(show_search, |footer| {
@@ -180,6 +166,17 @@ impl PassApp {
     }
 }
 
+fn footer_bar(theme: &Theme) -> Div {
+    div()
+        .h(px(theme.spacing.chrome_height))
+        .flex_shrink_0()
+        .px(px(theme.spacing.footer_horizontal))
+        .flex()
+        .items_center()
+        .border_t_1()
+        .border_color(rgb(theme.colors.border))
+}
+
 pub(super) fn notification_bar(
     theme: &Theme,
     message: impl Into<SharedString>,
@@ -200,14 +197,8 @@ pub(super) fn notification_bar(
     } else {
         theme.colors.ink
     };
-    div()
+    footer_bar(theme)
         .debug_selector(|| "footer-status".to_owned())
-        .h(px(theme.spacing.chrome_height))
-        .flex_shrink_0()
-        .px(px(theme.spacing.footer_horizontal))
-        .flex()
-        .items_center()
-        .border_t_1()
         .border_color(rgb(border))
         .bg(rgb(background))
         .child(

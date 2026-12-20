@@ -162,13 +162,7 @@ impl PassApp {
                     .text_color(rgb(theme.colors.ink))
                     .child(i18n::text("edit-conflict-title")),
             )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .line_height(px(18.))
-                    .text_color(rgb(theme.colors.muted))
-                    .child(i18n::text("edit-conflict-help")),
-            )
+            .child(theme.help_text(i18n::text("edit-conflict-help")))
             .child(
                 div()
                     .flex()

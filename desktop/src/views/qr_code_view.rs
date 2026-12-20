@@ -86,12 +86,10 @@ impl PassApp {
                     .gap(px(16.))
                     .child(self.state.theme.panel_title(title))
                     .child(
-                        div()
-                            .w_full()
-                            .text_size(px(12.))
-                            .line_height(px(18.))
-                            .text_color(rgb(self.state.theme.colors.muted))
-                            .child(i18n::text("qr-code-warning")),
+                        self.state
+                            .theme
+                            .help_text(i18n::text("qr-code-warning"))
+                            .w_full(),
                     )
                     .children(countdown)
                     .child(code_view)

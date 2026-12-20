@@ -149,11 +149,9 @@ impl PassApp {
             password.child(self.composer_content_field(window, cx))
         } else if let Some(text) = preview {
             password.flex_shrink_0().child(
-                div()
-                    .id("password-text")
-                    .font_family(self.state.theme.mono_font)
-                    .text_size(px(18.))
-                    .line_height(px(26.))
+                self.state
+                    .theme
+                    .secret_text("password-text")
                     .child(text.to_owned()),
             )
         } else {

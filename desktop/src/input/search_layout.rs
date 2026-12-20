@@ -3,7 +3,7 @@ use super::*;
 fn input_text_layout(window: &mut Window, text: &str, font_family: &'static str) -> ShapedLine {
     window.text_system().shape_line(
         text.to_owned().into(),
-        px(13.),
+        px(crate::Theme::SINGLE_LINE_FONT_SIZE),
         &[TextRun {
             len: text.len(),
             font: font(font_family),

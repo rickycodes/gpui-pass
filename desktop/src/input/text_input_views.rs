@@ -50,14 +50,12 @@ impl PassApp {
                 cx.listener(|app, _, _, _| app.end_edit_mouse_selection()),
             )
             .child(
-                div()
-                    .id("entry-editor-scroll")
+                self.state
+                    .theme
+                    .secret_text("entry-editor-scroll")
                     .w_full()
                     .min_w_0()
                     .overflow_x_scroll()
-                    .font_family(self.state.theme.mono_font)
-                    .text_size(px(18.))
-                    .line_height(px(26.))
                     .text_color(rgb(self.state.theme.colors.ink))
                     .child(crate::entry_editor::EntryTextElement {
                         editor: cx.entity(),
@@ -232,7 +230,7 @@ impl PassApp {
             .items_center()
             .whitespace_nowrap()
             .font_family(theme.mono_font)
-            .text_size(px(13.));
+            .text_size(px(crate::Theme::SINGLE_LINE_FONT_SIZE));
         if selection.start > 0 {
             text = text.child(value[..selection.start].to_owned());
         }

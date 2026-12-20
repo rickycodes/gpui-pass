@@ -8,6 +8,10 @@ pub struct Theme {
     pub mono_font: &'static str,
 }
 
+impl Theme {
+    pub const SINGLE_LINE_FONT_SIZE: f32 = 13.;
+}
+
 #[derive(Clone, Debug)]
 pub struct Colors {
     pub background: u32,
