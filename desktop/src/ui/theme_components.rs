@@ -38,15 +38,23 @@ impl Theme {
             .child(text.into())
     }
 
+    pub fn list_focus(&self, style: gpui::StyleRefinement) -> gpui::StyleRefinement {
+        style
+            .border_2()
+            .border_color(gpui::Hsla::from(rgb(self.colors.accent)).opacity(0.65))
+    }
+
     pub fn control(&self, id: &'static str) -> Stateful<Div> {
-        let color = self.colors.ink;
+        let color = gpui::Hsla::from(rgb(self.colors.ink));
         div().id(id).tab_index(0).focus(move |style| {
-            style.border_color(rgb(color)).shadow(vec![gpui::BoxShadow {
-                color: rgb(color).into(),
-                offset: Default::default(),
-                blur_radius: px(1.),
-                spread_radius: px(2.),
-            }])
+            style
+                .border_color(color.opacity(0.75))
+                .shadow(vec![gpui::BoxShadow {
+                    color: color.opacity(0.5),
+                    offset: Default::default(),
+                    blur_radius: px(1.),
+                    spread_radius: px(2.),
+                }])
         })
     }
 

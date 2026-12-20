@@ -127,11 +127,7 @@ impl PassApp {
                     div()
                         .id("move-folder-list")
                         .track_focus(&self.state.keyboard[FocusTarget::Folders])
-                        .focus(|style| {
-                            style
-                                .border_2()
-                                .border_color(rgb(self.state.theme.colors.accent))
-                        })
+                        .focus(|style| self.state.theme.list_focus(style))
                         .debug_selector(|| "move-folder-list".to_owned())
                         .flex_1()
                         .min_h_0()
