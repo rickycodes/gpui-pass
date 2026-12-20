@@ -285,7 +285,7 @@ impl AppState {
             composer_input: TextInputState::default(),
             composer_editor_layout: None,
             generation_words: 3,
-            composer_mode: ComposerMode::New,
+            composer_mode: ComposerMode::default(),
             generation_digits: true,
             generation_separators: true,
             composer_slider_bounds: None,

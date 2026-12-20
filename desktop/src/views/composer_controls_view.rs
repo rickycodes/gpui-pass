@@ -53,6 +53,18 @@ impl PassApp {
                 self.state
                     .theme
                     .button(
+                        "mode-pass-default",
+                        i18n::text("pass-default"),
+                        self.state.composer_mode == ComposerMode::PassDefault,
+                    )
+                    .on_click(cx.listener(|app, _, _, cx| {
+                        app.select_composer_mode(ComposerMode::PassDefault, cx);
+                    })),
+            )
+            .child(
+                self.state
+                    .theme
+                    .button(
                         "mode-new",
                         i18n::text("new-entry"),
                         self.state.composer_mode == ComposerMode::New,
@@ -71,18 +83,6 @@ impl PassApp {
                     )
                     .on_click(cx.listener(|app, _, _, cx| {
                         app.select_composer_mode(ComposerMode::Memorable, cx);
-                    })),
-            )
-            .child(
-                self.state
-                    .theme
-                    .button(
-                        "mode-pass-default",
-                        i18n::text("pass-default"),
-                        self.state.composer_mode == ComposerMode::PassDefault,
-                    )
-                    .on_click(cx.listener(|app, _, _, cx| {
-                        app.select_composer_mode(ComposerMode::PassDefault, cx);
                     })),
             )
     }

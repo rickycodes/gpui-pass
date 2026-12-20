@@ -673,6 +673,7 @@ fn confirmations_replace_focused_forms_and_escape_restores_content(cx: &mut gpui
     visual.simulate_keystrokes("ctrl-n");
     window
         .update(cx, |app, window, cx| {
+            app.select_composer_mode(ComposerMode::New, cx);
             app.replace_custom_entry_name(None, "top-level", cx);
             app.replace_composer_content(None, "draft", cx);
             app.save_entry(window, cx);

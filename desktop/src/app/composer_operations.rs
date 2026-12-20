@@ -12,7 +12,7 @@ impl PassApp {
         self.state.custom_entry_name.zeroize();
         self.state.custom_entry_name_input.reset();
         self.state.composer_content.zeroize();
-        self.state.composer_mode = ComposerMode::New;
+        self.state.composer_mode = ComposerMode::default();
         self.reset_composer_cursor();
     }
 

@@ -1,10 +1,11 @@
 use super::*;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum ComposerMode {
+    #[default]
+    PassDefault,
     New,
     Memorable,
-    PassDefault,
 }
 
 pub(super) const CREATE_CONTENT_HEIGHT: f32 = 100.;
