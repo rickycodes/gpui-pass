@@ -66,7 +66,7 @@ impl PassApp {
         self.clear_qr();
         if let Some(save) = &mut self.state.saving {
             if save.kind != SaveKind::Edit {
-                save.cancellation.cancel();
+                save.worker.cancellation.cancel();
                 save.close_composer = true;
                 self.set_message(i18n::text("canceling-entry-creation"));
                 cx.notify();

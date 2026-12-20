@@ -82,7 +82,7 @@ impl PassApp {
                     .child(i18n::text(help)),
             );
         if let Some(pending) = &dialog.pending {
-            let status = pending.progress.snapshot();
+            let status = pending.worker.progress.snapshot();
             panel = panel.child(
                 div()
                     .flex_1()

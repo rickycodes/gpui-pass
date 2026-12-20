@@ -143,7 +143,7 @@ impl PassApp {
         let Some(save) = &self.state.saving else {
             return;
         };
-        let result = match save.receiver.try_recv() {
+        let result = match save.worker.receiver.try_recv() {
             Ok(result) => Some(result),
             Err(mpsc::TryRecvError::Empty) => return,
             Err(mpsc::TryRecvError::Disconnected) => None,

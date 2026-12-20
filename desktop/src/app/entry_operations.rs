@@ -9,7 +9,7 @@ impl PassApp {
         if let Some(save) = &self.state.saving
             && save.kind == SaveKind::Edit
         {
-            save.cancellation.cancel();
+            save.worker.cancellation.cancel();
         }
         self.state.entry_edit = Default::default();
         if had_conflict {

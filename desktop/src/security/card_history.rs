@@ -15,6 +15,7 @@ impl PassApp {
             .or_else(|| {
                 self.state.copy_pending.as_ref().and_then(|pending| {
                     pending
+                        .worker
                         .progress
                         .card_observation()
                         .map(|observation| (observation, CardOperation::Copy))
@@ -22,7 +23,7 @@ impl PassApp {
             })
             .or_else(|| {
                 self.state.saving.as_ref().and_then(|save| {
-                    save.progress.card_observation().map(|observation| {
+                    save.worker.progress.card_observation().map(|observation| {
                         let operation = if save.kind == SaveKind::Edit {
                             CardOperation::SaveEdited
                         } else {

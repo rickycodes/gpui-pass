@@ -1,5 +1,16 @@
 use super::*;
 
+const SIGNATURE_VERIFY_TIMEOUT: Duration = Duration::from_secs(15);
+struct TemporaryFiles(Vec<PathBuf>);
+
+impl Drop for TemporaryFiles {
+    fn drop(&mut self) {
+        for path in &self.0 {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
 impl Gpg {
     pub fn validate_recipients(&self, recipients: &[String]) -> Result<(), Error> {
         if recipients.is_empty() {

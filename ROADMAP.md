@@ -111,9 +111,6 @@ The entry operations, text input, entry detail, sidebar scroll, app state,
 and card status view cleanups are complete. Treat 300 lines as a guideline;
 keep inline tests with their implementation when that makes them easier to follow.
 
-- Review `src/decrypt.rs` and `desktop/src/lib.rs` for responsibilities that
-  can move into existing modules.
-
 ### YubiKey setup and store migration
 
 This is a post-v1 feature. V1 consumes an existing GnuPG/YubiKey setup and does

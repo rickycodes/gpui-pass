@@ -233,12 +233,14 @@ fn move_defers_card_probes_but_not_usb_removal(cx: &mut gpui::TestAppContext) {
             let (sender, receiver) = mpsc::sync_channel(1);
             dialog.pending = Some(PendingMove {
                 destination: Entry::from_relative_file("target.gpg").unwrap(),
-                cancellation: Cancellation::default(),
-                progress: OperationProgress::new(OperationStatus::working(
-                    "status-preparing-entry-move",
-                    "status-original-stays-until-destination-ready",
-                )),
-                receiver,
+                worker: Worker {
+                    cancellation: Cancellation::default(),
+                    progress: OperationProgress::new(OperationStatus::working(
+                        "status-preparing-entry-move",
+                        "status-original-stays-until-destination-ready",
+                    )),
+                    receiver,
+                },
             });
             app.state.move_dialog = Some(dialog);
             app.state.custom_entry_name = "target".into();
@@ -265,6 +267,7 @@ fn move_defers_card_probes_but_not_usb_removal(cx: &mut gpui::TestAppContext) {
                 app.state
                     .pending_move()
                     .unwrap()
+                    .worker
                     .cancellation
                     .is_cancelled()
             );

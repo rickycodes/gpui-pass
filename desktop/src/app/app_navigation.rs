@@ -820,6 +820,7 @@ fn duplicate_preserves_source_and_selects_the_copy(cx: &mut gpui::TestAppContext
                 .state
                 .pending_move()
                 .unwrap()
+                .worker
                 .receiver
                 .recv_timeout(Duration::from_secs(3))
                 .unwrap();

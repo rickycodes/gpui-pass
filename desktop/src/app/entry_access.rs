@@ -99,37 +99,27 @@ impl PassApp {
             self.copy_to_clipboard(secret.expose().to_owned(), entry.name().to_owned(), cx);
             return;
         }
-        let (sender, receiver) = mpsc::sync_channel(1);
-        let cancellation = Cancellation::default();
-        let progress = OperationProgress::new(OperationStatus::working(
-            "status-copying-entry",
-            "status-follow-prompt-for-copy",
-        ));
-        if self.state.demo {
+        let status =
+            OperationStatus::working("status-copying-entry", "status-follow-prompt-for-copy");
+        let worker = if self.state.demo {
+            let (sender, receiver) = mpsc::sync_channel(1);
             let _ = sender.send(demo_secret());
+            Worker {
+                receiver,
+                progress: OperationProgress::new(status),
+                cancellation: Cancellation::default(),
+            }
         } else if let (Ok(gpg), Some(store)) = (Gpg::new(&self.state.gpg), self.state.store.clone())
         {
             let worker_entry = entry.clone();
-            let worker_progress = progress.clone();
-            let worker_cancel = cancellation.clone();
-            std::thread::spawn(move || {
-                let _ = sender.send(gpg.decrypt_with_progress(
-                    &store,
-                    &worker_entry,
-                    &worker_cancel,
-                    &worker_progress,
-                ));
-            });
+            Worker::start(status, move |cancel, progress| {
+                gpg.decrypt_with_progress(&store, &worker_entry, cancel, progress)
+            })
         } else {
             self.set_error(i18n::text("copy-entry-store-required"));
             return;
-        }
-        self.state.copy_pending = Some(PendingCopy {
-            entry,
-            progress,
-            cancellation,
-            receiver,
-        });
+        };
+        self.state.copy_pending = Some(PendingCopy { entry, worker });
         cx.notify();
     }
 
@@ -179,7 +169,7 @@ impl PassApp {
             .state
             .copy_pending
             .as_ref()
-            .and_then(|copy| poll_decryption(&copy.receiver))
+            .and_then(|copy| poll_decryption(&copy.worker.receiver))
         else {
             return;
         };
@@ -232,16 +222,14 @@ mod tests {
 
     #[test]
     fn dropping_a_copy_request_cancels_its_worker() {
-        let cancellation = Cancellation::default();
-        let (_, receiver) = mpsc::sync_channel(1);
+        let worker = Worker::start(
+            OperationStatus::working("status-copying-entry", "status-follow-prompt-for-copy"),
+            |_, _| demo_secret(),
+        );
+        let cancellation = worker.cancellation.clone();
         let pending = PendingCopy {
             entry: Entry::from_relative_file("test.gpg").unwrap(),
-            progress: OperationProgress::new(OperationStatus::working(
-                "status-copying-entry",
-                "status-follow-prompt-for-copy",
-            )),
-            cancellation: cancellation.clone(),
-            receiver,
+            worker,
         };
         drop(pending);
         assert!(cancellation.is_cancelled());

@@ -218,12 +218,16 @@ impl AppState {
             .or_else(|| {
                 self.copy_pending
                     .as_ref()
-                    .map(|copy| copy.progress.snapshot())
+                    .map(|copy| copy.worker.progress.snapshot())
             })
-            .or_else(|| self.saving.as_ref().map(|save| save.progress.snapshot()))
+            .or_else(|| {
+                self.saving
+                    .as_ref()
+                    .map(|save| save.worker.progress.snapshot())
+            })
             .or_else(|| {
                 self.pending_move()
-                    .map(|pending| pending.progress.snapshot())
+                    .map(|pending| pending.worker.progress.snapshot())
             })
     }
 

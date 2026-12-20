@@ -109,9 +109,12 @@ impl PassApp {
                 "status-original-unchanged",
             ),
         };
-        let pending = PendingMove::start(destination.clone(), status, move |cancel, progress| {
-            gpg.transfer_entry(kind, &store, &source, &destination, cancel, progress)
-        });
+        let pending = PendingMove {
+            destination: destination.clone(),
+            worker: Worker::start(status, move |cancel, progress| {
+                gpg.transfer_entry(kind, &store, &source, &destination, cancel, progress)
+            }),
+        };
         if let Some(dialog) = &mut self.state.move_dialog {
             dialog.pending = Some(pending);
         }
@@ -128,7 +131,7 @@ impl PassApp {
     pub(super) fn cancel_move_entry(&mut self, cx: &mut Context<Self>) {
         if let Some(pending) = self.state.pending_move() {
             // The worker may already have published the destination. Keep polling.
-            pending.cancellation.cancel();
+            pending.worker.cancellation.cancel();
         } else if self.state.move_dialog.is_some() {
             self.close_move_dialog();
         } else {
@@ -141,7 +144,7 @@ impl PassApp {
         let Some(pending) = self.state.pending_move() else {
             return;
         };
-        let result = match pending.receiver.try_recv() {
+        let result = match pending.worker.receiver.try_recv() {
             Ok(result) => result,
             Err(mpsc::TryRecvError::Empty) => return,
             Err(mpsc::TryRecvError::Disconnected) => Err(Error::MoveIncomplete),

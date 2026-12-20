@@ -1,5 +1,6 @@
 use super::*;
 
+const MAX_CIPHERTEXT_BYTES: usize = 2 * MAX_SECRET_BYTES;
 impl Gpg {
     #[cfg(unix)]
     pub(crate) fn encrypt_secret(
