@@ -45,46 +45,26 @@ impl PassApp {
     }
 
     pub(super) fn composer_mode_buttons(&self, cx: &mut Context<Self>) -> Div {
-        div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(
-                self.state
-                    .theme
-                    .button(
-                        "mode-pass-default",
-                        i18n::text("pass-default"),
-                        self.state.composer_mode == ComposerMode::PassDefault,
-                    )
-                    .on_click(cx.listener(|app, _, _, cx| {
-                        app.select_composer_mode(ComposerMode::PassDefault, cx);
-                    })),
-            )
-            .child(
-                self.state
-                    .theme
-                    .button(
-                        "mode-new",
-                        i18n::text("new-entry"),
-                        self.state.composer_mode == ComposerMode::New,
-                    )
-                    .on_click(cx.listener(|app, _, _, cx| {
-                        app.select_composer_mode(ComposerMode::New, cx);
-                    })),
-            )
-            .child(
-                self.state
-                    .theme
-                    .button(
-                        "mode-memorable",
-                        i18n::text("memorable-phrase"),
-                        self.state.composer_mode == ComposerMode::Memorable,
-                    )
-                    .on_click(cx.listener(|app, _, _, cx| {
-                        app.select_composer_mode(ComposerMode::Memorable, cx);
-                    })),
-            )
+        let modes = [
+            (
+                ComposerMode::PassDefault,
+                "mode-pass-default",
+                "pass-default",
+            ),
+            (ComposerMode::New, "mode-new", "new-entry"),
+            (
+                ComposerMode::Memorable,
+                "mode-memorable",
+                "memorable-phrase",
+            ),
+        ];
+        let buttons = modes.into_iter().map(|(mode, id, label)| {
+            self.state
+                .theme
+                .button(id, i18n::text(label), self.state.composer_mode == mode)
+                .on_click(cx.listener(move |app, _, _, cx| app.select_composer_mode(mode, cx)))
+        });
+        div().flex().items_center().gap(px(8.)).children(buttons)
     }
 
     pub(super) fn composer_memorable_options(&self, cx: &mut Context<Self>) -> Div {
