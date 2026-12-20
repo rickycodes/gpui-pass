@@ -2,7 +2,14 @@ use super::*;
 
 // GPUI retains implicit tab stops only while their elements are rendered.
 // Keep explicit handles for controls that open a replacement screen.
-pub(super) enum FocusTarget {
+macro_rules! focus_targets {
+    ($($target:ident),+ $(,)?) => {
+        pub(super) enum FocusTarget { $($target),+ }
+        const TARGET_COUNT: usize = [$(FocusTarget::$target),+].len();
+    };
+}
+
+focus_targets! {
     Sidebar,
     Folders,
     Strength,
@@ -19,7 +26,7 @@ pub(super) enum FocusTarget {
 }
 
 pub(super) struct Keyboard {
-    handles: [FocusHandle; FocusTarget::Edit as usize + 1],
+    handles: [FocusHandle; TARGET_COUNT],
     screen: Screen,
     editing: bool,
     history: Vec<(Screen, FocusHandle)>,
@@ -44,18 +51,16 @@ impl Keyboard {
     }
 
     pub fn remember(&mut self, window: &Window, cx: &App) {
-        if let Some(handle) = window.focused(cx) {
-            // A failed request can leave us on the same screen.
-            if self
-                .history
-                .last()
-                .is_some_and(|(page, _)| *page == self.screen)
-            {
-                self.history.pop();
-            }
-            self.history.push((self.screen, handle));
+        let Some(handle) = window.focused(cx) else {
+            return;
+        };
+        // A failed request can leave us on the same screen.
+        match self.history.last_mut() {
+            Some((screen, previous)) if *screen == self.screen => *previous = handle,
+            _ => self.history.push((self.screen, handle)),
         }
     }
+
     pub fn sync_focus(
         &mut self,
         screen: Screen,
