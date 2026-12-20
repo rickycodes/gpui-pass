@@ -102,7 +102,13 @@ clipboard-restores-in = Clipboard restores in { $seconds ->
 }
 editor-limit = Editor limit: 16 KiB and 512 lines. Your text was not changed.
 overwrite-entry-title = Replace existing entry?
-pass-default-help = Pass generates a random password with its configured defaults, encrypts it, and writes the new entry directly to the store.
+pass-default-help = Length: { $length } · Character pool: { $pool } ({ $classes })
+    On save, the app generates, encrypts and copies the password to the clipboard.
+pass-uppercase = uppercase letters
+pass-lowercase = lowercase letters
+pass-digits = digits
+pass-symbols = symbols
+pass-default-invalid = Check PASSWORD_STORE_GENERATED_LENGTH (1–1024) and PASSWORD_STORE_CHARACTER_SET before saving.
 overwrite-entry-help = This name already exists. Replacing it will encrypt the new content over the current entry.
 overwrite-entry-confirm = Replace entry
 overwrite-entry-conflict = The entry changed while you were confirming. Review it and try again.

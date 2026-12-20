@@ -30,7 +30,7 @@ impl PassApp {
                         .text_size(px(13.))
                         .line_height(px(18.))
                         .text_color(rgb(self.state.theme.colors.ink))
-                        .child(i18n::text("pass-default-help")),
+                        .child(composer_mode::PASS_DEFAULT_HINT.clone()),
                 )
                 .into_any_element()
         } else {

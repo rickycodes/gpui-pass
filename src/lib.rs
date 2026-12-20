@@ -12,8 +12,8 @@ mod store;
 
 pub use decrypt::{Cancellation, EntryTransfer, Gpg, UnlockPolicy};
 pub use generator::{
-    GeneratorOptions, MAX_MEMORABLE_WORDS, MIN_MEMORABLE_WORDS, generate_memorable_password,
-    generate_pass_default_password,
+    GeneratorOptions, MAX_MEMORABLE_WORDS, MIN_MEMORABLE_WORDS, PassDefaults,
+    generate_memorable_password, generate_pass_default_password,
 };
 pub use hardening::harden_process;
 pub use operation::{CardEvent, CardObservation, OperationProgress, OperationStatus, StatusKind};

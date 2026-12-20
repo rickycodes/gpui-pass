@@ -155,23 +155,40 @@ pub fn generate_memorable_password(options: GeneratorOptions) -> Result<Secret, 
     Secret::from_bytes(password)
 }
 
+/// The effective pass settings, without generating or exposing a password.
+pub struct PassDefaults {
+    pub length: usize,
+    alphabet: Vec<u8>,
+}
+
+impl PassDefaults {
+    pub fn from_env() -> Result<Self, Error> {
+        let length = std::env::var("PASSWORD_STORE_GENERATED_LENGTH")
+            .ok()
+            .map(|value| {
+                value
+                    .parse::<usize>()
+                    .map_err(|_| Error::InvalidGenerationLength)
+            })
+            .transpose()?
+            .unwrap_or(25);
+        if !(1..=MAX_GENERATED_LENGTH).contains(&length) {
+            return Err(Error::InvalidGenerationLength);
+        }
+        let pattern = std::env::var("PASSWORD_STORE_CHARACTER_SET").ok();
+        let alphabet =
+            parse_pass_character_set(pattern.as_deref().unwrap_or("[:punct:][:alnum:]"))?;
+        Ok(Self { length, alphabet })
+    }
+
+    pub fn alphabet(&self) -> &[u8] {
+        &self.alphabet
+    }
+}
+
 /// Generate with pass's standard default length and character set.
 pub fn generate_pass_default_password() -> Result<Secret, Error> {
-    let length = std::env::var("PASSWORD_STORE_GENERATED_LENGTH")
-        .ok()
-        .map(|value| {
-            value
-                .parse::<usize>()
-                .map_err(|_| Error::InvalidGenerationLength)
-        })
-        .transpose()?
-        .unwrap_or(25);
-    if !(1..=MAX_GENERATED_LENGTH).contains(&length) {
-        return Err(Error::InvalidGenerationLength);
-    }
-    let character_set = std::env::var("PASSWORD_STORE_CHARACTER_SET")
-        .unwrap_or_else(|_| "[:punct:][:alnum:]".to_owned());
-    let alphabet = parse_pass_character_set(&character_set)?;
+    let PassDefaults { length, alphabet } = PassDefaults::from_env()?;
     let mut password = Zeroizing::new(Vec::with_capacity(length));
     for _ in 0..length {
         password.push(alphabet[random_below(alphabet.len())?]);
