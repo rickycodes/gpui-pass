@@ -124,104 +124,31 @@ impl TryFrom<ThemeOverrides> for Theme {
         color!(nav_hover);
         color!(selection);
 
-        metric(
-            &mut theme.spacing.control_height,
-            overrides.spacing.control_height,
-            "spacing.control_height",
-            24.0,
-            80.0,
-        )?;
-        metric(
-            &mut theme.spacing.control_horizontal,
-            overrides.spacing.control_horizontal,
-            "spacing.control_horizontal",
-            0.0,
-            48.0,
-        )?;
-        metric(
-            &mut theme.spacing.panel_padding,
-            overrides.spacing.panel_padding,
-            "spacing.panel_padding",
-            0.0,
-            64.0,
-        )?;
-        metric(
-            &mut theme.spacing.field_padding,
-            overrides.spacing.field_padding,
-            "spacing.field_padding",
-            0.0,
-            32.0,
-        )?;
-        metric(
-            &mut theme.spacing.chrome_height,
-            overrides.spacing.chrome_height,
-            "spacing.chrome_height",
-            24.0,
-            120.0,
-        )?;
-        metric(
-            &mut theme.spacing.content_horizontal,
-            overrides.spacing.content_horizontal,
-            "spacing.content_horizontal",
-            0.0,
-            96.0,
-        )?;
-        metric(
-            &mut theme.spacing.content_vertical,
-            overrides.spacing.content_vertical,
-            "spacing.content_vertical",
-            0.0,
-            96.0,
-        )?;
-        metric(
-            &mut theme.spacing.composer_horizontal,
-            overrides.spacing.composer_horizontal,
-            "spacing.composer_horizontal",
-            0.0,
-            96.0,
-        )?;
-        metric(
-            &mut theme.spacing.composer_vertical,
-            overrides.spacing.composer_vertical,
-            "spacing.composer_vertical",
-            0.0,
-            96.0,
-        )?;
-        metric(
-            &mut theme.spacing.footer_horizontal,
-            overrides.spacing.footer_horizontal,
-            "spacing.footer_horizontal",
-            0.0,
-            96.0,
-        )?;
-        metric(
-            &mut theme.spacing.section_gap,
-            overrides.spacing.section_gap,
-            "spacing.section_gap",
-            0.0,
-            48.0,
-        )?;
-        metric(
-            &mut theme.radii.control,
-            overrides.radii.control,
-            "radii.control",
-            0.0,
-            32.0,
-        )?;
-        metric(
-            &mut theme.radii.panel,
-            overrides.radii.panel,
-            "radii.panel",
-            0.0,
-            32.0,
-        )?;
-        metric(
-            &mut theme.radii.field,
-            overrides.radii.field,
-            "radii.field",
-            0.0,
-            32.0,
-        )?;
+        macro_rules! apply_metric {
+            ($group:ident.$field:ident, $min:literal, $max:literal) => {
+                metric(
+                    &mut theme.$group.$field,
+                    overrides.$group.$field,
+                    concat!(stringify!($group), ".", stringify!($field)),
+                    $min,
+                    $max,
+                )?;
+            };
+        }
+        apply_metric!(spacing.control_height, 24.0, 80.0);
+        apply_metric!(spacing.control_horizontal, 0.0, 48.0);
+        apply_metric!(spacing.panel_padding, 0.0, 64.0);
+        apply_metric!(spacing.field_padding, 0.0, 32.0);
+        apply_metric!(spacing.chrome_height, 24.0, 120.0);
+        apply_metric!(spacing.content_horizontal, 0.0, 96.0);
+        apply_metric!(spacing.content_vertical, 0.0, 96.0);
+        apply_metric!(spacing.composer_horizontal, 0.0, 96.0);
+        apply_metric!(spacing.composer_vertical, 0.0, 96.0);
+        apply_metric!(spacing.footer_horizontal, 0.0, 96.0);
+        apply_metric!(spacing.section_gap, 0.0, 48.0);
+        apply_metric!(radii.control, 0.0, 32.0);
+        apply_metric!(radii.panel, 0.0, 32.0);
+        apply_metric!(radii.field, 0.0, 32.0);
         Ok(theme)
     }
 }
