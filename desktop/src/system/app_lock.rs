@@ -1,6 +1,10 @@
 use super::*;
 use gpui_pass_core::UnlockPolicy;
 
+// Pinentry may still own focus when GnuPG finishes. Never bank a successful
+// verification for a later visit to the window.
+const FOCUS_RETURN_GRACE: Duration = Duration::from_secs(5);
+
 #[derive(Default)]
 pub(super) enum LockState {
     #[default]
@@ -12,7 +16,7 @@ pub(super) enum LockState {
 
 pub(super) struct UnlockRequest {
     cancel: Cancellation,
-    result: Receiver<Result<(), Error>>,
+    result: Receiver<Result<Instant, Error>>,
 }
 
 impl Drop for UnlockRequest {
@@ -136,7 +140,7 @@ impl PassApp {
         std::thread::spawn(move || {
             let verified =
                 Gpg::new(executable).and_then(|gpg| gpg.verify_access(&policy, &worker_cancel));
-            let _ = sender.send(verified);
+            let _ = sender.send(verified.map(|()| Instant::now()));
         });
         cx.notify();
     }
@@ -168,11 +172,15 @@ impl PassApp {
         if self.state.active && self.state.clipboard.active() {
             self.restore_pass_clipboard(cx);
         }
-        if let LockState::Checking(request) = &self.state.lock.state {
+        if self.state.active
+            && let LockState::Checking(request) = &self.state.lock.state
+        {
             match request.result.try_recv() {
                 Err(mpsc::TryRecvError::Empty) => return true,
-                Ok(Ok(())) if self.state.active => self.finish_unlock(cx),
-                Ok(Ok(())) => self.state.lock.state = LockState::Locked,
+                Ok(Ok(verified_at)) if verified_at.elapsed() <= FOCUS_RETURN_GRACE => {
+                    self.finish_unlock(cx);
+                }
+                Ok(Ok(_)) => self.state.lock.state = LockState::Locked,
                 Ok(Err(error)) => self.state.lock.state = LockState::Failed(error),
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.state.lock.state = LockState::Failed(Error::DecryptionFailed)
@@ -181,5 +189,69 @@ impl PassApp {
             cx.notify();
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[gpui::test]
+    fn unlock_requires_recent_success_and_returning_focus(cx: &mut gpui::TestAppContext) {
+        let options = Options {
+            store: None,
+            gpg: PathBuf::from("/nonexistent/gpg"),
+            demo: true,
+            loading_demo: false,
+            onboarding_demo: false,
+        };
+        let window = cx.update(|cx| {
+            cx.open_window(Default::default(), |window, cx| {
+                cx.new(|cx| PassApp::new(options, window, cx))
+            })
+            .unwrap()
+        });
+        window
+            .update(cx, |app, _, cx| {
+                app.lock(cx);
+                let complete = |app: &mut PassApp, outcome| {
+                    let (sender, result) = mpsc::sync_channel(1);
+                    app.state.lock.state = LockState::Checking(UnlockRequest {
+                        cancel: Cancellation::default(),
+                        result,
+                    });
+                    app.state.active = false;
+                    sender.send(outcome).unwrap();
+                };
+
+                complete(
+                    app,
+                    Ok(Instant::now() - FOCUS_RETURN_GRACE - Duration::from_secs(1)),
+                );
+                app.state.active = true;
+                app.tick(cx);
+                assert!(matches!(app.state.lock.state, LockState::Locked));
+
+                complete(app, Err(Error::DecryptionFailed));
+                app.state.active = true;
+                app.tick(cx);
+                assert!(matches!(app.state.lock.state, LockState::Failed(_)));
+
+                complete(app, Ok(Instant::now()));
+                app.cancel_unlock(cx);
+                app.state.active = true;
+                app.tick(cx);
+                assert_eq!(app.active_screen(), Screen::Locked);
+
+                complete(app, Ok(Instant::now()));
+                app.tick(cx);
+                assert!(app.state.entries.is_empty());
+                assert_eq!(app.active_screen(), Screen::Locked);
+                app.state.active = true;
+                app.tick(cx);
+                assert_eq!(app.active_screen(), Screen::Entries);
+                assert!(!app.state.entries.is_empty());
+            })
+            .unwrap();
     }
 }
