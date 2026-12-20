@@ -7,11 +7,15 @@ impl Render for PassApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _render_sample = diagnostics::measure_render();
         let screen = self.active_screen();
+        self.state.keyboard.sync_focus(
+            screen,
+            self.state.entry_edit.editing,
+            &self.state.focus,
+            &self.state.search_focus,
+            window,
+        );
         let main_content = match screen {
-            Screen::Locked => {
-                self.state.focus.focus(window);
-                self.lock_view(cx)
-            }
+            Screen::Locked => self.lock_view(cx),
             Screen::MoveEntry => self.move_entry_view(window, cx),
             Screen::QrCode => self.qr_code_view(cx),
             Screen::Confirmation => self.confirmation_view(cx),

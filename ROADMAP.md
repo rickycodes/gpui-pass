@@ -16,6 +16,7 @@ Git integration, remote sync, cross-platform support, key management, and additi
 
 Implemented:
 
+- Navigate controls with Tab and Shift+Tab, use arrows within lists, and activate buttons with Enter or Space. Confirmation screens keep focus on their own actions.
 - Group entries by their existing store folders in an expandable sidebar. Search
   matches full paths and highlights each term in folder and entry names.
   Matching folders expand temporarily; clearing search restores the previous
@@ -176,8 +177,7 @@ The initial format is intentionally not a complete clone of a `pass` store.
 - Bulk selection and explicit multi-entry operations such as delete, export, or recipient-policy-aware re-encryption.
 - Entry history and diff viewing when local history is available, without
   making Git management part of the application.
-- Complete keyboard tab order for sidebar rows, titlebar actions, buttons, and
-  dialogs; add accessibility semantics and screen-reader state announcements.
+- Add accessibility semantics and screen-reader state announcements.
 - Desktop integration beyond local links, such as launcher actions and optional
   tray or quick-copy workflows.
 - Investigate macOS support; evaluate Windows only after reviewing safe file and subprocess handling.

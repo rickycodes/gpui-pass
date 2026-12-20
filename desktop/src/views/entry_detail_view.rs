@@ -210,6 +210,7 @@ impl PassApp {
                         self.state
                             .theme
                             .button("empty-new-entry", i18n::text("new-entry"), true)
+                            .track_focus(&self.state.keyboard[FocusTarget::EmptyCreate])
                             .w(px(208.))
                             .on_click(
                                 cx.listener(|app, _, window, cx| app.open_create_entry(window, cx)),

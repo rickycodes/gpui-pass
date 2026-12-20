@@ -8,6 +8,9 @@ impl PassApp {
             cx.notify();
         });
         state.search_focus.focus(window);
+        // A conditional control (e.g. Restore clipboard) can disappear while focused.
+        cx.on_focus_lost(window, |app, window, _| app.state.focus.focus(window))
+            .detach();
         let input = state.lock.idle_timeout.map(|_| {
             let handle = window.window_handle();
             let entity = cx.weak_entity();

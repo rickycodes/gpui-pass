@@ -76,6 +76,8 @@ mod entry_operations;
 mod footer_view;
 #[path = "ui/i18n.rs"]
 mod i18n;
+#[path = "input/keyboard.rs"]
+mod keyboard;
 #[path = "ui/loading_spinner.rs"]
 mod loading_spinner;
 #[path = "views/move_entry_view.rs"]
@@ -102,6 +104,7 @@ mod sidebar_scroll;
 mod store_picker;
 #[path = "input/text_input_ime.rs"]
 mod text_input_ime;
+use keyboard::FocusTarget;
 #[path = "input/text_input_state.rs"]
 mod text_input_state;
 #[path = "input/text_input_views.rs"]

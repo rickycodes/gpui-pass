@@ -106,12 +106,14 @@ On Linux the folder picker tries the desktop portal and falls back to `zenity`. 
 | Key | Action |
 | --- | --- |
 | `Ctrl+F` | Focus search and select query |
-| `↑` / `↓` | Previous / next entry |
-| `Enter` | Reveal / hide selected entry |
+| `↑` / `↓` | Browse entries or choose a destination folder |
+| `←` / `→` | Collapse / expand folders or adjust the word count slider |
+| `Enter` | Reveal / hide the selected entry from search or the sidebar |
+| `Enter` / `Space` | Activate a focused button or toggle a focused folder |
 | `Ctrl+Shift+C` | Copy complete selected entry |
 | `Esc` | Hide and cancel reveal |
 | `Ctrl+R` | Refresh store |
-| `Tab` | Switch search/navigation focus |
+| `Tab` / `Shift+Tab` | Move forward / backward through controls. Use arrows within lists. |
 | `Ctrl+Q` | Quit |
 | `F11` | Toggle fullscreen |
 

@@ -89,6 +89,12 @@ impl PassApp {
                 let row =
                     div()
                         .id(("onboarding-recipient-choice", index))
+                        .tab_index(0)
+                        .focus(|style| {
+                            style
+                                .border_2()
+                                .border_color(rgb(self.state.theme.colors.accent))
+                        })
                         .w_full()
                         .p(px(8.))
                         .bg(rgb(surface_color))

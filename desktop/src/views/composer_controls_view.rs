@@ -93,8 +93,11 @@ impl PassApp {
             / (MAX_MEMORABLE_WORDS - MIN_MEMORABLE_WORDS) as f32)
             * 360.;
         let entity = cx.entity().clone();
-        let slider_track = div()
-            .id("composer-strength-slider")
+        let slider_track = self
+            .state
+            .theme
+            .control("composer-strength-slider")
+            .track_focus(&self.state.keyboard[FocusTarget::Strength])
             .relative()
             .w(px(360.))
             .h(px(26.))
@@ -219,8 +222,9 @@ impl PassApp {
         label: &'static str,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        div()
-            .id(id)
+        self.state
+            .theme
+            .control(id)
             .flex()
             .items_center()
             .gap(px(8.))
@@ -290,6 +294,7 @@ impl PassApp {
             self.state
                 .theme
                 .button("save-entry", save_label, true)
+                .track_focus(&self.state.keyboard[FocusTarget::Save])
                 .on_click(cx.listener(|app, _, window, cx| app.save_entry(window, cx))),
         )
     }

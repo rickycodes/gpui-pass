@@ -65,6 +65,9 @@ impl PassApp {
                                                 i18n::text("show-qr-code"),
                                                 false,
                                             )
+                                            .track_focus(
+                                                &self.state.keyboard[FocusTarget::GeneratedQr],
+                                            )
                                             .on_click(cx.listener(|app, _, window, cx| {
                                                 app.show_composer_qr(window, cx)
                                             })),

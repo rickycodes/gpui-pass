@@ -29,7 +29,9 @@ actions!(
         Start,
         End,
         SelectAll,
-        SwitchFocus,
+        FocusNext,
+        FocusPrevious,
+        ActivateRow,
         ToggleFullscreen,
         Quit
     ]
@@ -41,6 +43,7 @@ pub(super) fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-l", Lock, Some("Pass")),
         KeyBinding::new("enter", Unlock, Some("Locked")),
         KeyBinding::new("enter", Reveal, Some("Entries")),
+        KeyBinding::new("space", ActivateRow, Some("Sidebar")),
         KeyBinding::new("ctrl-n", OpenCreateEntry, Some("Pass")),
         KeyBinding::new("shift-enter", InsertNewline, Some("Pass")),
         KeyBinding::new("ctrl-r", Refresh, Some("Pass")),
@@ -62,8 +65,8 @@ pub(super) fn bind_keys(cx: &mut App) {
         KeyBinding::new("home", Start, Some("Pass")),
         KeyBinding::new("end", End, Some("Pass")),
         KeyBinding::new("ctrl-a", SelectAll, Some("Pass")),
-        KeyBinding::new("tab", SwitchFocus, Some("Entries")),
-        KeyBinding::new("shift-tab", SwitchFocus, Some("Entries")),
+        KeyBinding::new("tab", FocusNext, Some("Pass")),
+        KeyBinding::new("shift-tab", FocusPrevious, Some("Pass")),
         KeyBinding::new("ctrl-q", Quit, Some("Pass")),
         KeyBinding::new("f11", ToggleFullscreen, Some("Pass")),
     ]);
@@ -72,6 +75,8 @@ pub(super) fn bind_keys(cx: &mut App) {
 impl PassApp {
     pub(super) fn bind_actions(view: Div, locked: bool, cx: &mut Context<Self>) -> Div {
         let view = view
+            .on_action(cx.listener(|_, _: &FocusNext, window, _| window.focus_next()))
+            .on_action(cx.listener(|_, _: &FocusPrevious, window, _| window.focus_prev()))
             .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()))
             .on_action(
                 cx.listener(|_, _: &ToggleFullscreen, window, _| window.toggle_fullscreen()),
@@ -80,7 +85,11 @@ impl PassApp {
             return view
                 .on_action(cx.listener(|app, _: &Hide, _, cx| app.cancel_unlock(cx)))
                 .on_action(cx.listener(|app, _: &Lock, _, cx| app.cancel_unlock(cx)))
-                .on_action(cx.listener(|app, _: &Unlock, _, cx| app.unlock(cx)));
+                .on_action(cx.listener(|app, _: &Unlock, window, cx| {
+                    if app.state.focus.is_focused(window) {
+                        app.unlock(cx);
+                    }
+                }));
         }
         let view = view.on_action(cx.listener(|app, _: &Lock, _, cx| app.lock(cx)));
         view.on_action(cx.listener(|app, _: &Hide, window, cx| {
@@ -104,12 +113,12 @@ impl PassApp {
             }
         }))
         .on_action(cx.listener(|app, _: &Reveal, window, cx| {
-            if app.entries_shortcuts_available()
-                && !app.state.composer_content_focus.is_focused(window)
-                && !app.state.custom_entry_name_focus.is_focused(window)
-            {
-                app.reveal(window, cx);
+            if app.browsing(window) {
+                app.activate_row(window, cx);
             }
+        }))
+        .on_action(cx.listener(|app, _: &ActivateRow, window, cx| {
+            app.activate_row(window, cx);
         }))
         .on_action(cx.listener(|app, _: &Refresh, _, cx| {
             if app.can_refresh_shortcut() {
@@ -125,24 +134,10 @@ impl PassApp {
             }
         }))
         .on_action(cx.listener(|app, _: &NextEntry, window, cx| {
-            if app.state.custom_entry_name_focus.is_focused(window) {
-            } else if app.state.composer_content_focus.is_focused(window)
-                && app.text_editor_active()
-            {
-                app.move_vertical(1, window, cx);
-            } else if app.entries_shortcuts_available() {
-                app.navigate(1, cx);
-            }
+            app.vertical_key(1, window, cx);
         }))
         .on_action(cx.listener(|app, _: &PreviousEntry, window, cx| {
-            if app.state.custom_entry_name_focus.is_focused(window) {
-            } else if app.state.composer_content_focus.is_focused(window)
-                && app.text_editor_active()
-            {
-                app.move_vertical(-1, window, cx);
-            } else if app.entries_shortcuts_available() {
-                app.navigate(-1, cx);
-            }
+            app.vertical_key(-1, window, cx);
         }))
         .on_action(cx.listener(|app, _: &Backspace, window, cx| {
             if !app.state.qr.is_open() {
@@ -155,22 +150,10 @@ impl PassApp {
             }
         }))
         .on_action(cx.listener(|app, _: &Left, window, cx| {
-            if (app.entries_shortcuts_available()
-                || app.state.custom_entry_name_focus.is_focused(window)
-                || app.state.composer_content_focus.is_focused(window))
-                && !app.move_sidebar_horizontally(-1, window, cx)
-            {
-                app.move_cursor(-1, window, cx);
-            }
+            app.horizontal_key(-1, window, cx);
         }))
         .on_action(cx.listener(|app, _: &Right, window, cx| {
-            if (app.entries_shortcuts_available()
-                || app.state.custom_entry_name_focus.is_focused(window)
-                || app.state.composer_content_focus.is_focused(window))
-                && !app.move_sidebar_horizontally(1, window, cx)
-            {
-                app.move_cursor(1, window, cx);
-            }
+            app.horizontal_key(1, window, cx);
         }))
         .on_action(cx.listener(|app, _: &SelectLeft, window, cx| {
             if app.state.custom_entry_name_focus.is_focused(window) {
@@ -229,15 +212,73 @@ impl PassApp {
                 cx.notify();
             }
         }))
-        .on_action(cx.listener(|app, _: &SwitchFocus, window, cx| {
-            if app.entries_shortcuts_available() {
-                if app.state.search_focus.is_focused(window) {
-                    app.state.focus.focus(window);
-                } else {
-                    app.state.search_focus.focus(window);
-                }
-                cx.notify();
+    }
+
+    pub(super) fn browsing(&self, window: &Window) -> bool {
+        self.entries_shortcuts_available()
+            && (self.state.search_focus.is_focused(window)
+                || self.state.keyboard[FocusTarget::Sidebar].is_focused(window)
+                || self.state.focus.is_focused(window))
+    }
+
+    pub(super) fn vertical_key(
+        &mut self,
+        delta: isize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.state.composer_content_focus.is_focused(window) && self.text_editor_active() {
+            self.move_vertical(delta, window, cx);
+        } else if self.browsing(window) {
+            self.navigate(delta, cx);
+        } else if self.state.keyboard[FocusTarget::Folders].is_focused(window)
+            && let Some(dialog) = &self.state.move_dialog
+        {
+            let path = self
+                .state
+                .custom_entry_name
+                .trim()
+                .rsplit_once('/')
+                .map_or("", |(path, _)| path);
+            let current = dialog
+                .folders
+                .iter()
+                .position(|folder| folder == path)
+                .unwrap_or(0);
+            let index = current
+                .saturating_add_signed(delta)
+                .min(dialog.folders.len().saturating_sub(1));
+            if let Some(folder) = dialog.folders.get(index) {
+                dialog.scroll.scroll_to_item(index, ScrollStrategy::Center);
+                self.select_move_folder(folder.clone(), cx);
             }
-        }))
+        }
+    }
+
+    pub(super) fn horizontal_key(&mut self, delta: isize, window: &Window, cx: &mut Context<Self>) {
+        if self.state.keyboard[FocusTarget::Strength].is_focused(window) {
+            self.state.generation_words = self
+                .state
+                .generation_words
+                .saturating_add_signed(delta)
+                .clamp(MIN_MEMORABLE_WORDS, MAX_MEMORABLE_WORDS);
+            cx.notify();
+        } else if (self.browsing(window)
+            || self.state.custom_entry_name_focus.is_focused(window)
+            || self.state.composer_content_focus.is_focused(window))
+            && !self.move_sidebar_horizontally(delta, window, cx)
+        {
+            self.move_cursor(delta, window, cx);
+        }
+    }
+    pub(super) fn activate_row(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.keyboard[FocusTarget::Sidebar].is_focused(window)
+            && let Some(SidebarRow::Folder { path, .. }) =
+                self.state.sidebar_rows.get(self.state.sidebar_cursor)
+        {
+            self.toggle_folder(&path.clone(), cx);
+        } else {
+            self.reveal(window, cx);
+        }
     }
 }

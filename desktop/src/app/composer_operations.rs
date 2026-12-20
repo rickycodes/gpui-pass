@@ -114,6 +114,7 @@ impl PassApp {
                         entry,
                         revision,
                     }));
+                self.state.keyboard.remember(window, cx);
                 self.state.focus.focus(window);
                 cx.notify();
             }

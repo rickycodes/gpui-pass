@@ -69,6 +69,7 @@ impl PassApp {
         if self.state.session.selected().is_none() {
             return;
         }
+        self.state.keyboard.remember(window, cx);
         if let Some(secret) = self.state.session.revealed(Instant::now()) {
             let image = QrCodeImage::for_entry(secret.expose());
             self.display_entry_qr(image, self.state.revealed_revision);

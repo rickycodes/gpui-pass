@@ -39,6 +39,10 @@ impl PassApp {
             .child(
                 div()
                     .id("home-logo")
+                    .when(!self.state.lock.locked(), |logo| {
+                        logo.tab_index(0)
+                            .focus(|style| style.bg(rgb(self.state.theme.colors.nav_hover)))
+                    })
                     .flex()
                     .items_center()
                     .ml(px(17.))
@@ -82,6 +86,7 @@ impl PassApp {
                     self.state
                         .theme
                         .nav_link("open-create-entry", i18n::text("new-entry"), false)
+                        .track_focus(&self.state.keyboard[FocusTarget::Create])
                         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(
                             cx.listener(|app, _, window, cx| app.open_create_entry(window, cx)),
@@ -99,6 +104,7 @@ impl PassApp {
                                 i18n::text("card-status"),
                                 self.state.navigation.page() == Page::CardDetails,
                             )
+                            .track_focus(&self.state.keyboard[FocusTarget::Card])
                             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
                                 cx.stop_propagation();
                             })
@@ -161,8 +167,10 @@ impl PassApp {
                 colors.nav_hover,
             )
         };
-        let button = div()
-            .id(id)
+        let button = self
+            .state
+            .theme
+            .control(id)
             .size(px(30.))
             .border_1()
             .border_color(rgb(border))

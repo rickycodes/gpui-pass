@@ -38,6 +38,18 @@ impl Theme {
             .child(text.into())
     }
 
+    pub fn control(&self, id: &'static str) -> Stateful<Div> {
+        let color = self.colors.ink;
+        div().id(id).tab_index(0).focus(move |style| {
+            style.border_color(rgb(color)).shadow(vec![gpui::BoxShadow {
+                color: rgb(color).into(),
+                offset: Default::default(),
+                blur_radius: px(1.),
+                spread_radius: px(2.),
+            }])
+        })
+    }
+
     pub fn nav_link(
         &self,
         id: &'static str,
@@ -45,8 +57,7 @@ impl Theme {
         active: bool,
     ) -> Stateful<Div> {
         let colors = self.colors.clone();
-        div()
-            .id(id)
+        self.control(id)
             .h(px(30.))
             .px(px(10.))
             .flex()
@@ -106,8 +117,7 @@ impl Theme {
         primary: bool,
     ) -> Stateful<Div> {
         let colors = self.colors.clone();
-        div()
-            .id(id)
+        self.control(id)
             .flex()
             .items_center()
             .justify_center()
@@ -141,8 +151,7 @@ impl Theme {
 
     pub fn danger_button(&self, id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
         let colors = self.colors.clone();
-        div()
-            .id(id)
+        self.control(id)
             .flex()
             .items_center()
             .justify_center()
@@ -166,8 +175,7 @@ impl Theme {
         text: impl Into<SharedString>,
     ) -> Stateful<Div> {
         let colors = self.colors.clone();
-        div()
-            .id(id)
+        self.control(id)
             .flex()
             .items_center()
             .justify_center()

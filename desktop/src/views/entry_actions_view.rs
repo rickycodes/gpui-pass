@@ -53,6 +53,7 @@ impl PassApp {
             row.child(
                 theme
                     .button("show-entry-qr", i18n::text("show-qr-code"), false)
+                    .track_focus(&self.state.keyboard[FocusTarget::EntryQr])
                     .debug_selector(|| "show-entry-qr".to_owned())
                     .on_click(cx.listener(|app, _, window, cx| app.show_entry_qr(window, cx))),
             )
@@ -60,6 +61,7 @@ impl PassApp {
         .child(
             theme
                 .button("edit-entry", i18n::text("edit-entry"), false)
+                .track_focus(&self.state.keyboard[FocusTarget::Edit])
                 .on_click(cx.listener(|app, _, window, cx| app.begin_edit(window, cx))),
         )
         .child(
@@ -105,6 +107,12 @@ impl PassApp {
                 let action = |id: &'static str, kind| {
                     theme
                         .button(id, i18n::text(id), false)
+                        .track_focus(match kind {
+                            EntryTransfer::Move => &self.state.keyboard[FocusTarget::MoveEntry],
+                            EntryTransfer::Duplicate => {
+                                &self.state.keyboard[FocusTarget::Duplicate]
+                            }
+                        })
                         .debug_selector(move || id.to_owned())
                         .on_click(cx.listener(move |app, _, window, cx| {
                             app.request_transfer(kind, window, cx)
@@ -116,6 +124,7 @@ impl PassApp {
             .child(
                 theme
                     .danger_button("delete-entry", i18n::text("delete"))
+                    .track_focus(&self.state.keyboard[FocusTarget::Delete])
                     .on_click(cx.listener(|app, _, window, cx| app.request_delete(window, cx))),
             )
     }

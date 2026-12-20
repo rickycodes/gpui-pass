@@ -78,7 +78,7 @@ impl PassApp {
             .cursor_pointer()
             .hover(|style| style.bg(rgb(self.state.theme.colors.hover)))
             .on_click(cx.listener(move |app, _, window, cx| {
-                app.state.focus.focus(window);
+                app.state.keyboard[FocusTarget::Sidebar].focus(window);
                 app.choose(index, cx);
             }))
             .child(
@@ -151,7 +151,7 @@ impl PassApp {
             .cursor_pointer()
             .hover(|style| style.bg(rgb(self.state.theme.colors.hover)))
             .on_click(cx.listener(move |app, _, window, cx| {
-                app.state.focus.focus(window);
+                app.state.keyboard[FocusTarget::Sidebar].focus(window);
                 app.toggle_folder(&folder_path, cx);
             }))
             .child(
@@ -232,22 +232,32 @@ impl PassApp {
                     .min_h_0()
                     .overflow_hidden()
                     .when(!self.state.sidebar_rows.is_empty(), |view| {
-                        view.child(
-                            uniform_list(
-                                "entries",
-                                self.state.sidebar_rows.len(),
-                                cx.processor(|app, range: Range<usize>, _, cx| {
-                                    range
-                                        .map(|position| {
-                                            app.sidebar_row(&app.state.sidebar_rows[position], cx)
-                                        })
-                                        .collect::<Vec<_>>()
-                                }),
+                        view.track_focus(&self.state.keyboard[FocusTarget::Sidebar])
+                            .key_context("Sidebar")
+                            .focus(|style| {
+                                style
+                                    .border_2()
+                                    .border_color(rgb(self.state.theme.colors.accent))
+                            })
+                            .child(
+                                uniform_list(
+                                    "entries",
+                                    self.state.sidebar_rows.len(),
+                                    cx.processor(|app, range: Range<usize>, _, cx| {
+                                        range
+                                            .map(|position| {
+                                                app.sidebar_row(
+                                                    &app.state.sidebar_rows[position],
+                                                    cx,
+                                                )
+                                            })
+                                            .collect::<Vec<_>>()
+                                    }),
+                                )
+                                .track_scroll(self.state.list_scroll.clone())
+                                .size_full(),
                             )
-                            .track_scroll(self.state.list_scroll.clone())
-                            .size_full(),
-                        )
-                        .child(self.sidebar_scroll_input(cx))
+                            .child(self.sidebar_scroll_input(cx))
                     })
                     .when(self.state.filtered.is_empty(), |view| {
                         view.child(
@@ -287,8 +297,9 @@ impl PassApp {
                             .child(self.path_label()),
                     )
                     .child(
-                        div()
-                            .id("open-store")
+                        self.state
+                            .theme
+                            .control("open-store")
                             .mt(px(8.))
                             .text_size(px(12.))
                             .text_color(rgb(self.state.theme.colors.accent))

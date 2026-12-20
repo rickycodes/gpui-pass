@@ -37,6 +37,7 @@ impl PassApp {
             source,
             folder_choices(&self.state.entries),
         ));
+        self.state.keyboard.remember(window, cx);
         self.state.focus.focus(window);
         self.clear_message();
         cx.notify();
