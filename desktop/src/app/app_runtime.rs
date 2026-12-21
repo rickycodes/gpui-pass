@@ -63,7 +63,8 @@ impl PassApp {
 
         app
     }
-    pub(super) fn set_window_active(&mut self, active: bool) {
+
+    pub(crate) fn set_window_active(&mut self, active: bool) {
         self.state.active = active;
         if active {
             return;

@@ -18,6 +18,10 @@ use card_refresh::{CardProbe, CardRefresh, ProbeResult};
 mod navigation;
 use navigation::{Navigation, Page};
 
+#[cfg(test)]
+#[path = "tests/app_navigation/mod.rs"]
+mod app_navigation_tests;
+
 #[path = "system/clipboard.rs"]
 mod clipboard;
 #[path = "system/pending.rs"]

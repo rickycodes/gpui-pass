@@ -1,0 +1,150 @@
+use super::*;
+
+#[gpui::test]
+fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::TestAppContext) {
+    let (window, _directory) = open_test_store(cx);
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    let move_button = visual.debug_bounds("move-entry").unwrap();
+    let search = window
+        .update(cx, |app, _, _| app.state.input_bounds.unwrap().center())
+        .unwrap();
+    visual.simulate_click(move_button.center(), gpui::Modifiers::default());
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("move-entry-dialog").is_some());
+    assert!(visual.debug_bounds("confirm-move-entry").is_none());
+    visual.simulate_click(search, gpui::Modifiers::default());
+    window
+        .update(cx, |app, window, _| {
+            assert!(app.state.focus.is_focused(window))
+        })
+        .unwrap();
+    let name_field = visual.debug_bounds("move-entry-path-field").unwrap();
+    visual.simulate_click(name_field.center(), gpui::Modifiers::default());
+    // Replace the whole field at once (as with paste), without transient valid prefixes.
+    for invalid in ["../outside", "personal/other", ""] {
+        window
+            .update(cx, |app, _, cx| {
+                let end = app.state.custom_entry_name.encode_utf16().count();
+                app.replace_custom_entry_name(Some(0..end), invalid, cx);
+                assert_eq!(app.state.custom_entry_name, invalid);
+            })
+            .unwrap();
+        visual.run_until_parked();
+        assert!(
+            visual.debug_bounds("confirm-move-entry").is_none(),
+            "unexpected confirmation for {invalid:?}"
+        );
+    }
+    let destination = visual.debug_bounds("move-folder-personal").unwrap();
+    visual.simulate_click(destination.center(), gpui::Modifiers::default());
+    visual.run_until_parked();
+    window
+        .update(cx, |app, _, _| {
+            let dialog = app.state.move_dialog.as_ref().unwrap();
+            assert!(dialog.pending.is_none());
+            let expected_destination = dialog
+                .destination(&app.state.custom_entry_name, &app.state.entries)
+                .unwrap();
+            assert_eq!(
+                expected_destination,
+                Entry::from_relative_file("personal/top-level.gpg").unwrap()
+            );
+            assert!(!app.state.entries.contains(&expected_destination));
+            assert_ne!(dialog.source, expected_destination);
+            assert_eq!(app.state.custom_entry_name, "personal/top-level");
+        })
+        .unwrap();
+    visual.simulate_click(name_field.center(), gpui::Modifiers::default());
+    visual.simulate_keystrokes("ctrl-a");
+    visual.simulate_input("new-folder/renamed");
+    window
+        .update(cx, |app, _, _| {
+            assert_eq!(app.state.custom_entry_name, "new-folder/renamed");
+        })
+        .unwrap();
+    assert!(visual.debug_bounds("cancel-move-entry").is_some());
+    assert!(visual.debug_bounds("confirm-move-entry").is_some());
+    visual.simulate_click(destination.center(), gpui::Modifiers::default());
+    visual.run_until_parked();
+    window
+        .update(cx, |app, _, cx| {
+            assert_eq!(app.state.custom_entry_name, "personal/renamed");
+            app.select_move_folder(String::new(), cx);
+            assert_eq!(app.state.custom_entry_name, "renamed");
+        })
+        .unwrap();
+    window
+        .update(cx, |app, _, _| {
+            assert_eq!(app.active_screen(), Screen::MoveEntry);
+            assert!(!app.entries_shortcuts_available());
+        })
+        .unwrap();
+    visual.simulate_keystrokes("escape");
+    window
+        .update(cx, |app, _, _| {
+            assert!(app.state.move_dialog.is_none());
+            assert!(app.state.custom_entry_name.is_empty());
+            assert_eq!(app.state.custom_entry_name_input.selection, 0..0);
+            assert_eq!(app.active_screen(), Screen::Entries);
+        })
+        .unwrap();
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("move-entry").is_some());
+}
+
+#[gpui::test]
+fn duplicate_preserves_source_and_selects_the_copy(cx: &mut gpui::TestAppContext) {
+    let (window, directory) = open_test_store(cx);
+    std::fs::write(directory.path().join(".gpg-id"), "recipient\n").unwrap();
+    window
+        .update(cx, |app, _, _| {
+            app.state.gpg = PathBuf::from("/usr/bin/false")
+        })
+        .unwrap();
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    let button = visual.debug_bounds("duplicate-entry").unwrap();
+    visual.simulate_click(button.center(), gpui::Modifiers::default());
+    visual.run_until_parked();
+    assert!(visual.debug_bounds("confirm-move-entry").is_none());
+    let folder = visual.debug_bounds("move-folder-personal").unwrap();
+    visual.simulate_click(folder.center(), gpui::Modifiers::default());
+    visual.run_until_parked();
+    let confirm = visual.debug_bounds("confirm-move-entry").unwrap();
+    visual.simulate_click(confirm.center(), gpui::Modifiers::default());
+    window
+        .update(cx, |app, _, cx| {
+            let result = app
+                .state
+                .pending_move()
+                .unwrap()
+                .worker
+                .receiver
+                .recv_timeout(Duration::from_secs(3))
+                .unwrap();
+            app.finish_transfer(result, cx);
+            let state = &app.state;
+            assert_eq!(
+                state.session.selected().unwrap().name(),
+                "personal/top-level"
+            );
+            assert!(
+                state
+                    .entries
+                    .iter()
+                    .any(|entry| entry.name() == "top-level")
+            );
+            assert!(
+                matches!(state.sidebar_rows[state.sidebar_cursor], SidebarRow::Entry {index, ..}
+            if state.entries[index].name() == "personal/top-level")
+            );
+        })
+        .unwrap();
+    for path in ["top-level.gpg", "personal/top-level.gpg"] {
+        assert_eq!(
+            std::fs::read(directory.path().join(path)).unwrap(),
+            b"ciphertext"
+        );
+    }
+}
