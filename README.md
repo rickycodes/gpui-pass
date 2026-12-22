@@ -182,13 +182,15 @@ See [GnuPG's smartcard documentation](https://www.gnupg.org/documentation/manual
 
 The startup output prints the diagnostics log path: `$XDG_STATE_HOME/gpui-pass/diagnostics.log`, or `~/.local/state/gpui-pass/diagnostics.log` when `XDG_STATE_HOME` is unset. Set `GPUI_PASS_LOG` to override it. Events also appear on stderr. The log includes renderer and card-operation timing, numeric errors and retry decisions; it excludes entry contents, PINs, card serials, key fingerprints, and raw subprocess output. It rotates at 1 MiB, retaining one previous file.
 
-`software=true` marks CPU-based Vulkan rendering. Launch with `GPUI_PASS_PERF=1 cargo run --manifest-path desktop/Cargo.toml` for five-second samples of renders, timer ticks, and render-tree build time (not layout, paint, or GPU work). An idle entries view should settle to zero renders. Use `--release` to measure the fully optimized build. For GPU selection details, see the [Blade Vulkan backport](vendor/blade-graphics/GPUI-PASS-PATCH.md).
+Check `renderer.start` in the log for the graphics device GPUI selected. `software=true` means rendering is running on the CPU, as expected with Lavapipe in headless CI. On a desktop, check your graphics drivers if you see `llvmpipe` instead of your GPU.
+
+Launch with `GPUI_PASS_PERF=1 cargo run --manifest-path desktop/Cargo.toml` for five-second samples of renders, timer ticks, and render-tree build time (not layout, paint, or GPU work). An idle entries view should settle to zero renders. Use `--release` to measure the fully optimized build.
 
 </details>
 
 ## Build from source
 
-Install a current stable Rust toolchain and the native development packages below. Run these commands from the repository root:
+Install current stable Rust (at least 1.95 for the desktop) and the native development packages below. Run these commands from the repository root:
 
 ```sh
 # Browse fictional entries without using your store or GnuPG
@@ -215,7 +217,7 @@ sudo apt install build-essential clang cmake pkg-config libclang-dev \
 
 If the linker can't find `-lxkbcommon-x11`, install `libxkbcommon-x11-dev`; the runtime `.so.0` alone isn't enough. See [Zed's Linux build docs](https://zed.dev/docs/development/linux) for platform requirements.
 
-The desktop pins GPUI 0.2.2 and applies vendored [xattr](vendor/xattr/PATCH.md) and [proc-macro-error2](vendor/proc-macro-error2/PATCH.md) compatibility patches automatically. No edits to Cargo's registry cache are needed.
+The desktop uses GPUI 0.3.0 and its wgpu renderer with both Wayland and X11 enabled.
 
 If you install a locally built `gpui-pass` on the desktop session's `PATH`, register its launcher and icon from the repository root:
 

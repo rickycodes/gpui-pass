@@ -1,5 +1,5 @@
 use super::*;
-use gpui::{DispatchPhase, HitboxBehavior, ScrollWheelEvent};
+use gpui::{DispatchPhase, HitboxBehavior, ScrollEvent};
 
 impl PassApp {
     pub(super) fn advance_sidebar_scroll(&mut self, window: &mut Window) {
@@ -13,7 +13,7 @@ impl PassApp {
         canvas(
             |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
             move |_, hitbox, window, _| {
-                window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
+                window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
                     if phase != DispatchPhase::Capture || !hitbox.should_handle_scroll(window) {
                         return;
                     }
@@ -78,7 +78,7 @@ impl PassApp {
             .cursor_pointer()
             .hover(|style| style.bg(rgb(self.state.theme.colors.hover)))
             .on_click(cx.listener(move |app, _, window, cx| {
-                app.state.keyboard[FocusTarget::Sidebar].focus(window);
+                app.state.keyboard[FocusTarget::Sidebar].focus(window, cx);
                 app.choose(index, cx);
             }))
             .child(
@@ -151,7 +151,7 @@ impl PassApp {
             .cursor_pointer()
             .hover(|style| style.bg(rgb(self.state.theme.colors.hover)))
             .on_click(cx.listener(move |app, _, window, cx| {
-                app.state.keyboard[FocusTarget::Sidebar].focus(window);
+                app.state.keyboard[FocusTarget::Sidebar].focus(window, cx);
                 app.toggle_folder(&folder_path, cx);
             }))
             .child(
@@ -250,7 +250,7 @@ impl PassApp {
                                             .collect::<Vec<_>>()
                                     }),
                                 )
-                                .track_scroll(self.state.list_scroll.clone())
+                                .track_scroll(&self.state.list_scroll)
                                 .size_full(),
                             )
                             .child(self.sidebar_scroll_input(cx))

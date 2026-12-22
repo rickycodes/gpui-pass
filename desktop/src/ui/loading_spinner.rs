@@ -1,8 +1,7 @@
 use gpui::{
-    Animation, AnimationExt, Div, IntoElement, PathBuilder, canvas, div, point, prelude::*, px,
-    rgba,
+    Animation, AnimationExt, Div, IntoElement, LineCap, PathBuilder, StrokeOptions, canvas, div,
+    point, prelude::*, px, rgba,
 };
-use lyon_tessellation::{LineCap, StrokeOptions};
 use std::time::Duration;
 
 const ROTATION_DURATION: Duration = Duration::from_millis(500);
@@ -41,9 +40,11 @@ fn spinner_frame(accent: u32, rotation_progress: f32) -> Div {
                             px(center_y + RADIUS * angle.sin()),
                         )
                     };
-                    let style = StrokeOptions::default()
-                        .with_line_width(STROKE_WIDTH)
-                        .with_line_cap(LineCap::Round);
+                    let style = StrokeOptions {
+                        line_width: STROKE_WIDTH,
+                        line_cap: LineCap::Round,
+                        ..Default::default()
+                    };
                     let mut path = PathBuilder::stroke(px(STROKE_WIDTH))
                         .with_style(gpui::PathStyle::Stroke(style));
                     path.move_to(point_on_ring(start_angle));

@@ -15,7 +15,7 @@ impl PassApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.state.composer_content_focus.focus(window);
+        self.state.composer_content_focus.focus(window, cx);
         if let Some(byte) = self.edit_mouse_position(point) {
             if click_count >= 2 {
                 let chars: Vec<_> = self.state.composer_content.char_indices().collect();
@@ -110,11 +110,12 @@ impl PassApp {
             }
             return;
         }
-        if self.text_editor_active() && self.state.composer_content_focus.is_focused(window) {
-            if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                let text = zeroize::Zeroizing::new(text);
-                self.replace_composer_content(None, &text, cx);
-            }
+        if self.text_editor_active()
+            && self.state.composer_content_focus.is_focused(window)
+            && let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
+        {
+            let text = zeroize::Zeroizing::new(text);
+            self.replace_composer_content(None, &text, cx);
         }
     }
 }

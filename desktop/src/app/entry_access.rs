@@ -15,7 +15,7 @@ fn poll_decryption<T>(receiver: &Receiver<Result<T, Error>>) -> Option<Result<T,
 
 impl PassApp {
     pub(super) fn reveal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.state.focus.focus(window);
+        self.state.focus.focus(window, cx);
         if self.state.copy_pending.is_some()
             || self.state.device_verification.running()
             || self.state.session.is_pending()
@@ -68,7 +68,7 @@ impl PassApp {
         if let Some(secret) = self.state.session.revealed(Instant::now()) {
             let image = QrCodeImage::for_entry(secret.expose());
             self.display_entry_qr(image, self.state.revealed_revision);
-            self.state.focus.focus(window);
+            self.state.focus.focus(window, cx);
             cx.notify();
             return;
         }

@@ -135,7 +135,7 @@ impl PassApp {
                                         .collect::<Vec<_>>()
                                 }),
                             )
-                            .track_scroll(dialog.scroll.clone())
+                            .track_scroll(&dialog.scroll)
                             .size_full(),
                         ),
                 );
@@ -183,7 +183,7 @@ impl PassApp {
                 .debug_selector(|| "cancel-move-entry".to_owned())
                 .on_click(cx.listener(|app, _, window, cx| {
                     app.cancel_move_entry(cx);
-                    app.state.focus.focus(window);
+                    app.state.focus.focus(window, cx);
                 })),
         );
         panel = panel.child(actions);

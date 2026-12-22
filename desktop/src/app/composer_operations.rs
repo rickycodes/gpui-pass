@@ -100,7 +100,7 @@ impl PassApp {
                         revision,
                     }));
                 self.state.keyboard.remember(window, cx);
-                self.state.focus.focus(window);
+                self.state.focus.focus(window, cx);
                 cx.notify();
             }
             Err(Error::EntryNotFound) => self.start_entry_save(entry, None, cx),

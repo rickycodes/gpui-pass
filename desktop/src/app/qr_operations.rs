@@ -91,7 +91,7 @@ impl PassApp {
         let image = QrCodeImage::for_generated(&self.state.composer_content);
         self.state.qr = QrState::Composer(QrDisplay::new(image));
         self.state.keyboard.remember(window, cx);
-        self.state.focus.focus(window);
+        self.state.focus.focus(window, cx);
         cx.notify();
     }
 }

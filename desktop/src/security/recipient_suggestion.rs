@@ -99,12 +99,13 @@ fn parse_recipient_choices(output: &str) -> Vec<RecipientChoice> {
                 let Some(key) = current.as_mut() else {
                     continue;
                 };
-                if key.valid && valid_status(fields.get(1).copied()) {
-                    if let Some(uid) = fields.get(9).and_then(|field| decode_colon_field(field)) {
-                        let label: String = uid.chars().filter(|char| !char.is_control()).collect();
-                        if !label.is_empty() {
-                            key.user_ids.push(label);
-                        }
+                if key.valid
+                    && valid_status(fields.get(1).copied())
+                    && let Some(uid) = fields.get(9).and_then(|field| decode_colon_field(field))
+                {
+                    let label: String = uid.chars().filter(|char| !char.is_control()).collect();
+                    if !label.is_empty() {
+                        key.user_ids.push(label);
                     }
                 }
             }

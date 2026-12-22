@@ -158,7 +158,7 @@ impl PassApp {
                             state.custom_entry_name_input.bounds,
                         ),
                     };
-                    focus.focus(window);
+                    focus.focus(window, cx);
                     if let Some(bounds) = bounds {
                         let byte = input_byte_at_x(
                             window,

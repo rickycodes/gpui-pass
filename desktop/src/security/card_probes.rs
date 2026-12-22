@@ -195,23 +195,18 @@ impl PassApp {
 #[cfg(test)]
 #[gpui::test]
 fn missing_details_recover_or_clear_on_removal(cx: &mut gpui::TestAppContext) {
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            cx.new(|cx| {
-                PassApp::new(
-                    Options {
-                        store: None,
-                        gpg: PathBuf::from("/nonexistent/gpg"),
-                        demo: true,
-                        loading_demo: false,
-                        onboarding_demo: false,
-                    },
-                    window,
-                    cx,
-                )
-            })
-        })
-        .unwrap()
+    let window = cx.add_window(|window, cx| {
+        PassApp::new(
+            Options {
+                store: None,
+                gpg: PathBuf::from("/nonexistent/gpg"),
+                demo: true,
+                loading_demo: false,
+                onboarding_demo: false,
+            },
+            window,
+            cx,
+        )
     });
     window
         .update(cx, |app, _, cx| {

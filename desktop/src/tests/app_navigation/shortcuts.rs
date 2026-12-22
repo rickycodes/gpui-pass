@@ -20,7 +20,7 @@ fn ctrl_f_routes_card_status_and_new_entry_to_entries(cx: &mut gpui::TestAppCont
         .update(cx, |app, window, cx| {
             app.show_card_status(window, cx);
             app.state.navigation.open_composer();
-            app.state.custom_entry_name_focus.focus(window);
+            app.state.custom_entry_name_focus.focus(window, cx);
             cx.notify();
         })
         .unwrap();
@@ -82,7 +82,7 @@ fn entry_only_shortcuts_are_inactive_on_other_views(cx: &mut gpui::TestAppContex
     window
         .update(cx, |app, window, cx| {
             app.state.navigation.open_composer();
-            app.state.custom_entry_name_focus.focus(window);
+            app.state.custom_entry_name_focus.focus(window, cx);
             cx.notify();
             assert_eq!(app.active_screen(), Screen::Composer);
         })
@@ -174,7 +174,7 @@ fn escape_returns_from_composer_then_card_status(cx: &mut gpui::TestAppContext) 
         .update(cx, |app, window, cx| {
             app.show_card_status(window, cx);
             app.state.navigation.open_composer();
-            app.state.custom_entry_name_focus.focus(window);
+            app.state.custom_entry_name_focus.focus(window, cx);
             cx.notify();
         })
         .unwrap();

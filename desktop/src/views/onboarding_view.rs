@@ -239,9 +239,7 @@ impl PassApp {
                 let bounds = picker_bounds.expect("picker bounds checked");
                 root.child(
                     gpui::anchored()
-                        .anchor(gpui::Corner::TopLeft)
                         .position(gpui::point(bounds.origin.x, bounds.bottom() - px(2.)))
-                        .position_mode(gpui::AnchoredPositionMode::Window)
                         .child(recipient_choices),
                 )
             })

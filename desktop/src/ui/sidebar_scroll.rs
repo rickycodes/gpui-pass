@@ -100,7 +100,7 @@ impl SidebarScroll {
             return;
         }
         let handle = list.0.borrow().base_handle.clone();
-        if let Some(y) = self.advance(f32::from(handle.max_offset().height), Instant::now()) {
+        if let Some(y) = self.advance(f32::from(handle.max_offset().y), Instant::now()) {
             let mut offset = handle.offset();
             offset.y = px(y);
             handle.set_offset(offset);
@@ -120,7 +120,7 @@ impl SidebarScroll {
         self.scroll(
             f32::from(handle.offset().y),
             f32::from(delta),
-            f32::from(handle.max_offset().height),
+            f32::from(handle.max_offset().y),
             if precise {
                 TRACKPAD_FREQUENCY
             } else {

@@ -133,10 +133,10 @@ use card_detection::{
 use composer_mode::{ComposerMode, OverwriteConfirmation};
 use fluent_bundle::FluentArgs;
 use gpui::{
-    App, Application, Bounds, Context, CursorStyle, Div, FocusHandle, FontWeight, Image,
-    ImageFormat, KeyBinding, ResizeEdge, ScrollStrategy, SharedString, Subscription,
-    TitlebarOptions, UniformListScrollHandle, Window, WindowBounds, WindowOptions, actions, canvas,
-    div, img, prelude::*, px, rgb, size, uniform_list,
+    App, Bounds, Context, CursorStyle, Div, FocusHandle, FontWeight, Image, ImageFormat,
+    KeyBinding, ResizeEdge, ScrollStrategy, SharedString, Subscription, TitlebarOptions,
+    UniformListScrollHandle, Window, WindowBounds, WindowOptions, actions, canvas, div, img,
+    prelude::*, px, rgb, size, uniform_list,
 };
 use gpui_pass_core::{
     Cancellation, CardEvent, CardObservation, ENTRY_SUFFIX, Entry, EntryRevision, EntryTransfer,
@@ -275,7 +275,7 @@ pub fn run() {
         std::process::exit(1);
     }
     diagnostics::init();
-    Application::new().run(move |cx: &mut App| {
+    gpui_platform::application().run(move |cx: &mut App| {
         cx.text_system()
             .add_fonts(vec![Cow::Borrowed(
                 include_bytes!(concat!(
@@ -286,43 +286,44 @@ pub fn run() {
             )])
             .expect("load bundled Inter font");
         app_actions::bind_keys(cx);
-        cx.on_window_closed(|cx| {
+        cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 cx.quit();
             }
         })
         .detach();
         let bounds = Bounds::centered(None, size(px(1120.), px(780.)), cx);
-        if cx
-            .open_window(
-                WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    window_min_size: Some(size(px(940.), px(640.))),
-                    is_resizable: true,
-                    titlebar: Some(TitlebarOptions {
-                        title: Some(SharedString::from("pass — Password store")),
-                        ..Default::default()
-                    }),
-                    app_id: Some("dev.gpui-pass".into()),
+        let opening = cx.open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                window_min_size: Some(size(px(940.), px(640.))),
+                is_resizable: true,
+                titlebar: Some(TitlebarOptions {
+                    title: Some(SharedString::from("pass — Password store")),
                     ..Default::default()
-                },
-                move |window, cx| {
-                    if let Some(gpu) = window.gpu_specs() {
-                        trace!(
-                            "renderer.start device={} software={} debug_build={}",
-                            gpu.device_name,
-                            gpu.is_software_emulated,
-                            cfg!(debug_assertions)
-                        );
-                    }
-                    cx.new(|cx| PassApp::new(options, window, cx))
-                },
-            )
-            .is_err()
-        {
-            eprintln!("Could not open a GPUI window. Check your display and Vulkan driver.");
-            cx.quit();
-        }
-        cx.activate(true);
+                }),
+                app_id: Some("dev.gpui-pass".into()),
+                ..Default::default()
+            },
+            move |window, cx| {
+                if let Some(gpu) = window.gpu_specs() {
+                    trace!(
+                        "renderer.start device={} software={} debug_build={}",
+                        gpu.device_name,
+                        gpu.is_software_emulated,
+                        cfg!(debug_assertions)
+                    );
+                }
+                cx.new(|cx| PassApp::new(options, window, cx))
+            },
+        );
+        cx.spawn(async move |cx| match opening.await {
+            Ok(_) => cx.update(|cx| cx.activate(true)),
+            Err(_) => {
+                eprintln!("Could not open a GPUI window. Check your display and graphics driver.");
+                cx.update(|cx| cx.quit());
+            }
+        })
+        .detach();
     });
 }

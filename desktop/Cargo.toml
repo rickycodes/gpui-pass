@@ -2,16 +2,16 @@
 name = "gpui-pass"
 version = "1.2.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.95"
 publish = false
 
 # Keep the security backend independently buildable without resolving GPUI.
 [workspace]
 
 [dependencies]
-gpui = "=0.2.2"
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
 gpui-pass-core = { path = ".." }
-lyon_tessellation = "=1.0.23"
 zeroize = "=1.8.2"
 qrcodegen = "=1.8.0"
 serde = { version = "1", features = ["derive"] }
@@ -24,16 +24,8 @@ notify = "=8.2.0"
 rustix = { version = "=1.1.6", features = ["fs"] }
 
 [dev-dependencies]
-gpui = { version = "=0.2.2", features = ["test-support"] }
+gpui = { version = "=0.3.0", features = ["test-support"] }
 tempfile = "=3.27.0"
-
-[patch.crates-io]
-# GPUI's zed-async-tar still requires xattr 0.2; adapt its Linux errno to current libc.
-xattr = { path = "../vendor/xattr" }
-# Avoid CPU rendering when a stale PRIME flag hides the only hardware GPU.
-blade-graphics = { path = "../vendor/blade-graphics" }
-# Fix a private extern-crate re-export rejected by future Rust versions.
-proc-macro-error2 = { path = "../vendor/proc-macro-error2" }
 
 [profile.release]
 panic = "abort"
