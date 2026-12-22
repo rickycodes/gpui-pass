@@ -78,12 +78,15 @@ On Linux the folder picker tries the desktop portal and falls back to `zenity`. 
 
 - **Search** full entry paths without decrypting anything. Type `work/email` for a continuous path or `email work` to match both terms in any order. Search ignores case, highlights matches, and temporarily expands matching folders. Clear the query to restore your folder layout.
 - **Reveal** a selected entry with `Enter`. The first line is shown as the password. Revealed content hides after 30 seconds, on `Escape`, on selection or search changes, on refresh, or when the window deactivates.
-- **Lock** the open store with `Ctrl+L`. Locking hides names, clears search and discards unsaved drafts. Press `Enter` to unlock with a root recipient key, or `Escape` to cancel the request. GnuPG may use cached authorization; demo mode skips verification. For automatic locking after five minutes without input, set `GPUI_PASS_LOCK_SECONDS=300`. Unset, invalid or zero values disable automatic locking.
+- **Lock** the app with `Ctrl+L`. This hides entry names, clears search and discards unsaved drafts. It doesn't lock other apps or clear the GnuPG agent's cache. Press `Enter` to unlock with a software key or smartcard authorized for the store root. GnuPG may use cached authorization. `Escape` cancels the request and leaves the app locked. Demo mode skips verification.
 - **Show QR code** for a selected entry (decrypts only when requested) or a generated memorable password. Entry codes contain only the first line; anyone who sees the QR can read the secret. Codes render locally without external tools, files, or clipboard use, and close on Escape, selection/search changes, refresh, deactivation, or timeout.
 - **Copy** the complete entry, including notes, with `Ctrl+Shift+C` without revealing it. The previous clipboard item is restored after 45 seconds by default unless you've copied something else in the meantime.
-- **Create and edit** entries with manual text, a pass-compatible random password, or a memorable phrase. Replacing or deleting an entry requires confirmation.
+- **Create** an entry with `Ctrl+N`. The composer opens on **Pass default** and shows the configured password length and character pool before you save. Choose **New entry** to type the contents yourself or **Memorable phrase** to generate text you can edit.
+- **Edit** a revealed entry in place. Use `Shift+Enter` to add a line for notes. Replacing or deleting an entry requires confirmation.
 - **Move or rename** an entry by choosing an existing folder or entering a relative destination path. Choosing a folder keeps any new name you typed. Missing folders are created. Matching recipient sets preserve ciphertext; different recipients trigger GnuPG re-encryption before the original is removed. If the source changes during re-encryption, both copies are retained for recovery.
 - **Duplicate** creates an independent copy and selects it in the sidebar. Choose a different folder or enter a new name. The original stays in place and existing entries are never overwritten. Matching recipients require no unlock; different recipients may prompt for a PIN or touch to re-encrypt the copy.
+
+To lock automatically after five minutes without input, launch with `GPUI_PASS_LOCK_SECONDS=300`. Automatic locking is off when the value is unset, invalid or zero.
 
 <details>
 <summary><strong>More screenshots</strong></summary>
@@ -106,12 +109,16 @@ On Linux the folder picker tries the desktop portal and falls back to `zenity`. 
 | Key | Action |
 | --- | --- |
 | `Ctrl+F` | Focus search and select query |
+| `Ctrl+N` | Open the new entry composer |
+| `Ctrl+L` | Lock the app |
+| `Enter` while locked | Request an unlock through GnuPG |
+| `Shift+Enter` | Insert a newline in entry contents |
 | `↑` / `↓` | Browse entries or choose a destination folder |
 | `←` / `→` | Collapse / expand folders or adjust the word count slider |
 | `Enter` | Reveal / hide the selected entry from search or the sidebar |
 | `Enter` / `Space` | Activate a focused button or toggle a focused folder |
 | `Ctrl+Shift+C` | Copy complete selected entry |
-| `Esc` | Hide and cancel reveal |
+| `Esc` | Hide a secret, cancel a request or return to the previous screen |
 | `Ctrl+R` | Refresh store |
 | `Tab` / `Shift+Tab` | Move forward / backward through controls. Use arrows within lists. |
 | `Ctrl+Q` | Quit |
@@ -126,8 +133,9 @@ Drag the title bar to move the window or double-click it to toggle fullscreen.
 <br>
 
 - Set `PASSWORD_STORE_CLIP_TIME` in the desktop launch environment to change the clipboard timeout. Invalid or overflowing values fall back to 45 seconds. Editor-selection copies and generated passwords use the same policy. Normal exit restores a tracked clipboard item if the app still owns it; crashes and forced termination cannot guarantee cleanup.
-- **Pass default** generates a 25-character password from punctuation and letters/digits on save. Override the length and alphabet with `PASSWORD_STORE_GENERATED_LENGTH` and `PASSWORD_STORE_CHARACTER_SET`; the alphabet accepts common POSIX classes and safe literal ASCII. A successful Pass default save copies the generated password to the clipboard, even if you change modes while encryption is running. **New** and **Memorable phrase** encrypt the text as entered without copying it. Phrases use the [EFF Short Word List #2](assets/EFF-WORDLIST-LICENSE.md). The composer stays open with cleared fields after a successful save.
-- New entries never overwrite existing ones. Edits check the encrypted entry's revision and preserve unsaved text on conflict. A per-entry lock coordinates gpui-pass instances, not external writers such as `pass`. The editor accepts up to 16 KiB and 512 lines without silent truncation. Deletion is per entry, not per folder, and does not erase Git history or backups.
+- **Pass default** generates a password on save and copies it to the clipboard after encryption succeeds. The default is 25 characters drawn from letters, digits and punctuation. Override the length (1–1024) with `PASSWORD_STORE_GENERATED_LENGTH` and the alphabet with `PASSWORD_STORE_CHARACTER_SET`. The alphabet accepts common POSIX classes and safe literal ASCII.
+- **New entry** and **Memorable phrase** encrypt the text as entered without copying it. Phrases use the [EFF Short Word List #2](assets/EFF-WORDLIST-LICENSE.md). After a successful save, the composer stays open with cleared fields and **Pass default** selected.
+- Saving under an existing name prompts you to confirm replacement. Edits check the encrypted entry's revision and preserve unsaved text on conflict. A per-entry lock coordinates gpui-pass instances, not external writers such as `pass`. The editor accepts up to 16 KiB and 512 lines without silent truncation. Deletion is per entry, not per folder, and does not erase Git history or backups.
 - Writes resolve recipients from the nearest `.gpg-id`. If `PASSWORD_STORE_SIGNING_KEY` is set, that file must have a valid detached signature from a configured full fingerprint. `PASSWORD_STORE_KEY` explicitly overrides `.gpg-id` lookup. A detected policy change cancels the write.
 
 </details>

@@ -1,6 +1,17 @@
 # Roadmap
 
-Version 1.0.0 has been released. This document records the delivered v1 scope and the post-v1 backlog; remaining candidates are not release blockers. There are no target dates.
+The latest published release is [v1.1.0](https://github.com/rickycodes/gpui-pass/releases/tag/v1.1.0). See the [README](README.md) for setup and usage.
+
+## v1.2.0 (unreleased)
+
+- Lock the app with `Ctrl+L` or opt into idle locking with `GPUI_PASS_LOCK_SECONDS`. Unlock with a GnuPG software key or smartcard authorized for the store root.
+- Duplicate entries without overwriting a destination. Reuse ciphertext for matching recipients and re-encrypt when recipients differ.
+- Highlight search terms across folder and entry names. Search includes collapsed folders and restores the previous layout when cleared.
+- Navigate by keyboard, keep focus inside confirmations and return focus to the original control on dismissal.
+- Open the composer in **Pass default** mode and show the configured password length and character pool before saving.
+- Distinguish a connected YubiKey from one GnuPG can use. Show troubleshooting guidance while retrying.
+
+Before publishing, verify CI on the version bump and run the [release workflow](.github/workflows/release.yml) for `v1.2.0`.
 
 ## v1.0.0 scope (released)
 
@@ -12,35 +23,27 @@ Version 1.0.0 has been released. This document records the delivered v1 scope an
 
 Git integration, remote sync, cross-platform support, key management, and additional credential-management features are outside the v1 target.
 
-## Delivered capabilities
+## Existing capabilities through v1.1.0
 
-Implemented:
-
-- Navigate controls with Tab and Shift+Tab, use arrows within lists, and activate buttons with Enter or Space. Confirmation screens keep focus on their own actions.
-- Group entries by their existing store folders in an expandable sidebar. Search
-  matches full paths and highlights each term in folder and entry names.
-  Matching folders expand temporarily; clearing search restores the previous
-  layout. Keyboard navigation follows visible folders and entries.
+- Group entries by their existing store folders in an expandable sidebar.
 - Copy a hidden entry without displaying it; if already revealed, reuse the
   in-memory contents. `PASSWORD_STORE_CLIP_TIME` controls the timeout (45
   seconds by default); restore the previous clipboard only while the app still
   owns it, and show the countdown.
-- Create entries in one composer with explicit New (manual), Pass default
+- Create entries in one composer with manual input, Pass default
   (pass-compatible random password generated on save), and Memorable phrase
   (editable generated content); manual and memorable text is encrypted exactly
   as entered. Successful replacement clears the composer before encryption
   completes; the composer stays open for the next entry.
 - Edit and delete individual entries. The editor is bounded and preserves supported text exactly. Revision checks, explicit conflict choices, and a per-entry lock protect app writes; other store writers do not participate in that lock and may still race the final check and rename.
 - Move or rename an entry by choosing an existing folder or entering a relative destination path; create missing folders as needed. Preserve ciphertext when recipient IDs match; otherwise decrypt and re-encrypt for the destination before removing the source. If the source revision changes during re-encryption, retain both copies for recovery.
-- Duplicate an entry without overwriting the destination or removing the original. Copy ciphertext for matching recipients and re-encrypt for different recipients.
 - Use the existing GnuPG agent and card flow, show operation feedback in a shared notification bar, and report card status. YubiKey model and verification support are available where dependencies and hardware permit.
 - Load the English source catalog from Fluent. Completing string migration and adding other languages remain post-v1 work.
 - Share titlebar and window-control construction across the main and create
   views; input hit testing and IME cursor placement use measured GPUI text
   layout rather than a fixed character advance.
-- Build and publish a Linux x86_64 release artifact and checksum through GitHub Actions.
-- Document the Ubuntu 24.04 x86_64 release baseline, runtime libraries,
-  graphical pinentry, and optional YubiKey dependencies in the README.
+- Publish the Linux x86_64 AppImage and standalone tarball with SHA-256 checksums.
+  GitHub Actions builds and smoke-tests both on Ubuntu 22.04 (glibc 2.35).
 - Initialize a new pass-compatible store from existing GPG recipient IDs through
   one onboarding surface. Missing stores open onboarding; valid stores bypass it.
   The same flow is available as a non-destructive `--onboarding-demo` preview.
@@ -78,10 +81,10 @@ a claim of coverage across all distributions or devices.
 
 These are future improvements, not commitments or release blockers.
 
-### Next priorities
+### Search and folder ideas
 
-1. Add expand/collapse all and breadcrumbs for deeply nested folders.
-2. Evaluate optional fuzzy matching alongside literal path search.
+- Evaluate optional fuzzy matching alongside literal path search.
+- Revisit expand/collapse all and breadcrumbs for deeply nested folders.
 
 ### GnuPG smart-card reliability and coexistence
 
@@ -107,9 +110,9 @@ Remaining hardware validation:
 
 ### Code quality and maintainability
 
-The entry operations, text input, entry detail, sidebar scroll, app state,
-and card status view cleanups are complete. Treat 300 lines as a guideline;
-keep inline tests with their implementation when that makes them easier to follow.
+- Simplify store watcher retries, event debouncing and recovery scans while preserving selection and edit-conflict handling.
+- Review unused dependencies, enabled features and avoidable allocations.
+- Treat 300 lines as a guideline. Keep small tests beside the implementation and group larger suites by behavior.
 
 ### YubiKey setup and store migration
 
@@ -183,24 +186,13 @@ The initial format is intentionally not a complete clone of a `pass` store.
 
 ### Broader Linux distribution support
 
-Support beyond the Ubuntu 24.04 x86_64 release baseline is a post-v1 candidate:
+The current build baseline is Ubuntu 22.04 x86_64. Broader support needs testing:
 
 - Define supported distro families, minimum glibc, CPU architectures, desktop
   sessions, and host graphics requirements.
-- Build against the oldest supported glibc baseline so newer symbol versions do
-  not make the binary unusable on older distributions.
-- Prototype an AppImage alongside the tarball and assess which user-space
-  libraries it can bundle versus host requirements such as GnuPG, pinentry,
-  GPU drivers, and desktop portals. Compare maintenance and portability with
-  distro-native packages and Flatpak before choosing a primary format; keep the
-  tarball until the alternative is verified.
-- Revisit Linux folder-picker portability: keep the GPUI picker first; if it
-  fails, prefer the XDG Desktop Portal FileChooser when available, then use
-  command-based fallbacks such as Zenity (GTK) or `kdialog` (KDE). Keep the
-  current Zenity fallback until portal support is implemented and tested across
-  desktop environments. Add a user override only if automatic selection proves
-  insufficient.
-
+- Check that new dependencies stay compatible with the glibc 2.35 baseline.
+- Compare the AppImage and tarball with distro-native packages and Flatpak for portability and maintenance cost.
+- Test the desktop portal folder picker and Zenity fallback across desktop environments. Consider `kdialog` or a user override if those leave gaps.
 - Test installation and normal workflows across representative Debian/Ubuntu,
   Fedora, and Arch environments under both X11 and Wayland where supported.
 - Keep GnuPG, graphical pinentry, YubiKey permissions, Vulkan drivers, and
@@ -227,9 +219,3 @@ above:
 - Managing, creating, rotating, or provisioning GPG keys and smartcards.
 - Windows or macOS release support.
 - Full localization beyond the maintained English catalog.
-
-## v1 release status
-
-Version 1.0.0 is published. The release artifact, checksum, installation,
-headless GUI launch, and provenance verification passed. There are no remaining
-v1 release gates; future work is tracked in the post-v1 backlog.
