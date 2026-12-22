@@ -100,11 +100,11 @@ fn move_removes_empty_source_directories_but_preserves_policy_files() {
 fn move_between_recipient_policies_reencrypts_before_removing_source() {
     let script = r#"data = sys.stdin.buffer.read()
 if "--decrypt" in sys.argv:
-sys.stdout.buffer.write(b"plain secret\n")
+    sys.stdout.buffer.write(b"plain secret\n")
 elif "--encrypt" in sys.argv:
-sys.stdout.buffer.write(b"new-cipher:" + data)
+    sys.stdout.buffer.write(b"new-cipher:" + data)
 else:
-sys.exit(2)"#;
+    sys.exit(2)"#;
     let (directory, gpg, store, _) = fake_gpg(script);
     fs::write(directory.path().join(".gpg-id"), b"old-recipient\n").unwrap();
     fs::create_dir(directory.path().join("source-folder")).unwrap();
@@ -139,9 +139,9 @@ sys.exit(2)"#;
 #[test]
 fn failed_reencryption_leaves_source_and_destination_untouched() {
     let script = r#"if "--decrypt" in sys.argv:
-sys.stdout.buffer.write(b"plain secret\n")
+    sys.stdout.buffer.write(b"plain secret\n")
 else:
-sys.exit(2)"#;
+    sys.exit(2)"#;
     let (directory, gpg, store, source) = fake_gpg(script);
     fs::write(directory.path().join(".gpg-id"), b"old-recipient\n").unwrap();
     fs::create_dir(directory.path().join("target")).unwrap();
@@ -171,12 +171,12 @@ fn source_change_during_reencryption_keeps_both_copies_for_recovery() {
     let script = r#"import pathlib
 data = sys.stdin.buffer.read()
 if "--decrypt" in sys.argv:
-sys.stdout.buffer.write(b"plain secret\n")
+    sys.stdout.buffer.write(b"plain secret\n")
 elif "--encrypt" in sys.argv:
-pathlib.Path(__file__).with_name("entry.gpg").write_bytes(b"external change")
-sys.stdout.buffer.write(b"new-cipher:" + data)
+    pathlib.Path(__file__).with_name("entry.gpg").write_bytes(b"external change")
+    sys.stdout.buffer.write(b"new-cipher:" + data)
 else:
-sys.exit(2)"#;
+    sys.exit(2)"#;
     let (directory, gpg, store, source) = fake_gpg(script);
     fs::write(directory.path().join(".gpg-id"), b"old-recipient\n").unwrap();
     fs::create_dir(directory.path().join("target")).unwrap();

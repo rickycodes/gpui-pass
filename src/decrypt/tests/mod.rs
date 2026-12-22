@@ -36,11 +36,11 @@ fn fake_gpg(body: &str) -> (TempDir, Gpg, Store, Entry) {
 fn unlock_rejects_wrong_plaintext_and_cancelled_requests() {
     let (dir, gpg, store, _) = fake_gpg(
         r#"if "--encrypt" in sys.argv:
-assert "original" in sys.argv
-sys.stdin.buffer.read()
-sys.stdout.buffer.write(b"cipher")
+    assert "original" in sys.argv
+    sys.stdin.buffer.read()
+    sys.stdout.buffer.write(b"cipher")
 else:
-sys.stdout.buffer.write(b"wrong answer")"#,
+    sys.stdout.buffer.write(b"wrong answer")"#,
     );
     fs::write(dir.path().join(".gpg-id"), "original\n").unwrap();
     let policy = store.unlock_policy().unwrap();

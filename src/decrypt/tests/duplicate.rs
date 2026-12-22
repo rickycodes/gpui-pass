@@ -47,15 +47,15 @@ fn duplicate_reencrypts_for_destination_and_rejects_source_changes() {
     let (directory, gpg, store, source) = fake_gpg(
         r#"import pathlib
 if "--decrypt" in sys.argv:
-sys.stdout.buffer.write(b"password\nuser: alice\n")
+    sys.stdout.buffer.write(b"password\nuser: alice\n")
 elif "--encrypt" in sys.argv:
-assert sys.argv[sys.argv.index("--recipient")+1] == "new"
-root = pathlib.Path(__file__).parent
-if (root / "change").exists():
-    (root / "entry.gpg").write_bytes(b"external edit")
-sys.stdout.buffer.write(b"new:" + sys.stdin.buffer.read())
+    assert sys.argv[sys.argv.index("--recipient") + 1] == "new"
+    root = pathlib.Path(__file__).parent
+    if (root / "change").exists():
+        (root / "entry.gpg").write_bytes(b"external edit")
+    sys.stdout.buffer.write(b"new:" + sys.stdin.buffer.read())
 else:
-sys.exit(2)"#,
+    sys.exit(2)"#,
     );
     let root = directory.path();
     fs::write(root.join(".gpg-id"), b"old\n").unwrap();
