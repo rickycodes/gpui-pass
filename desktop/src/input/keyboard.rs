@@ -68,24 +68,25 @@ impl Keyboard {
         root: &FocusHandle,
         search: &FocusHandle,
         window: &mut Window,
+        cx: &mut App,
     ) {
         let was_editing = std::mem::replace(&mut self.editing, editing);
         if screen == self.screen {
             if screen == Screen::Entries && was_editing && !self.editing {
-                self[FocusTarget::Edit].focus(window);
+                self[FocusTarget::Edit].focus(window, cx);
             }
             return;
         }
         let previous = std::mem::replace(&mut self.screen, screen);
         if screen == Screen::Locked || screen == Screen::Onboarding {
             self.history.clear();
-            root.focus(window);
+            root.focus(window, cx);
         } else if previous == Screen::Locked || previous == Screen::Onboarding {
-            search.focus(window);
+            search.focus(window, cx);
         } else if let Some(index) = self.history.iter().rposition(|(page, _)| *page == screen) {
             // Ctrl+F and Home explicitly request search, even from nested screens.
             if !search.is_focused(window) {
-                self.history[index].1.focus(window);
+                self.history[index].1.focus(window, cx);
             }
             self.history.truncate(index);
         }

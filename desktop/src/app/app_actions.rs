@@ -75,8 +75,8 @@ pub(super) fn bind_keys(cx: &mut App) {
 impl PassApp {
     pub(super) fn bind_actions(view: Div, locked: bool, cx: &mut Context<Self>) -> Div {
         let view = view
-            .on_action(cx.listener(|_, _: &FocusNext, window, _| window.focus_next()))
-            .on_action(cx.listener(|_, _: &FocusPrevious, window, _| window.focus_prev()))
+            .on_action(cx.listener(|_, _: &FocusNext, window, cx| window.focus_next(cx)))
+            .on_action(cx.listener(|_, _: &FocusPrevious, window, cx| window.focus_prev(cx)))
             .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()))
             .on_action(
                 cx.listener(|_, _: &ToggleFullscreen, window, _| window.toggle_fullscreen()),
@@ -88,6 +88,8 @@ impl PassApp {
                 .on_action(cx.listener(|app, _: &Unlock, window, cx| {
                     if app.state.focus.is_focused(window) {
                         app.unlock(cx);
+                    } else {
+                        cx.propagate();
                     }
                 }));
         }
@@ -99,7 +101,7 @@ impl PassApp {
             if (composer_was_open && !app.state.navigation.composer_open())
                 || (move_dialog_was_open && app.state.move_dialog.is_none())
             {
-                app.state.focus.focus(window);
+                app.state.focus.focus(window, cx);
             }
         }))
         .on_action(cx.listener(|app, _: &OpenCreateEntry, window, cx| {
@@ -115,6 +117,8 @@ impl PassApp {
         .on_action(cx.listener(|app, _: &Reveal, window, cx| {
             if app.browsing(window) {
                 app.activate_row(window, cx);
+            } else {
+                cx.propagate();
             }
         }))
         .on_action(cx.listener(|app, _: &ActivateRow, window, cx| {

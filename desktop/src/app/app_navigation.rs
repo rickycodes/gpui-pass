@@ -48,7 +48,7 @@ impl PassApp {
             self.state.keyboard.remember(window, cx);
         }
         self.state.navigation.go_to(Page::CardDetails);
-        self.state.focus.focus(window);
+        self.state.focus.focus(window, cx);
         cx.notify();
     }
 
@@ -112,7 +112,7 @@ impl PassApp {
             self.leave_card_status(cx);
         }
         if self.state.navigation.page() == Page::Entries {
-            self.state.search_focus.focus(window);
+            self.state.search_focus.focus(window, cx);
             self.state.selection = 0..self.state.query.len();
             cx.notify();
         }

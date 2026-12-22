@@ -40,7 +40,6 @@ jobs:
               - 'desktop/tests/fixtures/**'
               - 'assets/**'
               - 'locales/**'
-              - 'vendor/**'
               - 'rust-toolchain*'
               - 'scripts/check-rust-warnings.sh'
               - '.github/workflows/ci.yml'
@@ -53,7 +52,6 @@ jobs:
               - 'tests/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
-              - 'vendor/**'
               - 'scripts/test-pass-compat.sh'
               - '.github/workflows/ci.yml'
 
@@ -90,9 +88,7 @@ jobs:
       - name: Lint desktop
         run: cargo clippy --manifest-path desktop/Cargo.toml --all-targets --locked -- -D warnings
       - name: Test desktop
-        run: |
-          cargo test --manifest-path desktop/Cargo.toml --locked
-          cargo test --manifest-path desktop/Cargo.toml -p blade-graphics --lib prime_presentation_tests --locked
+        run: cargo test --manifest-path desktop/Cargo.toml --locked
 
 
   dependency-audit:

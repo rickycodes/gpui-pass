@@ -271,10 +271,10 @@ fn selection_after_external_scan(
     filtered: &[usize],
     editing: bool,
 ) -> Option<Entry> {
-    if let Some(selected) = selected {
-        if editing || entries.iter().any(|entry| entry == &selected) {
-            return Some(selected);
-        }
+    if let Some(selected) = selected
+        && (editing || entries.iter().any(|entry| entry == &selected))
+    {
+        return Some(selected);
     }
     filtered.first().map(|index| entries[*index].clone())
 }
@@ -283,7 +283,6 @@ fn selection_after_external_scan(
 mod tests {
     use super::{STORE_CHANGE_DEBOUNCE, selection_after_external_scan};
     use crate::{Entry, Options, PassApp, Store};
-    use gpui::AppContext;
     use gpui_pass_core::{EntryRevision, Secret};
     use std::path::PathBuf;
     use std::time::{Duration, Instant};
@@ -340,12 +339,7 @@ mod tests {
                 onboarding_demo: false,
             };
 
-            let window = cx.update(|cx| {
-                cx.open_window(Default::default(), move |window, cx| {
-                    cx.new(|cx| PassApp::new(options, window, cx))
-                })
-                .unwrap()
-            });
+            let window = cx.add_window(|window, cx| PassApp::new(options, window, cx));
             let store_path = directory.path().to_owned();
             window
                 .update(cx, |app, _, cx| {

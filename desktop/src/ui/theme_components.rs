@@ -54,6 +54,7 @@ impl Theme {
                     offset: Default::default(),
                     blur_radius: px(1.),
                     spread_radius: px(2.),
+                    inset: false,
                 }])
         })
     }

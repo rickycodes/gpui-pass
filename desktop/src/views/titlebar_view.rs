@@ -59,7 +59,7 @@ impl PassApp {
                         } else {
                             cx.notify();
                         }
-                        app.state.search_focus.focus(window);
+                        app.state.search_focus.focus(window, cx);
                     }))
                     .child(self.brand_logotype()),
             )

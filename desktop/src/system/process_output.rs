@@ -91,14 +91,15 @@ fn collect_inner(
                 Err(error) => return Err(error),
             }
         }
-        if let Some(status) = child.0.try_wait()? {
-            if out_done && err_done {
-                return Ok(Output {
-                    status,
-                    stdout: out,
-                    stderr: err,
-                });
-            }
+        if let Some(status) = child.0.try_wait()?
+            && out_done
+            && err_done
+        {
+            return Ok(Output {
+                status,
+                stdout: out,
+                stderr: err,
+            });
         }
         if !progress {
             std::thread::sleep(POLL_INTERVAL);

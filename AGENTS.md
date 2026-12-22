@@ -76,7 +76,7 @@ For the real `pass`/GnuPG compatibility fixture, run `bash scripts/test-pass-com
 
 ## Runtime/Tooling Preferences
 
-- Use stable Rust/Cargo (edition 2024; Rust 1.85+). No Node/Bun package manager is used.
+- Use current stable Rust/Cargo (edition 2024; core declares Rust 1.85, desktop 1.95). No Node/Bun package manager is used.
 - Python 3 is required for helper scripts/tests. Linux runtime needs GnuPG 2.2+, graphical pinentry, and a working Vulkan/desktop graphics stack; exact distro dependencies and current release baseline are documented in `README.md`.
 - Build native dependencies for GPUI are listed in the README and CI workflow. The release artifact is Linux x86_64; do not infer broad cross-distro support from a local build.
 - AppImage tooling is fetched and checksum-verified by `scripts/package-appimage.sh`; do not bypass its integrity checks.

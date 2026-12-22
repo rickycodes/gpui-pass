@@ -205,12 +205,7 @@ mod tests {
             loading_demo: false,
             onboarding_demo: false,
         };
-        let window = cx.update(|cx| {
-            cx.open_window(Default::default(), |window, cx| {
-                cx.new(|cx| PassApp::new(options, window, cx))
-            })
-            .unwrap()
-        });
+        let window = cx.add_window(|window, cx| PassApp::new(options, window, cx));
         window
             .update(cx, |app, _, cx| {
                 app.lock(cx);

@@ -38,7 +38,7 @@ impl PassApp {
             folder_choices(&self.state.entries),
         ));
         self.state.keyboard.remember(window, cx);
-        self.state.focus.focus(window);
+        self.state.focus.focus(window, cx);
         self.clear_message();
         cx.notify();
     }
@@ -84,7 +84,7 @@ impl PassApp {
         };
         let source = dialog.source.clone();
         let kind = dialog.kind;
-        self.state.focus.focus(window);
+        self.state.focus.focus(window, cx);
         let Some(store) = self.state.store.clone() else {
             return self.show_error(i18n::text("edit-entry-store-required"), cx);
         };

@@ -1,7 +1,7 @@
 use gpui::{
     App, Bounds, Element, ElementId, ElementInputHandler, Entity, EntityInputHandler, FocusHandle,
     GlobalElementId, InspectorElementId, LayoutId, PaintQuad, Pixels, Point, Rgba, ShapedLine,
-    Style, TextRun, Window, fill, point, prelude::*, px, relative, size,
+    Style, TextAlign, TextRun, Window, fill, point, px, relative, size,
 };
 use std::ops::Range;
 
@@ -66,14 +66,6 @@ struct PreparedLine {
 pub struct PrepaintState {
     lines: Vec<PreparedLine>,
     layout: TextLayout,
-}
-
-impl<T: EntityInputHandler> IntoElement for EntryTextElement<T> {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
 }
 
 impl<T: EntityInputHandler> Element for EntryTextElement<T> {
@@ -232,6 +224,8 @@ impl<T: EntityInputHandler> Element for EntryTextElement<T> {
                 .paint(
                     prepared.bounds.origin,
                     prepared.bounds.size.height,
+                    TextAlign::Left,
+                    None,
                     window,
                     cx,
                 )

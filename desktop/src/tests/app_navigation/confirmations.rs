@@ -75,14 +75,14 @@ fn tabs_cycle_inside_confirmation_and_restore_delete_without_revealing(
         .unwrap();
     visual.simulate_keystrokes("shift-tab");
     window
-        .update(cx, |app, window, _| {
+        .update(cx, |app, window, cx| {
             assert!(app.state.search_focus.is_focused(window));
-            app.state.keyboard[FocusTarget::Delete].focus(window);
+            app.state.keyboard[FocusTarget::Delete].focus(window, cx);
         })
         .unwrap();
     visual.run_until_parked();
     // GPUI's simulate_keystrokes sends key-down only. Native button clicks fire on release.
-    let release = |key: &str| gpui::KeyUpEvent {
+    let release = |key: &'static str| gpui::KeyUpEvent {
         keystroke: gpui::Keystroke::parse(key).unwrap(),
     };
     visual.simulate_keystrokes("enter");

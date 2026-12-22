@@ -13,6 +13,7 @@ impl Render for PassApp {
             &self.state.focus,
             &self.state.search_focus,
             window,
+            cx,
         );
         let main_content = match screen {
             Screen::Locked => self.lock_view(cx),
@@ -43,7 +44,7 @@ impl Render for PassApp {
             |view| {
                 view.capture_any_mouse_down(cx.listener(|app, _, _, cx| app.record_activity(cx)))
                     .on_mouse_move(cx.listener(|app, _, _, cx| app.record_activity(cx)))
-                    .on_scroll_wheel(cx.listener(|app, _, _, cx| app.record_activity(cx)))
+                    .on_scroll(cx.listener(|app, _, _, cx| app.record_activity(cx)))
             },
         )
         .child(

@@ -40,7 +40,7 @@ impl PassApp {
         self.state.reveal = None;
         self.clear_create_entry();
         self.state.keyboard.remember(window, cx);
-        self.state.custom_entry_name_focus.focus(window);
+        self.state.custom_entry_name_focus.focus(window, cx);
         self.state.navigation.open_composer();
         self.clear_message();
         cx.notify();
@@ -59,7 +59,7 @@ impl PassApp {
             self.state.reveal = None;
             self.state.pending_confirmation = Some(PendingConfirmation::Delete(entry));
             self.state.keyboard.remember(window, cx);
-            self.state.focus.focus(window);
+            self.state.focus.focus(window, cx);
             cx.notify();
         }
     }
@@ -82,7 +82,7 @@ impl PassApp {
         self.state.entry_edit.editing = true;
         self.state.entry_edit.conflict = false;
         self.state.composer_editor_layout = None;
-        self.state.composer_content_focus.focus(window);
+        self.state.composer_content_focus.focus(window, cx);
         cx.notify();
     }
 
