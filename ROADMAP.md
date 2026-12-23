@@ -4,9 +4,8 @@ The latest published release is [v1.2.0](https://github.com/rickycodes/gpui-pass
 
 ## Unreleased
 
-- The sidebar now uses GPUI’s native scrolling. Wheel and trackpad input moves
-  the list directly, without an extra glide animation. Keyboard navigation
-  still scrolls the selected row into view.
+- Wheel and trackpad scrolling uses GPUI’s damped spring for a smooth glide.
+  Keyboard navigation and search still jump directly to the selected row.
 - Clipboard ownership checks no longer make an extra copy of the password.
 - Buttons, navigation and lists show focus highlights during keyboard
   navigation. Text fields keep their focus border after a mouse click.

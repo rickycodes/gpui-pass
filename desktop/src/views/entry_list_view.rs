@@ -1,4 +1,8 @@
 use super::*;
+use gpui::{AnimationExt, Pixels, SpringAnimation, SpringConfig};
+
+// Critically damped at 11 rad/s, matching the original sidebar glide.
+const SCROLL_SPRING: SpringConfig = SpringConfig::new(121., 22., 1.);
 
 impl PassApp {
     pub(super) fn entry_row(
@@ -150,7 +154,66 @@ impl PassApp {
         }
     }
 
-    pub(super) fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> gpui::AnyElement {
+    fn entry_list(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let handle = self.state.list_scroll.0.borrow();
+        let scroll = handle.base_handle.clone();
+        let target = window.use_state(cx, |_, _| None::<(Pixels, bool)>);
+        let motion = target.update(cx, |target, _| {
+            // Keyboard and search jumps take precedence over an unfinished glide.
+            if handle.deferred_scroll_to_item.is_some() {
+                *target = None;
+            } else if let Some((y, _)) = target {
+                *y = (*y).max(-scroll.max_offset().y);
+            }
+            *target
+        });
+        let input = scroll.clone();
+        let list = uniform_list(
+            "entries",
+            self.state.sidebar_rows.len(),
+            cx.processor(|app, range: Range<usize>, _, cx| {
+                range
+                    .map(|i| app.sidebar_row(&app.state.sidebar_rows[i], cx))
+                    .collect::<Vec<_>>()
+            }),
+        )
+        .track_scroll(&self.state.list_scroll)
+        .size_full()
+        // Keep the tracked offset, but don't also apply GPUI's immediate wheel delta.
+        .overflow_hidden()
+        .on_scroll(move |event, window, cx| {
+            let delta = event.delta.pixel_delta(window.line_height()).y;
+            if delta == px(0.) {
+                return;
+            }
+            let down = delta < px(0.);
+            let min = -input.max_offset().y;
+            let previous = *target.read(cx);
+            let start = match previous {
+                Some((y, direction)) if direction == down => y.max(min),
+                _ => input.offset().y,
+            };
+            let next = (start + delta).clamp(min, px(0.));
+            if next != previous.map_or(start, |(y, _)| y) {
+                target.write(cx, Some((next, down)));
+            }
+        });
+        let Some((y, down)) = motion else {
+            return list.into_any_element();
+        };
+        let spring = SpringAnimation::new(SCROLL_SPRING)
+            .to(y)
+            .from(scroll.offset().y)
+            .with_epsilon(0.8);
+        // A reversal starts at the visible row with no leftover velocity.
+        list.with_spring(("sidebar-scroll", down as usize), spring, move |list, y| {
+            scroll.set_offset(gpui::point(px(0.), y));
+            list
+        })
+        .into_any_element()
+    }
+
+    pub(super) fn sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
         div()
             .w(px(302.))
             .flex_shrink_0()
@@ -193,24 +256,7 @@ impl PassApp {
                         view.track_focus(&self.state.keyboard[FocusTarget::Sidebar])
                             .key_context("Sidebar")
                             .focus_visible(|style| self.state.theme.list_focus(style))
-                            .child(
-                                uniform_list(
-                                    "entries",
-                                    self.state.sidebar_rows.len(),
-                                    cx.processor(|app, range: Range<usize>, _, cx| {
-                                        range
-                                            .map(|position| {
-                                                app.sidebar_row(
-                                                    &app.state.sidebar_rows[position],
-                                                    cx,
-                                                )
-                                            })
-                                            .collect::<Vec<_>>()
-                                    }),
-                                )
-                                .track_scroll(&self.state.list_scroll)
-                                .size_full(),
-                            )
+                            .child(self.entry_list(window, cx))
                     })
                     .when(self.state.filtered.is_empty(), |view| {
                         view.child(
