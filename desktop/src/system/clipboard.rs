@@ -70,14 +70,13 @@ impl ClipboardState {
     /// Forget a replaced clipboard immediately; restore only our own expired value.
     pub fn poll(&mut self, current: Option<ClipboardItem>, now: Instant) -> Option<ClipboardItem> {
         let lease = self.lease.as_ref()?;
+        if now >= lease.deadline {
+            return self.restore(current);
+        }
         if !owns(lease, current.as_ref()) {
             self.lease = None;
-            None
-        } else if now >= lease.deadline {
-            self.restore(current)
-        } else {
-            None
         }
+        None
     }
 
     pub fn restore(&mut self, current: Option<ClipboardItem>) -> Option<ClipboardItem> {
@@ -106,12 +105,12 @@ fn owns(lease: &Lease, current: Option<&ClipboardItem>) -> bool {
     let Some(item) = current else {
         return false;
     };
-    if item.metadata() != Some(&lease.identity) {
+    let [gpui::ClipboardEntry::String(entry)] = item.entries() else {
         return false;
-    }
-    item.text()
-        .map(Zeroizing::new)
-        .is_some_and(|text| text.as_str() == lease.expected.as_str())
+    };
+    item.metadata() == Some(&lease.identity)
+        && !entry.text().is_empty()
+        && entry.text().as_str() == lease.expected.as_str()
 }
 
 #[cfg(test)]
@@ -182,6 +181,21 @@ mod tests {
                 .is_none()
         );
         assert!(!state.active());
+    }
+
+    #[test]
+    fn matching_metadata_does_not_authorize_restoring_over_changed_or_empty_text() {
+        let now = Instant::now();
+        for (original, current) in [("secret", "replacement"), ("", "")] {
+            let mut state = ClipboardState::default();
+            let item = state.copy(original.into(), "A".into(), None, now);
+            let changed = ClipboardItem::new_string_with_metadata(
+                current.into(),
+                item.metadata().unwrap().clone(),
+            );
+            assert!(state.poll(Some(changed), now).is_none());
+            assert!(!state.active());
+        }
     }
 
     #[gpui::test]

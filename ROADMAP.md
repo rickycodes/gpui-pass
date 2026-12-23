@@ -7,6 +7,7 @@ The latest published release is [v1.2.0](https://github.com/rickycodes/gpui-pass
 - The sidebar now uses GPUI’s native scrolling. Wheel and trackpad input moves
   the list directly, without an extra glide animation. Keyboard navigation
   still scrolls the selected row into view.
+- Clipboard ownership checks no longer make an extra copy of the password.
 
 ## v1.2.0 (released)
 
@@ -119,9 +120,6 @@ Remaining hardware validation:
 
 ### GPUI 0.3 cleanup
 
-- Check clipboard ownership against the borrowed text of a single clipboard
-  entry. Keep the metadata check and never restore over another app’s copy,
-  even if the text is identical.
 - Use `focus_visible` for keyboard-only halos on buttons, navigation and lists.
   Keep active text fields visibly focused after mouse clicks.
 - Use `anchored().attach()` for the onboarding recipient menu so it can open
