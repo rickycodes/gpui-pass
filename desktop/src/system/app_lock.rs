@@ -107,7 +107,6 @@ impl PassApp {
         self.state.input_bounds = None;
         self.state.search_terms.clear();
         self.state.search_collapsed.clear();
-        self.state.sidebar_scroll.cancel();
         self.state.sidebar_rows.clear();
         self.state.filtered.clear();
         self.state.entries.clear();

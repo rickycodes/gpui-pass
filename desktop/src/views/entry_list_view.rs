@@ -1,47 +1,6 @@
 use super::*;
-use gpui::{DispatchPhase, HitboxBehavior, ScrollEvent};
 
 impl PassApp {
-    pub(super) fn advance_sidebar_scroll(&mut self, window: &mut Window) {
-        self.state
-            .sidebar_scroll
-            .advance_list(&self.state.list_scroll, window);
-    }
-
-    fn sidebar_scroll_input(&self, cx: &Context<Self>) -> impl IntoElement {
-        let entity = cx.entity().downgrade();
-        canvas(
-            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
-            move |_, hitbox, window, _| {
-                window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
-                    if phase != DispatchPhase::Capture || !hitbox.should_handle_scroll(window) {
-                        return;
-                    }
-                    let delta = event.delta.pixel_delta(window.line_height()).y;
-                    if delta == px(0.) {
-                        return;
-                    }
-                    let _ = entity.update(cx, |app, cx| {
-                        let state = &mut app.state;
-                        if state.sidebar_scroll.scroll_list(
-                            &state.list_scroll,
-                            delta,
-                            event.delta.precise(),
-                        ) {
-                            cx.notify();
-                        }
-                    });
-                    // Capture before UniformList applies the same wheel delta.
-                    cx.stop_propagation();
-                });
-            },
-        )
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
-    }
-
     pub(super) fn entry_row(
         &self,
         index: usize,
@@ -227,7 +186,6 @@ impl PassApp {
             .child(
                 div()
                     .id("entry-list")
-                    .relative()
                     .flex_1()
                     .min_h_0()
                     .overflow_hidden()
@@ -253,7 +211,6 @@ impl PassApp {
                                 .track_scroll(&self.state.list_scroll)
                                 .size_full(),
                             )
-                            .child(self.sidebar_scroll_input(cx))
                     })
                     .when(self.state.filtered.is_empty(), |view| {
                         view.child(

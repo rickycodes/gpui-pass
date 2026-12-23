@@ -22,7 +22,6 @@ impl PassApp {
     }
 
     pub(crate) fn navigate(&mut self, delta: isize, cx: &mut Context<Self>) {
-        self.state.sidebar_scroll.cancel();
         if self.state.sidebar_rows.is_empty() {
             return;
         }

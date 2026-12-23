@@ -23,16 +23,13 @@ impl Render for PassApp {
             Screen::Onboarding => self.onboarding_view(window, cx),
             Screen::Composer => self.composer_view(window, cx),
             Screen::CardStatus => self.card_status_view(cx),
-            Screen::Entries => {
-                self.advance_sidebar_scroll(window);
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
-                    .child(self.sidebar(window, cx))
-                    .child(self.details(window, cx))
-                    .into_any_element()
-            }
+            Screen::Entries => div()
+                .flex()
+                .flex_1()
+                .min_h_0()
+                .child(self.sidebar(window, cx))
+                .child(self.details(window, cx))
+                .into_any_element(),
         };
         Self::bind_actions(
             div().size_full().key_context("Pass"),

@@ -70,7 +70,6 @@ impl PassApp {
             return;
         }
 
-        self.state.sidebar_scroll.cancel();
         // GPG pinentry may deactivate this window; retain only the pending QR request.
         let qr_decryption_pending = matches!(self.state.qr, QrState::PreparingEntry)
             && self.state.reveal.is_some()
@@ -122,7 +121,6 @@ impl PassApp {
     }
 
     pub(crate) fn refresh(&mut self, cx: &mut Context<Self>) {
-        self.state.sidebar_scroll.cancel();
         self.clear_qr();
         if self.state.saving.is_some() || self.state.pending_move().is_some() {
             return;

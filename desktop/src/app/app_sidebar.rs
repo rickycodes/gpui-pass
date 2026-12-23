@@ -28,7 +28,6 @@ pub(super) fn matching_entry_indices(entries: &[Entry], terms: &[String]) -> Vec
 
 impl PassApp {
     pub(crate) fn filter(&mut self, cx: &mut Context<Self>) {
-        self.state.sidebar_scroll.cancel();
         if self.state.saving.is_some() {
             return;
         }

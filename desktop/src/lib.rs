@@ -105,8 +105,6 @@ mod qr_operations;
 mod recipient_suggestion;
 #[path = "input/search.rs"]
 mod search;
-#[path = "ui/sidebar_scroll.rs"]
-mod sidebar_scroll;
 #[path = "system/store_picker.rs"]
 mod store_picker;
 #[path = "input/text_input_ime.rs"]

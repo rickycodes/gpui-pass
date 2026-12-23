@@ -110,9 +110,41 @@ Remaining hardware validation:
 
 ### Code quality and maintainability
 
-- Simplify store watcher retries, event debouncing and recovery scans while preserving selection and edit-conflict handling.
 - Review unused dependencies, enabled features and avoidable allocations.
 - Treat 300 lines as a guideline. Keep small tests beside the implementation and group larger suites by behavior.
+
+### GPUI 0.3 cleanup
+
+- Check clipboard ownership against the borrowed text of a single clipboard
+  entry. Keep the metadata check and never restore over another app’s copy,
+  even if the text is identical.
+- Use `focus_visible` for keyboard-only halos on buttons, navigation and lists.
+  Keep active text fields visibly focused after mouse clicks.
+- Compare the sidebar’s current glide with native `UniformList` scrolling.
+  Native scrolling would remove the scroll capture layer, animation state and
+  frame updates, but applies deltas directly. If we prefer the glide, use
+  `SpringConfig::step` for the physics and keep reversal, clamping and
+  cancellation. Wheel and trackpad currently use the same tuning.
+  Check rapid reversals, fractional movement, resizing near list edges and
+  switching to keyboard navigation or search mid-scroll.
+- Use `anchored().attach()` for the onboarding recipient menu so it can open
+  above the button when space is tight. Check outside clicks, trigger toggling
+  and scrolling in compact windows.
+- Try a 30 FPS cap on the loading spinner. Compare smoothness and render
+  counts with `--loading-demo` before adopting it.
+- Deliver store-load results directly to the app instead of polling a channel.
+  Ignore stale results after switching stores and surface worker failures
+  rather than leaving the spinner running.
+- Apply the same approach to onboarding recipient discovery. Discard results
+  when setup closes or restarts. Keep explicit GnuPG subprocess cancellation.
+- Reduce idle wakeups on Linux. Separate hardware checks and expiry deadlines
+  from store watcher events. Preserve debounce, retries, recovery scans,
+  selection, edit conflicts and prompt card removal detection.
+- Reuse the rendered `StyledText` layout for single-line cursor placement,
+  mouse hit testing and IME positioning. Check Unicode and empty fields.
+- Add AccessKit roles, labels and state announcements for controls, folders,
+  confirmations and status messages. Keep decrypted text, generated secrets
+  and QR payloads out of the accessibility tree.
 
 ### YubiKey setup and store migration
 
@@ -177,7 +209,6 @@ The initial format is intentionally not a complete clone of a `pass` store.
 - Bulk selection and explicit multi-entry operations such as delete, export, or recipient-policy-aware re-encryption.
 - Entry history and diff viewing when local history is available, without
   making Git management part of the application.
-- Add accessibility semantics and screen-reader state announcements.
 - Desktop integration beyond local links, such as launcher actions and optional
   tray or quick-copy workflows.
 - Investigate macOS support; evaluate Windows only after reviewing safe file and subprocess handling.
