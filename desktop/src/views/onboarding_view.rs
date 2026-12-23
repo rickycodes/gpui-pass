@@ -90,7 +90,7 @@ impl PassApp {
                     div()
                         .id(("onboarding-recipient-choice", index))
                         .tab_index(0)
-                        .focus(|style| self.state.theme.list_focus(style))
+                        .focus_visible(|style| self.state.theme.list_focus(style))
                         .w_full()
                         .p(px(8.))
                         .bg(rgb(surface_color))

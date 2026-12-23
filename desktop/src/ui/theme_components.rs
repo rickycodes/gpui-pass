@@ -46,7 +46,7 @@ impl Theme {
 
     pub fn control(&self, id: &'static str) -> Stateful<Div> {
         let color = gpui::Hsla::from(rgb(self.colors.ink));
-        div().id(id).tab_index(0).focus(move |style| {
+        div().id(id).tab_index(0).focus_visible(move |style| {
             style
                 .border_color(color.opacity(0.75))
                 .shadow(vec![gpui::BoxShadow {

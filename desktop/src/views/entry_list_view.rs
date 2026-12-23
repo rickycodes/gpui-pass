@@ -192,7 +192,7 @@ impl PassApp {
                     .when(!self.state.sidebar_rows.is_empty(), |view| {
                         view.track_focus(&self.state.keyboard[FocusTarget::Sidebar])
                             .key_context("Sidebar")
-                            .focus(|style| self.state.theme.list_focus(style))
+                            .focus_visible(|style| self.state.theme.list_focus(style))
                             .child(
                                 uniform_list(
                                     "entries",

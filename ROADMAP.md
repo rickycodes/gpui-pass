@@ -8,6 +8,8 @@ The latest published release is [v1.2.0](https://github.com/rickycodes/gpui-pass
   the list directly, without an extra glide animation. Keyboard navigation
   still scrolls the selected row into view.
 - Clipboard ownership checks no longer make an extra copy of the password.
+- Buttons, navigation and lists show focus highlights during keyboard
+  navigation. Text fields keep their focus border after a mouse click.
 
 ## v1.2.0 (released)
 
@@ -120,8 +122,6 @@ Remaining hardware validation:
 
 ### GPUI 0.3 cleanup
 
-- Use `focus_visible` for keyboard-only halos on buttons, navigation and lists.
-  Keep active text fields visibly focused after mouse clicks.
 - Use `anchored().attach()` for the onboarding recipient menu so it can open
   above the button when space is tight. Check outside clicks, trigger toggling
   and scrolling in compact windows.

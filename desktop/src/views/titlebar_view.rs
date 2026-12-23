@@ -41,7 +41,7 @@ impl PassApp {
                     .id("home-logo")
                     .when(!self.state.lock.locked(), |logo| {
                         logo.tab_index(0)
-                            .focus(|style| style.bg(rgb(self.state.theme.colors.nav_hover)))
+                            .focus_visible(|style| style.bg(rgb(self.state.theme.colors.nav_hover)))
                     })
                     .flex()
                     .items_center()
