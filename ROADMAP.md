@@ -1,8 +1,14 @@
 # Roadmap
 
-The latest published release is [v1.1.0](https://github.com/rickycodes/gpui-pass/releases/tag/v1.1.0). See the [README](README.md) for setup and usage.
+The latest published release is [v1.2.0](https://github.com/rickycodes/gpui-pass/releases/tag/v1.2.0). See the [README](README.md) for setup and usage.
 
-## v1.2.0 (unreleased)
+## Unreleased
+
+- The sidebar now uses GPUI’s native scrolling. Wheel and trackpad input moves
+  the list directly, without an extra glide animation. Keyboard navigation
+  still scrolls the selected row into view.
+
+## v1.2.0 (released)
 
 - Lock the app with `Ctrl+L` or opt into idle locking with `GPUI_PASS_LOCK_SECONDS`. Unlock with a GnuPG software key or smartcard authorized for the store root.
 - Duplicate entries without overwriting a destination. Reuse ciphertext for matching recipients and re-encrypt when recipients differ.
@@ -10,8 +16,6 @@ The latest published release is [v1.1.0](https://github.com/rickycodes/gpui-pass
 - Navigate by keyboard, keep focus inside confirmations and return focus to the original control on dismissal.
 - Open the composer in **Pass default** mode and show the configured password length and character pool before saving.
 - Distinguish a connected YubiKey from one GnuPG can use. Show troubleshooting guidance while retrying.
-
-Before publishing, verify CI on the version bump and run the [release workflow](.github/workflows/release.yml) for `v1.2.0`.
 
 ## v1.0.0 scope (released)
 
@@ -120,13 +124,6 @@ Remaining hardware validation:
   even if the text is identical.
 - Use `focus_visible` for keyboard-only halos on buttons, navigation and lists.
   Keep active text fields visibly focused after mouse clicks.
-- Compare the sidebar’s current glide with native `UniformList` scrolling.
-  Native scrolling would remove the scroll capture layer, animation state and
-  frame updates, but applies deltas directly. If we prefer the glide, use
-  `SpringConfig::step` for the physics and keep reversal, clamping and
-  cancellation. Wheel and trackpad currently use the same tuning.
-  Check rapid reversals, fractional movement, resizing near list edges and
-  switching to keyboard navigation or search mid-scroll.
 - Use `anchored().attach()` for the onboarding recipient menu so it can open
   above the button when space is tight. Check outside clicks, trigger toggling
   and scrolling in compact windows.
