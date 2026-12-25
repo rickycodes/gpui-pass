@@ -6,9 +6,7 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
     let move_button = visual.debug_bounds("move-entry").unwrap();
-    let search = window
-        .update(cx, |app, _, _| app.state.input_bounds.unwrap().center())
-        .unwrap();
+    let search = visual.debug_bounds("search-field").unwrap().center();
     visual.simulate_click(move_button.center(), gpui::Modifiers::default());
     visual.run_until_parked();
     assert!(visual.debug_bounds("move-entry-dialog").is_some());

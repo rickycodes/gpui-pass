@@ -1,9 +1,24 @@
 use crate::{
     PassApp,
-    search::{byte_at_utf16, input_byte_at_x, input_x_for_byte, utf16_at_byte},
+    search::{byte_at_utf16, utf16_at_byte},
+    text_input_state::SingleLineLayout,
 };
 use gpui::{Bounds, Context, EntityInputHandler, Pixels, Point, UTF16Selection, Window, px};
 use std::ops::Range;
+
+impl PassApp {
+    fn focused_line(&self, window: &Window) -> Option<(&str, &SingleLineLayout)> {
+        let state = &self.state;
+        if state.custom_entry_name_focus.is_focused(window) {
+            Some((
+                &state.custom_entry_name,
+                state.custom_entry_name_input.layout.as_ref()?,
+            ))
+        } else {
+            Some((&state.query, state.search_layout.as_ref()?))
+        }
+    }
+}
 
 impl EntityInputHandler for PassApp {
     fn text_for_range(
@@ -210,19 +225,8 @@ impl EntityInputHandler for PassApp {
                 gpui::size(px(1.), line.bounds.size.height),
             ));
         }
-        let text = if self.state.custom_entry_name_focus.is_focused(window) {
-            &self.state.custom_entry_name
-        } else {
-            &self.state.query
-        };
-        let byte = byte_at_utf16(text, range.start);
-        let x = input_x_for_byte(
-            window,
-            text,
-            byte,
-            bounds.origin.x,
-            self.state.theme.mono_font,
-        );
+        let (text, layout) = self.focused_line(window)?;
+        let x = layout.x_for_byte(byte_at_utf16(text, range.start));
         Some(Bounds::new(
             Point {
                 x,
@@ -246,21 +250,8 @@ impl EntityInputHandler for PassApp {
                 .index_for_point(point);
             return Some(utf16_at_byte(&self.state.composer_content, byte));
         }
-        let (text, bounds) = if self.state.custom_entry_name_focus.is_focused(window) {
-            (
-                &self.state.custom_entry_name,
-                self.state.custom_entry_name_input.bounds?,
-            )
-        } else {
-            (&self.state.query, self.state.input_bounds?)
-        };
-        let byte = input_byte_at_x(
-            window,
-            text,
-            point.x,
-            bounds.origin.x,
-            self.state.theme.mono_font,
-        );
+        let (text, layout) = self.focused_line(window)?;
+        let byte = layout.byte_at_x(text, point.x);
         Some(utf16_at_byte(text, byte))
     }
 }

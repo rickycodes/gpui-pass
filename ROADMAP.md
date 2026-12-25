@@ -20,6 +20,8 @@ The latest published release is [v1.2.0](https://github.com/rickycodes/gpui-pass
 - Linux wakes directly for store changes and YubiKey hotplug. Idle windows
   check less often while keeping the short USB removal fallback and the
   existing lock, reveal, QR and clipboard timeouts.
+- Single-line inputs use the displayed text for cursor placement, mouse
+  clicks and IME positioning. Moving the caret no longer shifts the text.
 
 ## v1.2.0 (released)
 
@@ -132,8 +134,6 @@ Remaining hardware validation:
 
 ### GPUI 0.3 cleanup
 
-- Reuse the rendered `StyledText` layout for single-line cursor placement,
-  mouse hit testing and IME positioning. Check Unicode and empty fields.
 - Add AccessKit roles, labels and state announcements for controls, folders,
   confirmations and status messages. Keep decrypted text, generated secrets
   and QR payloads out of the accessibility tree.

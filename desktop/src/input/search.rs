@@ -1,5 +1,5 @@
 use super::*;
-use gpui::{Context, Hsla, Pixels, Point, ShapedLine, TextRun, Window, font, px};
+use gpui::{Context, Pixels, Point, Window};
 use std::ops::Range;
 
 #[path = "search_layout.rs"]
@@ -11,7 +11,7 @@ mod search_navigation;
 #[path = "search_replacement.rs"]
 mod search_replacement;
 
-pub(super) use search_layout::{byte_at_utf16, input_byte_at_x, input_x_for_byte, utf16_at_byte};
+pub(super) use search_layout::{byte_at_utf16, utf16_at_byte};
 
 impl PassApp {
     pub(crate) fn search_label(

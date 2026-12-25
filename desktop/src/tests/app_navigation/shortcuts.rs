@@ -221,3 +221,53 @@ fn path_search_reveals_collapsed_results_and_restores_browsing(cx: &mut gpui::Te
         })
         .unwrap();
 }
+
+#[gpui::test]
+fn single_line_clicks_and_ime_agree_on_unicode_and_placeholders(cx: &mut gpui::TestAppContext) {
+    use gpui::EntityInputHandler;
+
+    for (screen, id) in [
+        (Screen::Entries, "search-field"),
+        (Screen::Composer, "custom-entry-name-field"),
+    ] {
+        let window = open_demo_shortcut_view(cx, screen, false);
+        let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+        visual.run_until_parked();
+        let field = visual.debug_bounds(id).unwrap();
+        visual.simulate_click(field.center(), gpui::Modifiers::default());
+        window
+            .update(cx, |app, window, cx| {
+                assert_eq!(
+                    app.character_index_for_point(field.center(), window, cx),
+                    Some(0)
+                );
+            })
+            .unwrap();
+        visual.simulate_input("é𐐀abc");
+        visual.run_until_parked();
+        let after_pair = window
+            .update(cx, |app, window, cx| {
+                let start = app.bounds_for_range(0..0, field, window, cx).unwrap();
+                let caret = app.bounds_for_range(3..3, field, window, cx).unwrap();
+                assert!(caret.left() > start.left());
+                assert_eq!(
+                    app.character_index_for_point(caret.origin, window, cx),
+                    Some(3)
+                );
+                gpui::point(caret.left(), field.center().y)
+            })
+            .unwrap();
+        visual.simulate_click(after_pair, gpui::Modifiers::default());
+        visual.simulate_input("X");
+        window
+            .update(cx, |app, _, _| {
+                let value = if screen == Screen::Entries {
+                    &app.state.query
+                } else {
+                    &app.state.custom_entry_name
+                };
+                assert_eq!(value, "é𐐀Xabc");
+            })
+            .unwrap();
+    }
+}

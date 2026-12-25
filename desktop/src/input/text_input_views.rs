@@ -1,5 +1,8 @@
-use crate::{PassApp, i18n, search::input_byte_at_x};
-use gpui::{Context, ElementInputHandler, Window, canvas, div, prelude::*, px, rgb};
+use crate::{PassApp, i18n, text_input_state::SingleLineLayout};
+use gpui::{
+    Bounds, Context, ElementInputHandler, HighlightStyle, StyledText, Window, canvas, div, fill,
+    point, prelude::*, px, rgb, size,
+};
 
 #[derive(Clone, Copy)]
 enum SingleLine {
@@ -125,9 +128,26 @@ impl PassApp {
         let focused = focus.is_focused(window);
         let start = selection.start.min(value.len());
         let end = selection.end.min(value.len());
-        let text = self.single_line_text(value, start..end, focused, placeholder);
+        let empty = value.is_empty();
+        let mut text = StyledText::new(if empty {
+            i18n::text(placeholder)
+        } else {
+            value.clone()
+        });
+        if start < end {
+            text = text.with_highlights([(
+                start..end,
+                HighlightStyle {
+                    background_color: Some(rgb(theme.colors.accent_surface).into()),
+                    ..Default::default()
+                },
+            )]);
+        }
+        let layout = text.layout().clone();
+        let caret = (focused && start == end).then_some(rgb(theme.colors.accent));
         div()
             .id(id)
+            .debug_selector(move || id.to_owned())
             .track_focus(&focus)
             .rounded(px(theme.radii.field))
             .h(px(if search { 42. } else { 44. }))
@@ -148,25 +168,19 @@ impl PassApp {
                 gpui::MouseButton::Left,
                 cx.listener(move |app, event: &gpui::MouseDownEvent, window, cx| {
                     let state = &mut app.state;
-                    let (focus, value, bounds) = match field {
+                    let (focus, value, layout) = match field {
                         SingleLine::Search => {
-                            (&state.search_focus, &state.query, state.input_bounds)
+                            (&state.search_focus, &state.query, &state.search_layout)
                         }
                         SingleLine::EntryName => (
                             &state.custom_entry_name_focus,
                             &state.custom_entry_name,
-                            state.custom_entry_name_input.bounds,
+                            &state.custom_entry_name_input.layout,
                         ),
                     };
                     focus.focus(window, cx);
-                    if let Some(bounds) = bounds {
-                        let byte = input_byte_at_x(
-                            window,
-                            value,
-                            event.position.x,
-                            bounds.origin.x,
-                            state.theme.mono_font,
-                        );
+                    if let Some(layout) = layout {
+                        let byte = layout.byte_at_x(value, event.position.x);
                         match field {
                             SingleLine::Search => state.selection = byte..byte,
                             SingleLine::EntryName => state.custom_entry_name_input.set_cursor(byte),
@@ -186,6 +200,12 @@ impl PassApp {
             .child(
                 div()
                     .relative()
+                    .flex()
+                    .items_center()
+                    .whitespace_nowrap()
+                    .font_family(theme.mono_font)
+                    .text_size(px(crate::Theme::SINGLE_LINE_FONT_SIZE))
+                    .when(empty, |view| view.text_color(rgb(theme.colors.muted)))
                     .flex_1()
                     .min_w_0()
                     .h(px(20.))
@@ -195,10 +215,23 @@ impl PassApp {
                         canvas(
                             |_, _, _| (),
                             move |bounds, (), window, cx| {
+                                let line = SingleLineLayout::from_rendered(&layout);
+                                if let Some(color) = caret {
+                                    let x = line
+                                        .as_ref()
+                                        .map_or(bounds.left(), |line| line.x_for_byte(start));
+                                    window.paint_quad(fill(
+                                        Bounds::new(
+                                            point(x, bounds.center().y - px(8.)),
+                                            size(px(1.), px(16.)),
+                                        ),
+                                        color,
+                                    ));
+                                }
                                 entity.update(cx, |app, _| match field {
-                                    SingleLine::Search => app.state.input_bounds = Some(bounds),
+                                    SingleLine::Search => app.state.search_layout = line,
                                     SingleLine::EntryName => {
-                                        app.state.custom_entry_name_input.bounds = Some(bounds)
+                                        app.state.custom_entry_name_input.layout = line
                                     }
                                 });
                                 if focus.is_focused(window) {
@@ -215,43 +248,5 @@ impl PassApp {
                     ),
             )
             .into_any_element()
-    }
-
-    fn single_line_text(
-        &self,
-        value: &str,
-        selection: std::ops::Range<usize>,
-        focused: bool,
-        placeholder: &'static str,
-    ) -> gpui::Div {
-        let theme = &self.state.theme;
-        let mut text = div()
-            .flex()
-            .items_center()
-            .whitespace_nowrap()
-            .font_family(theme.mono_font)
-            .text_size(px(crate::Theme::SINGLE_LINE_FONT_SIZE));
-        if selection.start > 0 {
-            text = text.child(value[..selection.start].to_owned());
-        }
-        if !selection.is_empty() {
-            text = text.child(
-                div()
-                    .bg(rgb(theme.colors.accent_surface))
-                    .child(value[selection.clone()].to_owned()),
-            );
-        } else if focused {
-            text = text.child(div().w(px(1.)).h(px(16.)).bg(rgb(theme.colors.accent)));
-        }
-        if value.is_empty() {
-            text = text.child(
-                div()
-                    .text_color(rgb(theme.colors.muted))
-                    .child(i18n::text(placeholder)),
-            );
-        } else if selection.end < value.len() {
-            text = text.child(value[selection.end..].to_owned());
-        }
-        text
     }
 }

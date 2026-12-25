@@ -1,5 +1,5 @@
 use super::*;
-use crate::text_input_state::TextInputState;
+use crate::text_input_state::{SingleLineLayout, TextInputState};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum SidebarRow {
@@ -139,7 +139,7 @@ pub(crate) struct AppState {
     pub(super) query: String,
     pub(super) selection: Range<usize>,
     pub(super) marked: Option<Range<usize>>,
-    pub(super) input_bounds: Option<Bounds<gpui::Pixels>>,
+    pub(super) search_layout: Option<SingleLineLayout>,
     pub(super) focus: FocusHandle,
     pub(super) keyboard: keyboard::Keyboard,
     pub(super) search_focus: FocusHandle,
@@ -265,7 +265,7 @@ impl AppState {
             query: String::new(),
             selection: 0..0,
             marked: None,
-            input_bounds: None,
+            search_layout: None,
             focus: cx.focus_handle(),
             keyboard: keyboard::Keyboard::new(cx),
             search_focus: cx.focus_handle().tab_stop(true),

@@ -6,12 +6,9 @@ fn confirmations_replace_focused_forms_and_escape_restores_content(cx: &mut gpui
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
     visual.simulate_keystrokes("ctrl-f");
-    let search = window
-        .update(cx, |app, window, cx| {
-            let search = app.state.input_bounds.unwrap().center();
-            app.request_delete(window, cx);
-            search
-        })
+    let search = visual.debug_bounds("search-field").unwrap().center();
+    window
+        .update(cx, |app, window, cx| app.request_delete(window, cx))
         .unwrap();
     visual.run_until_parked();
     assert!(visual.debug_bounds("delete-confirmation").is_some());

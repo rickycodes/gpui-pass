@@ -1,5 +1,34 @@
-use gpui::{Bounds, Pixels};
+use gpui::{Pixels, Point, px};
 use std::ops::Range;
+use std::sync::Arc;
+
+pub(crate) struct SingleLineLayout {
+    origin: Point<Pixels>,
+    line: Arc<gpui::LineLayout>,
+}
+
+impl SingleLineLayout {
+    pub(crate) fn from_rendered(layout: &gpui::TextLayout) -> Option<Self> {
+        let line = layout.line_layout_for_index(0)?;
+        Some(Self {
+            origin: layout.bounds().origin,
+            line: Arc::clone(&line.unwrapped_layout),
+        })
+    }
+
+    pub(crate) fn byte_at_x(&self, text: &str, x: Pixels) -> usize {
+        // A placeholder has glyphs but no editable bytes. Input may also have
+        // changed since the last paint, so never split a UTF-8 character.
+        let byte = self
+            .line
+            .closest_index_for_x((x - self.origin.x).max(px(0.)));
+        text.floor_char_boundary(byte)
+    }
+
+    pub(crate) fn x_for_byte(&self, byte: usize) -> Pixels {
+        self.origin.x + self.line.x_for_index(byte)
+    }
+}
 
 #[derive(Default)]
 pub(super) struct TextInputState {
@@ -7,7 +36,7 @@ pub(super) struct TextInputState {
     pub(super) anchor: Option<usize>,
     pub(super) cursor: usize,
     pub(super) marked: Option<Range<usize>>,
-    pub(super) bounds: Option<Bounds<Pixels>>,
+    pub(super) layout: Option<SingleLineLayout>,
 }
 
 impl TextInputState {
@@ -30,6 +59,6 @@ impl TextInputState {
     pub(super) fn move_to_end(&mut self, len: usize) {
         self.set_cursor(len);
         self.marked = None;
-        self.bounds = None;
+        self.layout = None;
     }
 }
