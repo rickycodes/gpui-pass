@@ -103,6 +103,8 @@ mod qr_code_view;
 mod qr_operations;
 #[path = "security/recipient_suggestion.rs"]
 mod recipient_suggestion;
+#[path = "ui/scroll.rs"]
+mod scroll;
 #[path = "input/search.rs"]
 mod search;
 #[path = "system/store_picker.rs"]

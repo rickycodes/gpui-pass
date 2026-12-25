@@ -3,7 +3,7 @@ use super::*;
 impl PassApp {
     pub(super) fn onboarding_view(
         &self,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let Some(onboarding) = self.state.onboarding.as_ref() else {
@@ -71,6 +71,10 @@ impl PassApp {
             .filter(|_| choices_open && choice_count > 0)
             .map(|bounds| {
                 let trigger = Bounds::new(bounds.origin, size(picker_width, bounds.size.height));
+                let scroll = window
+                    .use_state(cx, |_, _| gpui::ScrollHandle::new())
+                    .read(cx)
+                    .clone();
                 let mut recipient_choices = div()
                     .id("onboarding-recipient-choices")
                     .w(bounds.size.width)
@@ -87,7 +91,7 @@ impl PassApp {
                         },
                     ))
                     .max_h(px(240.))
-                    .overflow_y_scroll()
+                    .track_scroll(&scroll)
                     .min_h_0()
                     .flex()
                     .flex_col()
@@ -132,7 +136,13 @@ impl PassApp {
                 gpui::anchored()
                     .attach(trigger, gpui::Anchor::BottomLeft)
                     .offset(gpui::point(px(0.), px(4.)))
-                    .child(recipient_choices)
+                    .child(crate::scroll::damped_scroll(
+                        recipient_choices,
+                        scroll,
+                        false,
+                        window,
+                        cx,
+                    ))
             });
         let panel = self
             .state

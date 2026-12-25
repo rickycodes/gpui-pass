@@ -13,7 +13,7 @@ const STROKE_WIDTH: f32 = 7.0;
 pub(crate) fn loading_spinner(accent: u32) -> impl IntoElement {
     div().with_animation(
         "store-loading-spinner",
-        Animation::new(ROTATION_DURATION).repeat(),
+        Animation::new(ROTATION_DURATION).repeat().with_max_fps(30.),
         move |_, progress| spinner_frame(accent, progress),
     )
 }

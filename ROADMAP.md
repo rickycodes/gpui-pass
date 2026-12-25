@@ -4,7 +4,8 @@ The latest published release is [v1.2.0](https://github.com/rickycodes/gpui-pass
 
 ## Unreleased
 
-- Wheel and trackpad scrolling uses GPUI’s damped spring for a smooth glide.
+- The sidebar and onboarding GPG key menu use the same damped spring
+  for wheel and trackpad scrolling.
   Keyboard navigation and search still jump directly to the selected row.
 - Clipboard ownership checks no longer make an extra copy of the password.
 - Buttons, navigation and lists show focus highlights during keyboard
