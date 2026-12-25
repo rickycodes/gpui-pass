@@ -180,32 +180,16 @@ impl PassApp {
                 self.set_message(i18n::text("entry-updated"));
             }
             Ok(Some((entry, generated))) => {
-                let name = entry.name().to_owned();
-                if let Some(index) = self
-                    .state
-                    .entries
-                    .iter()
-                    .position(|existing| existing.name() == name)
-                {
-                    self.state.entries[index] = entry;
-                } else {
-                    self.state.entries.push(entry);
-                }
-                self.state.entries.sort_by_cached_key(|entry| {
-                    (entry.name().to_lowercase(), entry.name().to_owned())
-                });
+                let index = self.state.insert_entry(entry);
                 self.state.query.clear();
                 self.state.selection = 0..0;
                 self.state.marked = None;
                 self.filter(cx);
-                self.state.session.select(
-                    self.state
-                        .entries
-                        .iter()
-                        .find(|entry| entry.name() == name)
-                        .cloned(),
-                );
+                self.state
+                    .session
+                    .select(Some(self.state.entries[index].clone()));
                 if let Some(secret) = generated {
+                    let name = self.state.entries[index].name().to_owned();
                     self.copy_to_clipboard(secret.expose().to_owned(), name, cx);
                 }
                 self.clear_create_entry();

@@ -5,8 +5,7 @@ pub const ENTRY_SUFFIX: &str = ".gpg";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
-    relative_file: PathBuf,
-    name: String,
+    relative_file: String,
     search_name: String,
 }
 
@@ -33,27 +32,33 @@ impl Entry {
         }
         let name = text
             .strip_suffix(ENTRY_SUFFIX)
-            .expect("validated entry suffix")
-            .to_owned();
-        let search_name = name.to_lowercase();
+            .expect("validated entry suffix");
         Ok(Self {
-            relative_file: path.to_owned(),
-            name,
-            search_name,
+            relative_file: text.to_owned(),
+            search_name: name.to_lowercase(),
         })
     }
 
     pub fn name(&self) -> &str {
-        &self.name
+        &self.relative_file[..self.relative_file.len() - ENTRY_SUFFIX.len()]
     }
     pub fn title(&self) -> &str {
-        self.name.rsplit('/').next().unwrap_or(&self.name)
+        self.name().rsplit('/').next().expect("nonempty entry name")
     }
     pub fn folder(&self) -> &str {
-        self.name.rsplit_once('/').map_or("", |(folder, _)| folder)
+        self.name()
+            .rsplit_once('/')
+            .map_or("", |(folder, _)| folder)
     }
     pub fn relative_file(&self) -> &Path {
-        &self.relative_file
+        Path::new(&self.relative_file)
+    }
+
+    /// Case-insensitive store order, with the original spelling breaking ties.
+    pub fn cmp_name(&self, other: &Self) -> std::cmp::Ordering {
+        self.search_name
+            .cmp(&other.search_name)
+            .then_with(|| self.name().cmp(other.name()))
     }
     pub fn matches(&self, query: &str) -> bool {
         self.matches_terms(&Self::search_terms(query))
@@ -91,9 +96,9 @@ impl Entry {
             prev.end = prev.end.max(next.end);
             true
         });
-        if !self.name.is_ascii() && !ranges.is_empty() {
+        if !ranges.is_empty() && !self.name().is_ascii() {
             // Lowercasing can change byte widths or expand a character (İ → i + dot).
-            let mut chars = self.name.char_indices();
+            let mut chars = self.name().char_indices();
             let mut byte = 0;
             let mut folded = 0;
             let mut advance = |target: usize, round_up: bool| {

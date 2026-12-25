@@ -92,6 +92,46 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
 }
 
 #[gpui::test]
+fn replacement_preserves_case_distinct_entries_and_nested_counts(cx: &mut gpui::TestAppContext) {
+    let (window, _directory) = open_test_store(cx);
+    window
+        .update(cx, |app, _, cx| {
+            for path in [
+                "work/Team/login.gpg",
+                "work/Team/Login.gpg",
+                "work/Team/login.gpg",
+            ] {
+                let entry = Entry::from_relative_file(path).unwrap();
+                let index = app.state.insert_entry(entry);
+                assert_eq!(
+                    app.state.entries[index].relative_file(),
+                    std::path::Path::new(path)
+                );
+            }
+            app.replace_search(None, "work", cx);
+            assert_eq!(
+                app.state
+                    .filtered
+                    .iter()
+                    .map(|&i| app.state.entries[i].name())
+                    .collect::<Vec<_>>(),
+                ["work/login", "work/Team/Login", "work/Team/login"]
+            );
+            let folders = app
+                .state
+                .sidebar_rows
+                .iter()
+                .filter_map(|row| match row {
+                    SidebarRow::Folder { path, count, .. } => Some((path.as_str(), *count)),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(folders, [("work", 3), ("work/Team", 2)]);
+        })
+        .unwrap();
+}
+
+#[gpui::test]
 fn duplicate_preserves_source_and_selects_the_copy(cx: &mut gpui::TestAppContext) {
     let (window, directory) = open_test_store(cx);
     std::fs::write(directory.path().join(".gpg-id"), "recipient\n").unwrap();

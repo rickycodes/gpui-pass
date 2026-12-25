@@ -1,29 +1,18 @@
 use super::*;
 
 #[derive(Default)]
-struct FolderTree {
+struct FolderTree<'a> {
     entries: Vec<usize>,
-    children: BTreeMap<String, FolderTree>,
+    children: BTreeMap<&'a str, FolderTree<'a>>,
     first_entry: Option<usize>,
+    count: usize,
 }
 
-impl FolderTree {
-    fn entry_count(&self) -> usize {
-        self.entries.len()
-            + self
-                .children
-                .values()
-                .map(FolderTree::entry_count)
-                .sum::<usize>()
-    }
-}
-
-pub(super) fn matching_entry_indices(entries: &[Entry], terms: &[String]) -> Vec<usize> {
-    entries
-        .iter()
-        .enumerate()
-        .filter_map(|(index, entry)| entry.matches_terms(terms).then_some(index))
-        .collect()
+fn folder_paths(folder: &str) -> impl Iterator<Item = &str> {
+    folder
+        .match_indices('/')
+        .map(|(end, _)| &folder[..end])
+        .chain((!folder.is_empty()).then_some(folder))
 }
 
 impl PassApp {
@@ -40,7 +29,7 @@ impl PassApp {
         self.clear_message();
         self.state.search_terms = Entry::search_terms(&self.state.query);
         self.state.search_collapsed.clear();
-        self.state.filtered = matching_entry_indices(&self.state.entries, &self.state.search_terms);
+        self.state.update_filtered();
         self.state.sidebar_rows.clear();
         let first = self
             .state
@@ -70,28 +59,15 @@ impl PassApp {
     }
 
     pub(crate) fn add_folder_paths(folder: &str, folders: &mut HashSet<String>) {
-        let mut path = String::new();
-        for part in folder.split('/').filter(|part| !part.is_empty()) {
-            if !path.is_empty() {
-                path.push('/');
+        for path in folder_paths(folder) {
+            if !folders.contains(path) {
+                folders.insert(path.to_owned());
             }
-            path.push_str(part);
-            folders.insert(path.clone());
         }
-    }
-
-    fn insert_entry(tree: &mut FolderTree, entry: &Entry, index: usize) {
-        let mut node = tree;
-        for part in entry.folder().split('/').filter(|part| !part.is_empty()) {
-            node = node.children.entry(part.to_owned()).or_default();
-            node.first_entry.get_or_insert(index);
-        }
-        node.entries.push(index);
     }
 
     fn flatten_sidebar_rows(
-        tree: &FolderTree,
-        prefix: &str,
+        tree: &FolderTree<'_>,
         depth: usize,
         state: &AppState,
         rows: &mut Vec<SidebarRow>,
@@ -102,36 +78,35 @@ impl PassApp {
                 depth,
             });
         }
-        for (name, child) in &tree.children {
-            let path = if prefix.is_empty() {
-                name.clone()
-            } else {
-                format!("{prefix}/{name}")
-            };
+        for (&path, child) in &tree.children {
             rows.push(SidebarRow::Folder {
-                path: path.clone(),
+                path: path.to_owned(),
                 depth,
-                count: child.entry_count(),
+                count: child.count,
                 first_entry: child.first_entry.expect("folder contains a matching entry"),
             });
-            if state.folder_expanded(&path) {
-                Self::flatten_sidebar_rows(child, &path, depth + 1, state, rows);
+            if state.folder_expanded(path) {
+                Self::flatten_sidebar_rows(child, depth + 1, state, rows);
             }
         }
     }
 
     pub(super) fn rebuild_sidebar_rows(&mut self) {
         let mut tree = FolderTree::default();
-        for index in &self.state.filtered {
-            Self::insert_entry(&mut tree, &self.state.entries[*index], *index);
+        for &index in &self.state.filtered {
+            let mut node = &mut tree;
+            for path in folder_paths(self.state.entries[index].folder()) {
+                node = node.children.entry(path).or_default();
+                node.first_entry.get_or_insert(index);
+                node.count += 1;
+            }
+            node.entries.push(index);
         }
-        let previous = self
-            .state
-            .sidebar_rows
-            .get(self.state.sidebar_cursor)
-            .cloned();
-        let mut rows = Vec::new();
-        Self::flatten_sidebar_rows(&tree, "", 0, &self.state, &mut rows);
+        let mut rows = std::mem::take(&mut self.state.sidebar_rows);
+        let cursor = self.state.sidebar_cursor;
+        let previous = (cursor < rows.len()).then(|| rows.swap_remove(cursor));
+        rows.clear();
+        Self::flatten_sidebar_rows(&tree, 0, &self.state, &mut rows);
         self.state.sidebar_rows = rows;
         self.state.sidebar_cursor = previous
             .and_then(|row| {
@@ -229,6 +204,30 @@ impl PassApp {
 }
 
 impl AppState {
+    // Writable stores start in Store::entries order. Replacing ciphertext
+    // doesn't change the name-derived metadata already in the list.
+    pub(crate) fn insert_entry(&mut self, entry: Entry) -> usize {
+        match self.entries.binary_search_by(|item| item.cmp_name(&entry)) {
+            Ok(index) => index,
+            Err(index) => {
+                self.entries.insert(index, entry);
+                index
+            }
+        }
+    }
+
+    pub(super) fn update_filtered(&mut self) {
+        self.filtered.clear();
+        self.filtered.extend(
+            self.entries
+                .iter()
+                .enumerate()
+                .filter_map(|(index, entry)| {
+                    entry.matches_terms(&self.search_terms).then_some(index)
+                }),
+        );
+    }
+
     pub(crate) fn folder_expanded(&self, path: &str) -> bool {
         if self.search_terms.is_empty() {
             self.expanded_folders.contains(path)

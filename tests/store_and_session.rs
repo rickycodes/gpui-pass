@@ -73,7 +73,10 @@ fn lists_only_ciphertext_and_preserves_store_bytes() {
     fs::create_dir_all(dir.path().join(".extensions")).unwrap();
     for name in [
         "work/Émail.gpg",
+        "work/émail.gpg",
+        "Alpha.gpg",
         "alpha.gpg",
+        "alpha!.gpg",
         ".git/hidden.gpg",
         ".extensions/hidden.gpg",
         ".gpg-id",
@@ -85,7 +88,7 @@ fn lists_only_ciphertext_and_preserves_store_bytes() {
     let entries = store.entries().unwrap();
     assert_eq!(
         entries.iter().map(Entry::name).collect::<Vec<_>>(),
-        ["alpha", "work/Émail"]
+        ["Alpha", "alpha", "alpha!", "work/Émail", "work/émail"]
     );
     assert_eq!(
         fs::read(dir.path().join("alpha.gpg")).unwrap(),

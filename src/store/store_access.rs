@@ -163,7 +163,7 @@ impl Store {
         let mut entries = Vec::new();
         let mut nodes = 0;
         self.visit(&self.directory, Path::new(""), 0, &mut nodes, &mut entries)?;
-        entries.sort_by_cached_key(|entry| (entry.name().to_lowercase(), entry.name().to_owned()));
+        entries.sort_unstable_by(Entry::cmp_name);
         Ok(entries)
     }
 

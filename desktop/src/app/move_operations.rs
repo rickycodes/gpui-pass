@@ -163,28 +163,16 @@ impl PassApp {
                 }
                 let destination = pending.destination.clone();
                 self.close_move_dialog();
-                if !self.state.entries.contains(&destination) {
-                    self.state.entries.push(destination.clone());
-                }
-                self.state.entries.sort_by_cached_key(|entry| {
-                    (entry.name().to_lowercase(), entry.name().to_owned())
-                });
+                Self::add_folder_paths(destination.folder(), &mut self.state.expanded_folders);
+                let index = self.state.insert_entry(destination);
                 self.state.query.clear();
                 self.state.selection = 0..0;
                 self.state.marked = None;
-                Self::add_folder_paths(destination.folder(), &mut self.state.expanded_folders);
                 self.filter(cx);
-                if let Some(index) = self
-                    .state
-                    .entries
-                    .iter()
-                    .position(|entry| *entry == destination)
-                {
-                    self.choose(index, cx);
-                    self.state
-                        .list_scroll
-                        .scroll_to_item(self.state.sidebar_cursor, ScrollStrategy::Center);
-                }
+                self.choose(index, cx);
+                self.state
+                    .list_scroll
+                    .scroll_to_item(self.state.sidebar_cursor, ScrollStrategy::Center);
                 self.set_message(i18n::text(match (kind, reencrypted) {
                     (EntryTransfer::Move, false) => "move-entry-complete",
                     (EntryTransfer::Move, true) => "move-entry-reencrypted",

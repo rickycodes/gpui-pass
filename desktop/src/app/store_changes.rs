@@ -209,13 +209,13 @@ impl PassApp {
     ) {
         let now = cx.background_executor().now();
         self.schedule_next_store_scan(now);
-        let selected = self.state.session.selected().cloned();
+        let selected = self.state.session.selected();
         let selected_revision_changed =
             snapshot
                 .selected_revision
                 .as_ref()
                 .is_some_and(|(entry, revision)| {
-                    if selected.as_ref() != Some(entry) {
+                    if selected != Some(entry) {
                         return false;
                     }
                     if self.state.entry_edit.editing {
@@ -246,21 +246,20 @@ impl PassApp {
         }
 
         self.clear_qr();
-        let filtered =
-            super::app_sidebar::matching_entry_indices(&snapshot.entries, &self.state.search_terms);
+        self.state.entries = snapshot.entries;
+        self.state.update_filtered();
+        let selected = self.state.session.selected();
         let next_selected = selection_after_external_scan(
-            selected.clone(),
-            &snapshot.entries,
-            &filtered,
+            selected,
+            &self.state.entries,
+            &self.state.filtered,
             self.state.entry_edit.editing,
         );
         if next_selected != selected {
-            self.state.session.select(next_selected);
+            self.state.session.select(next_selected.cloned());
             self.state.reveal = None;
             self.state.revealed_revision = None;
         }
-        self.state.entries = snapshot.entries;
-        self.state.filtered = filtered;
         self.state.sidebar_rows.clear();
         self.state.sidebar_cursor = 0;
         self.rebuild_sidebar_rows();
@@ -286,18 +285,18 @@ fn event_affects_store(kind: &notify::EventKind, paths: &[PathBuf]) -> bool {
         })
 }
 
-fn selection_after_external_scan(
-    selected: Option<Entry>,
-    entries: &[Entry],
+fn selection_after_external_scan<'a>(
+    selected: Option<&'a Entry>,
+    entries: &'a [Entry],
     filtered: &[usize],
     editing: bool,
-) -> Option<Entry> {
+) -> Option<&'a Entry> {
     if let Some(selected) = selected
-        && (editing || entries.iter().any(|entry| entry == &selected))
+        && (editing || entries.contains(selected))
     {
         return Some(selected);
     }
-    filtered.first().map(|index| entries[*index].clone())
+    filtered.first().map(|index| &entries[*index])
 }
 
 #[cfg(test)]
@@ -568,8 +567,8 @@ mod tests {
         let selected = entry("selected");
         let entries = vec![entry("added"), selected.clone()];
         assert_eq!(
-            selection_after_external_scan(Some(selected.clone()), &entries, &[0, 1], false),
-            Some(selected)
+            selection_after_external_scan(Some(&selected), &entries, &[0, 1], false),
+            Some(&selected)
         );
     }
 
@@ -577,8 +576,8 @@ mod tests {
     fn external_removal_selects_an_available_entry() {
         let entries = vec![entry("remaining")];
         assert_eq!(
-            selection_after_external_scan(Some(entry("removed")), &entries, &[0], false),
-            Some(entry("remaining"))
+            selection_after_external_scan(Some(&entry("removed")), &entries, &[0], false),
+            Some(&entries[0])
         );
     }
 
@@ -587,8 +586,8 @@ mod tests {
         let selected = entry("removed");
         let entries = vec![entry("remaining")];
         assert_eq!(
-            selection_after_external_scan(Some(selected.clone()), &entries, &[0], true),
-            Some(selected)
+            selection_after_external_scan(Some(&selected), &entries, &[0], true),
+            Some(&selected)
         );
     }
 }
