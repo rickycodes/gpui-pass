@@ -1,4 +1,5 @@
 //! Bounded concurrent draining for small metadata subprocesses.
+use crate::Cancellation;
 use std::{
     io,
     process::{Child, Output},
@@ -15,31 +16,21 @@ impl Drop for ChildGuard {
     }
 }
 
-#[cfg(unix)]
 pub fn collect(child: Child, timeout: Duration) -> io::Result<Output> {
-    collect_with_limit(child, timeout, OUTPUT_LIMIT)
+    collect_with_limit(child, Some(timeout), OUTPUT_LIMIT, None)
 }
 
 /// Collect output with the default bound, waiting indefinitely for an interactive child.
-#[cfg(unix)]
 pub fn collect_without_timeout(child: Child) -> io::Result<Output> {
-    collect_inner(child, None, OUTPUT_LIMIT)
+    collect_with_limit(child, None, OUTPUT_LIMIT, None)
 }
 
 #[cfg(unix)]
 pub fn collect_with_limit(
     child: Child,
-    timeout: Duration,
-    output_limit: usize,
-) -> io::Result<Output> {
-    collect_inner(child, Some(timeout), output_limit)
-}
-
-#[cfg(unix)]
-fn collect_inner(
-    child: Child,
     timeout: Option<Duration>,
     output_limit: usize,
+    cancel: Option<&Cancellation>,
 ) -> io::Result<Output> {
     use rustix::fs::{OFlags, fcntl_setfl};
     use std::io::Read;
@@ -62,6 +53,9 @@ fn collect_inner(
     let mut out_done = false;
     let mut err_done = false;
     loop {
+        if cancel.is_some_and(Cancellation::is_cancelled) {
+            return Err(io::ErrorKind::Interrupted.into());
+        }
         if timeout.is_some_and(|timeout| started.elapsed() >= timeout) {
             return Err(io::ErrorKind::TimedOut.into());
         }
@@ -108,17 +102,12 @@ fn collect_inner(
 }
 
 #[cfg(not(unix))]
-pub fn collect(child: Child, timeout: Duration) -> io::Result<Output> {
-    collect_with_limit(child, timeout, OUTPUT_LIMIT)
-}
-
-#[cfg(not(unix))]
-pub fn collect_without_timeout(child: Child) -> io::Result<Output> {
-    let _guard = ChildGuard(child);
-    Err(io::ErrorKind::Unsupported.into())
-}
-#[cfg(not(unix))]
-pub fn collect_with_limit(child: Child, _: Duration, _: usize) -> io::Result<Output> {
+pub fn collect_with_limit(
+    child: Child,
+    _: Option<Duration>,
+    _: usize,
+    _: Option<&Cancellation>,
+) -> io::Result<Output> {
     let _guard = ChildGuard(child);
     Err(io::ErrorKind::Unsupported.into())
 }
@@ -135,6 +124,22 @@ mod tests {
             .spawn()
             .unwrap()
     }
+
+    #[test]
+    fn cancellation_interrupts_a_running_child() {
+        let child = child("import time; time.sleep(30)");
+        let cancel = Cancellation::default();
+        cancel.cancel();
+        let error = collect_with_limit(
+            child,
+            Some(Duration::from_secs(1)),
+            OUTPUT_LIMIT,
+            Some(&cancel),
+        )
+        .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::Interrupted);
+    }
+
     #[test]
     fn drains_both_pipes_before_exit() {
         let output = collect(child("import sys; sys.stderr.write('e'*60000); sys.stderr.flush(); sys.stdout.write('o'*60000)"), Duration::from_secs(3)).unwrap();

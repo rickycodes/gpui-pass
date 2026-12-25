@@ -1,5 +1,5 @@
 use super::*;
-use crate::app_state::OnboardingState;
+use crate::app_state::{OnboardingState, RecipientDiscovery};
 use std::path::Path;
 
 fn initialize_store(
@@ -46,40 +46,42 @@ impl PassApp {
             }
         } else {
             let executable = self.state.gpg.clone();
-            let (sender, receiver) = mpsc::sync_channel(1);
-            std::thread::spawn(move || {
-                let choices = recipient_suggestion::discover_recipients(&executable);
-                let _ = sender.send(choices);
+            let cancellation = Cancellation::default();
+            let cancel = cancellation.clone();
+            let scan = cx.background_spawn(async move {
+                recipient_suggestion::discover_recipients(&executable, &cancel)
             });
-            onboarding.recipient_pending = Some(receiver);
+            let task = cx.spawn(async move |entity, cx| {
+                let choices = scan.fallible().await.unwrap_or_default();
+                let _ = entity.update(cx, |app, cx| app.apply_recipient_choices(choices, cx));
+            });
+            onboarding.recipient_pending = Some(RecipientDiscovery {
+                cancellation,
+                _task: task,
+            });
         }
         self.state.onboarding = Some(onboarding);
         self.clear_message();
         cx.notify();
     }
 
-    pub(super) fn poll_onboarding_recipient(&mut self, cx: &mut Context<Self>) {
-        let Some((choices, pending, edited)) =
-            self.state.onboarding.as_mut().and_then(|onboarding| {
-                let choices = onboarding.recipient_pending.as_ref()?.try_recv().ok()?;
-                onboarding.recipient_pending = None;
-                Some((
-                    choices,
-                    onboarding.pending.is_some(),
-                    onboarding.recipient_edited,
-                ))
-            })
-        else {
+    fn apply_recipient_choices(
+        &mut self,
+        choices: Vec<recipient_suggestion::RecipientChoice>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(onboarding) = self.state.onboarding.as_mut() else {
             return;
         };
-        if pending || choices.is_empty() {
+        onboarding.recipient_pending = None;
+        if choices.is_empty() {
             return;
         }
         if let Some(email) = recipient_suggestion::single_email_suggestion(&choices) {
-            if !edited {
+            if !onboarding.recipient_edited {
                 self.replace_custom_entry_name(None, email, cx);
             }
-        } else if let Some(onboarding) = self.state.onboarding.as_mut() {
+        } else {
             onboarding.recipient_choices = choices;
             cx.notify();
         }
@@ -200,6 +202,61 @@ mod tests {
         env!("CARGO_MANIFEST_DIR"),
         "/tests/fixtures/onboarding-gpg.sh"
     );
+
+    #[gpui::test]
+    fn discovery_respects_edits_and_setup_restarts(cx: &mut gpui::TestAppContext) {
+        let options = Options {
+            store: None,
+            gpg: FAKE_GPG.into(),
+            demo: false,
+            loading_demo: false,
+            onboarding_demo: true,
+        };
+        let window = cx.add_window(|window, cx| PassApp::new(options, window, cx));
+        let root = tempfile::tempdir().unwrap();
+        for input in [None, Some("manual@example.com")] {
+            window
+                .update(cx, |app, _, cx| {
+                    app.state.onboarding_demo = false;
+                    app.open_onboarding(root.path().into(), false, cx);
+                    if let Some(text) = input {
+                        app.replace_custom_entry_name(None, text, cx);
+                    }
+                })
+                .unwrap();
+            cx.run_until_parked();
+            window
+                .update(cx, |app, _, _| {
+                    assert_eq!(
+                        app.state.custom_entry_name,
+                        input.unwrap_or("alice@example.com")
+                    );
+                    let setup = app.state.onboarding.as_ref().unwrap();
+                    assert!(setup.recipient_pending.is_none());
+                })
+                .unwrap();
+        }
+        window
+            .update(cx, |app, _, cx| {
+                app.open_onboarding(root.path().into(), false, cx);
+                let setup = app.state.onboarding.as_ref().unwrap();
+                let cancel = setup
+                    .recipient_pending
+                    .as_ref()
+                    .unwrap()
+                    .cancellation
+                    .clone();
+                app.open_onboarding(root.path().into(), true, cx);
+                assert!(cancel.is_cancelled());
+            })
+            .unwrap();
+        cx.run_until_parked();
+        window
+            .update(cx, |app, _, _| {
+                assert_eq!(app.state.custom_entry_name, constants::DEMO_RECIPIENT);
+            })
+            .unwrap();
+    }
 
     #[test]
     fn signed_initialization_writes_policy_and_preserves_non_empty_targets() {

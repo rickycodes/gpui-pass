@@ -15,6 +15,8 @@ The latest published release is [v1.2.0](https://github.com/rickycodes/gpui-pass
 - Store loading now updates the entry list as soon as the scan finishes.
   Switching stores discards the previous scan’s results.
 - The loading spinner runs at up to 30 FPS to reduce rendering work.
+- Setup shows GPG recipient suggestions as soon as they’re ready without
+  overwriting typed recipients. Leaving setup stops the key lookup.
 
 ## v1.2.0 (released)
 
@@ -127,8 +129,6 @@ Remaining hardware validation:
 
 ### GPUI 0.3 cleanup
 
-- Deliver onboarding recipient discovery results without polling. Discard results
-  when setup closes or restarts. Keep explicit GnuPG subprocess cancellation.
 - Reduce idle wakeups on Linux. Separate hardware checks and expiry deadlines
   from store watcher events. Preserve debounce, retries, recovery scans,
   selection, edit conflicts and prompt card removal detection.

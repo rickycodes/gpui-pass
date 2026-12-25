@@ -7,7 +7,6 @@ impl PassApp {
             return;
         }
         self.poll_onboarding(cx);
-        self.poll_onboarding_recipient(cx);
         if self
             .state
             .device_verification

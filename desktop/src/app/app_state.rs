@@ -20,8 +20,7 @@ pub(super) struct OnboardingState {
     pub(super) path: PathBuf,
     pub(super) preview: bool,
     pub(super) pending: Option<Receiver<OnboardingResult>>,
-    pub(super) recipient_pending:
-        Option<Receiver<Vec<crate::recipient_suggestion::RecipientChoice>>>,
+    pub(super) recipient_pending: Option<RecipientDiscovery>,
     pub(super) recipient_choices: Vec<crate::recipient_suggestion::RecipientChoice>,
     pub(super) recipient_picker_open: bool,
     pub(super) recipient_picker_bounds: Option<Bounds<gpui::Pixels>>,
@@ -35,6 +34,18 @@ impl OnboardingState {
             preview,
             ..Self::default()
         }
+    }
+}
+
+pub(super) struct RecipientDiscovery {
+    pub(super) cancellation: Cancellation,
+    pub(super) _task: gpui::Task<()>,
+}
+
+impl Drop for RecipientDiscovery {
+    fn drop(&mut self) {
+        // Dropping the GPUI task alone cannot interrupt a running GPG process.
+        self.cancellation.cancel();
     }
 }
 

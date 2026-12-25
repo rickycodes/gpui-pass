@@ -1,4 +1,4 @@
-use crate::i18n;
+use crate::{Cancellation, i18n};
 use fluent_bundle::FluentArgs;
 use std::{
     collections::BTreeMap,
@@ -23,9 +23,13 @@ struct SecretKey {
     user_ids: Vec<String>,
 }
 
-pub(crate) fn discover_recipients(executable: &Path) -> Vec<RecipientChoice> {
+pub(crate) fn discover_recipients(
+    executable: &Path,
+    cancel: &Cancellation,
+) -> Vec<RecipientChoice> {
     discover_recipients_with_limits(
         executable,
+        cancel,
         RECIPIENT_DISCOVERY_TIMEOUT,
         RECIPIENT_DISCOVERY_OUTPUT_LIMIT,
     )
@@ -33,9 +37,13 @@ pub(crate) fn discover_recipients(executable: &Path) -> Vec<RecipientChoice> {
 
 fn discover_recipients_with_limits(
     executable: &Path,
+    cancel: &Cancellation,
     timeout: Duration,
     output_limit: usize,
 ) -> Vec<RecipientChoice> {
+    if cancel.is_cancelled() {
+        return Vec::new();
+    }
     let Ok(child) = Command::new(executable)
         .args([
             "--no-options",
@@ -51,7 +59,9 @@ fn discover_recipients_with_limits(
     else {
         return Vec::new();
     };
-    let Ok(output) = crate::process_output::collect_with_limit(child, timeout, output_limit) else {
+    let Ok(output) =
+        crate::process_output::collect_with_limit(child, Some(timeout), output_limit, Some(cancel))
+    else {
         return Vec::new();
     };
     if !output.status.success() {
@@ -339,6 +349,7 @@ mod tests {
         let worker = std::thread::spawn(move || {
             let choices = discover_recipients_with_limits(
                 &hung,
+                &Cancellation::default(),
                 Duration::from_millis(100),
                 RECIPIENT_DISCOVERY_OUTPUT_LIMIT,
             );
@@ -354,6 +365,7 @@ mod tests {
         assert!(
             discover_recipients_with_limits(
                 &noisy,
+                &Cancellation::default(),
                 RECIPIENT_DISCOVERY_TIMEOUT,
                 RECIPIENT_DISCOVERY_OUTPUT_LIMIT,
             )
