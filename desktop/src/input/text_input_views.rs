@@ -19,6 +19,11 @@ impl PassApp {
         let focused = self.state.composer_content_focus.is_focused(window);
         div()
             .id("entry-editor-field")
+            // The editor can hold a complete decrypted entry. Never expose its value.
+            .role(gpui::Role::PasswordInput)
+            .when(window.is_a11y_active(), |field| {
+                field.aria_label(i18n::text("custom-entry-contents"))
+            })
             .track_focus(&self.state.composer_content_focus)
             .rounded(px(self.state.theme.radii.field))
             .w_full()
@@ -95,27 +100,38 @@ impl PassApp {
         let state = &self.state;
         let theme = &state.theme;
         let search = matches!(field, SingleLine::Search);
-        let (id, placeholder, focus, value, selection) = match field {
+        let (id, label, placeholder, focus, value, selection) = match field {
             SingleLine::Search => (
                 "search-field",
+                "search-entries",
                 "search-entries",
                 &state.search_focus,
                 &state.query,
                 &state.selection,
             ),
             SingleLine::EntryName => {
-                let (id, placeholder) = if state.onboarding.is_some() {
+                let (id, label, placeholder) = if state.onboarding.is_some() {
                     (
                         "onboarding-recipient-field",
+                        "gpg-recipients",
                         "onboarding-recipient-placeholder",
                     )
                 } else if state.move_dialog.is_some() {
-                    ("custom-entry-name-field", "move-entry-path-placeholder")
+                    (
+                        "custom-entry-name-field",
+                        "move-entry-destination-path",
+                        "move-entry-path-placeholder",
+                    )
                 } else {
-                    ("custom-entry-name-field", "composer-entry-name-placeholder")
+                    (
+                        "custom-entry-name-field",
+                        "entry-name",
+                        "composer-entry-name-placeholder",
+                    )
                 };
                 (
                     id,
+                    label,
                     placeholder,
                     &state.custom_entry_name_focus,
                     &state.custom_entry_name,
@@ -147,6 +163,16 @@ impl PassApp {
         let caret = (focused && start == end).then_some(rgb(theme.colors.accent));
         div()
             .id(id)
+            .role(if search {
+                gpui::Role::SearchInput
+            } else {
+                gpui::Role::TextInput
+            })
+            .when(window.is_a11y_active(), |field| {
+                field
+                    .aria_label(i18n::text(label))
+                    .aria_value(value.clone())
+            })
             .debug_selector(move || id.to_owned())
             .track_focus(&focus)
             .rounded(px(theme.radii.field))

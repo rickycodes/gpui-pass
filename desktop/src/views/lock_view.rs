@@ -15,24 +15,28 @@ impl PassApp {
             _ if self.state.demo => (i18n::text("unlock-demo"), theme.colors.muted),
             _ => (i18n::text("unlock-help"), theme.colors.muted),
         };
+        let title = SharedString::from(i18n::text("store-locked"));
         let content = div()
             .flex()
             .flex_col()
             .items_center()
             .gap(px(16.))
             .max_w(px(420.))
-            .child(theme.page_title(i18n::text("store-locked")))
+            .child(theme.page_title(title.clone()))
             .child(
-                div()
-                    .w_full()
-                    .min_h(px(44.))
-                    .flex()
-                    .flex_col()
-                    .justify_center()
-                    .line_height(px(22.))
-                    .text_center()
-                    .text_color(rgb(color))
-                    .child(message),
+                status_text(
+                    "lock-status",
+                    message,
+                    unavailable || matches!(lock.state, LockState::Failed(_)),
+                )
+                .w_full()
+                .min_h(px(44.))
+                .flex()
+                .flex_col()
+                .justify_center()
+                .line_height(px(22.))
+                .text_center()
+                .text_color(rgb(color)),
             )
             .when(!unavailable, |view| {
                 let label = if lock.checking() { "cancel" } else { "unlock" };
@@ -55,7 +59,12 @@ impl PassApp {
             .flex_col()
             .flex_1()
             .child(self.titlebar("locked-titlebar", None, cx))
-            .child(centered_screen("lock-screen").child(content))
+            .child(
+                centered_screen("lock-screen")
+                    .role(gpui::Role::Dialog)
+                    .aria_label(title)
+                    .child(content),
+            )
             .into_any_element()
     }
 }

@@ -20,17 +20,20 @@ impl PassApp {
                 .items_start()
                 .justify_center()
                 .child(
-                    div()
-                        .w_full()
-                        .rounded(px(self.state.theme.radii.field))
-                        .border_1()
-                        .border_color(rgb(self.state.theme.colors.accent))
-                        .bg(rgb(self.state.theme.colors.accent_surface))
-                        .p(px(self.state.theme.spacing.field_padding))
-                        .text_size(px(13.))
-                        .line_height(px(18.))
-                        .text_color(rgb(self.state.theme.colors.ink))
-                        .child(composer_mode::PASS_DEFAULT_HINT.clone()),
+                    status_text(
+                        "pass-default-hint",
+                        composer_mode::PASS_DEFAULT_HINT.clone(),
+                        false,
+                    )
+                    .w_full()
+                    .rounded(px(self.state.theme.radii.field))
+                    .border_1()
+                    .border_color(rgb(self.state.theme.colors.accent))
+                    .bg(rgb(self.state.theme.colors.accent_surface))
+                    .p(px(self.state.theme.spacing.field_padding))
+                    .text_size(px(13.))
+                    .line_height(px(18.))
+                    .text_color(rgb(self.state.theme.colors.ink)),
                 )
                 .into_any_element()
         } else {
@@ -44,7 +47,7 @@ impl PassApp {
         }
     }
 
-    pub(super) fn composer_mode_buttons(&self, cx: &mut Context<Self>) -> Div {
+    pub(super) fn composer_mode_buttons(&self, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
         let modes = [
             (
                 ComposerMode::PassDefault,
@@ -59,24 +62,48 @@ impl PassApp {
             ),
         ];
         let buttons = modes.into_iter().map(|(mode, id, label)| {
+            let selected = self.state.composer_mode == mode;
             self.state
                 .theme
-                .button(id, i18n::text(label), self.state.composer_mode == mode)
+                .button(id, i18n::text(label), selected)
+                .role(gpui::Role::RadioButton)
+                .aria_toggled(selected.into())
                 .on_click(cx.listener(move |app, _, _, cx| app.select_composer_mode(mode, cx)))
         });
-        div().flex().items_center().gap(px(8.)).children(buttons)
+        div()
+            .id("composer-mode")
+            .role(gpui::Role::RadioGroup)
+            .aria_label(i18n::text("composer-mode"))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .children(buttons)
     }
 
     pub(super) fn composer_memorable_options(&self, cx: &mut Context<Self>) -> Div {
         let options = self.composer_options();
-        let slider_left = ((self.state.generation_words - MIN_MEMORABLE_WORDS) as f32
+        let strength_summary: SharedString = {
+            let mut args = FluentArgs::new();
+            args.set("words", options.words as i64);
+            args.set("bits", format!("{:.0}", options.entropy_bits()));
+            i18n::text_with_args("memorable-strength-summary", &args).into()
+        };
+        let slider_left = ((options.words - MIN_MEMORABLE_WORDS) as f32
             / (MAX_MEMORABLE_WORDS - MIN_MEMORABLE_WORDS) as f32)
             * 360.;
-        let entity = cx.entity().clone();
-        let slider_track = self
+        let entity = cx.entity();
+        let mut slider_track = self
             .state
             .theme
             .control("composer-strength-slider")
+            .role(gpui::Role::Slider)
+            .aria_label(i18n::text("memorable-strength"))
+            .aria_orientation(gpui::Orientation::Horizontal)
+            .aria_min_numeric_value(MIN_MEMORABLE_WORDS as f64)
+            .aria_max_numeric_value(MAX_MEMORABLE_WORDS as f64)
+            .aria_numeric_value_step(1.)
+            .aria_numeric_value(options.words as f64)
+            .aria_value(strength_summary.clone())
             .track_focus(&self.state.keyboard[FocusTarget::Strength])
             .relative()
             .w(px(360.))
@@ -131,6 +158,24 @@ impl PassApp {
                 .absolute()
                 .size_full(),
             );
+        let entity = cx.entity();
+        slider_track =
+            slider_track.on_a11y_action(gpui::AccessibleAction::SetValue, move |data, _, cx| {
+                if let Some(accesskit::ActionData::NumericValue(value)) = data {
+                    entity.update(cx, |app, cx| {
+                        app.set_composer_strength(value.round() as usize, cx)
+                    });
+                }
+            });
+        for (action, delta) in [
+            (gpui::AccessibleAction::Increment, 1),
+            (gpui::AccessibleAction::Decrement, -1),
+        ] {
+            let entity = cx.entity();
+            slider_track = slider_track.on_a11y_action(action, move |_, _, cx| {
+                entity.update(cx, |app, cx| app.adjust_composer_strength(delta, cx));
+            });
+        }
         let slider = div()
             .w(px(360.))
             .flex()
@@ -164,12 +209,7 @@ impl PassApp {
                             .font_family(self.state.theme.mono_font)
                             .text_size(px(11.))
                             .text_color(rgb(self.state.theme.colors.accent))
-                            .child({
-                                let mut args = FluentArgs::new();
-                                args.set("words", options.words as i64);
-                                args.set("bits", format!("{:.0}", options.entropy_bits()));
-                                i18n::text_with_args("memorable-strength-summary", &args)
-                            }),
+                            .child(strength_summary),
                     ),
             )
             .child(
@@ -202,9 +242,13 @@ impl PassApp {
         label: &'static str,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
+        let label = SharedString::from(i18n::text(label));
         self.state
             .theme
             .control(id)
+            .role(gpui::Role::CheckBox)
+            .aria_label(label.clone())
+            .aria_toggled(checked.into())
             .flex()
             .items_center()
             .gap(px(8.))
@@ -240,7 +284,7 @@ impl PassApp {
                     .text_color(rgb(self.state.theme.colors.accent))
                     .child(if checked { "✓" } else { "" }),
             )
-            .child(i18n::text(label))
+            .child(label)
             .into_any_element()
     }
 

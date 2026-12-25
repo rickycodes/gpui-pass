@@ -100,6 +100,8 @@ impl PassApp {
                 self.state
                     .theme
                     .form_scroll("composer-content-scroll")
+                    .role(gpui::Role::Form)
+                    .aria_label(i18n::text("custom-entry-title"))
                     .child(panel),
             )
             .into_any_element()

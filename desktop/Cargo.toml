@@ -9,6 +9,7 @@ publish = false
 [workspace]
 
 [dependencies]
+accesskit = "0.24"
 async-channel = "=2.5.0"
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
@@ -26,6 +27,7 @@ rustix = { version = "=1.1.6", features = ["fs"] }
 
 [dev-dependencies]
 gpui = { version = "=0.3.0", features = ["test-support"] }
+serde_json = "1"
 tempfile = "=3.27.0"
 
 [profile.release]

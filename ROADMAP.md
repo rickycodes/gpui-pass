@@ -22,6 +22,9 @@ The latest published release is [v1.2.0](https://github.com/rickycodes/gpui-pass
   existing lock, reveal, QR and clipboard timeouts.
 - Single-line inputs use the displayed text for cursor placement, mouse
   clicks and IME positioning. Moving the caret no longer shifts the text.
+- Linux screen readers can identify controls, navigate folders, and read
+  confirmations and status changes. The accessibility tree excludes entry
+  contents, generated passwords, and QR payloads.
 
 ## v1.2.0 (released)
 
@@ -131,12 +134,6 @@ Remaining hardware validation:
 
 - Review unused dependencies, enabled features and avoidable allocations.
 - Treat 300 lines as a guideline. Keep small tests beside the implementation and group larger suites by behavior.
-
-### GPUI 0.3 cleanup
-
-- Add AccessKit roles, labels and state announcements for controls, folders,
-  confirmations and status messages. Keep decrypted text, generated secrets
-  and QR payloads out of the accessibility tree.
 
 ### YubiKey setup and store migration
 

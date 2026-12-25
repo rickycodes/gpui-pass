@@ -126,6 +126,8 @@ To lock automatically after five minutes without input, launch with `GPUI_PASS_L
 
 Drag the title bar to move the window or double-click it to toggle fullscreen.
 
+On Linux, screen readers can use AT-SPI to read controls, folder states, and status messages. Entry names, search text, paths, and recipient details are accessible. Decrypted contents and generated passwords stay out of the accessibility tree, even when revealed or displayed as a QR code.
+
 </details>
 
 <details>

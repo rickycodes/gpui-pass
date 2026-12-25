@@ -1,17 +1,14 @@
 use super::*;
 
 impl PassApp {
-    pub(super) fn entry_row(
-        &self,
-        index: usize,
-        depth: usize,
-        cx: &mut Context<Self>,
-    ) -> gpui::AnyElement {
+    fn entry_row(&self, index: usize, depth: usize, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
         let entry = &self.state.entries[index];
         let active = self.state.session.selected() == Some(entry);
         let matches = entry.match_ranges(&self.state.search_terms);
         div()
             .id(("entry", index))
+            .aria_level(depth + 1)
+            .aria_selected(active)
             .w_full()
             .flex()
             .flex_col()
@@ -64,35 +61,26 @@ impl PassApp {
                         self.search_label(entry.folder(), 0, &matches)
                     }),
             )
-            .into_any_element()
     }
 
-    pub(super) fn folder_row(
+    fn folder_row(
         &self,
         path: &str,
         depth: usize,
         first_entry: &Entry,
         count: usize,
+        focused: bool,
         cx: &mut Context<Self>,
-    ) -> gpui::AnyElement {
+    ) -> gpui::Stateful<Div> {
         let expanded = self.state.folder_expanded(path);
-        let focused = self
-            .state
-            .sidebar_rows
-            .get(self.state.sidebar_cursor)
-            .is_some_and(
-                |row| matches!(row, SidebarRow::Folder { path: row_path, .. } if row_path == path),
-            );
-        let folder_path = path.to_owned();
-        let folder_id = folder_path
-            .bytes()
-            .fold(14_695_981_039_346_656_037_u64, |hash, byte| {
-                (hash ^ u64::from(byte)).wrapping_mul(1_099_511_628_211_u64)
-            });
+        let folder_path = SharedString::from(path.to_owned());
         let label = path.rsplit('/').next().unwrap_or(path);
         let matches = first_entry.match_ranges(&self.state.search_terms);
         div()
-            .id(("folder", folder_id))
+            .id(folder_path.clone())
+            .aria_label(folder_path.clone())
+            .aria_level(depth + 1)
+            .aria_expanded(expanded)
             .w_full()
             .h(px(76.))
             .px(px(22.))
@@ -135,28 +123,56 @@ impl PassApp {
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(format!("{count:02}")),
             )
-            .into_any_element()
     }
 
-    pub(super) fn sidebar_row(&self, row: &SidebarRow, cx: &mut Context<Self>) -> gpui::AnyElement {
-        match row {
+    fn sidebar_row(
+        &self,
+        position: usize,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let focused = position == self.state.sidebar_cursor;
+        let row = match &self.state.sidebar_rows[position] {
             SidebarRow::Folder {
                 path,
                 first_entry,
                 depth,
                 count,
-            } => self.folder_row(path, *depth, &self.state.entries[*first_entry], *count, cx),
-            SidebarRow::Entry { index, depth } => self.entry_row(*index, *depth, cx),
-        }
+            } => self
+                .folder_row(
+                    path,
+                    *depth,
+                    &self.state.entries[*first_entry],
+                    *count,
+                    focused,
+                    cx,
+                )
+                .when(window.is_a11y_active(), |row| {
+                    // AccessKit's Linux adapter does not export the expanded state yet.
+                    row.aria_description(i18n::text(if self.state.folder_expanded(path) {
+                        "folder-expanded"
+                    } else {
+                        "folder-collapsed"
+                    }))
+                }),
+            SidebarRow::Entry { index, depth } => self
+                .entry_row(*index, *depth, cx)
+                .when(window.is_a11y_active(), |row| {
+                    row.aria_label(self.state.entries[*index].name().to_owned())
+                }),
+        };
+        row.role(gpui::Role::TreeItem)
+            .when(focused, |row| row.aria_active_descendant())
+            .into_any_element()
     }
 
     fn entry_list(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
         let list = uniform_list(
             "entries",
             self.state.sidebar_rows.len(),
-            cx.processor(|app, range: Range<usize>, _, cx| {
+            cx.processor(|app, range: Range<usize>, window, cx| {
                 range
-                    .map(|i| app.sidebar_row(&app.state.sidebar_rows[i], cx))
+                    .map(|i| app.sidebar_row(i, window, cx))
                     .collect::<Vec<_>>()
             }),
         )
@@ -173,6 +189,8 @@ impl PassApp {
     }
 
     pub(super) fn sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let entries = SharedString::from(i18n::text("your-entries"));
+        let open_store = SharedString::from(i18n::text("open-another-store"));
         div()
             .w(px(302.))
             .flex_shrink_0()
@@ -190,7 +208,7 @@ impl PassApp {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(self.state.theme.label(i18n::text("your-entries")))
+                    .child(self.state.theme.label(entries.clone()))
                     .child(
                         div()
                             .font_family(self.state.theme.mono_font)
@@ -208,6 +226,8 @@ impl PassApp {
             .child(
                 div()
                     .id("entry-list")
+                    .role(gpui::Role::Tree)
+                    .aria_label(entries)
                     .flex_1()
                     .min_h_0()
                     .overflow_hidden()
@@ -218,18 +238,23 @@ impl PassApp {
                             .child(self.entry_list(window, cx))
                     })
                     .when(self.state.filtered.is_empty(), |view| {
+                        let message =
+                            SharedString::from(i18n::text(if self.state.load.is_some() {
+                                "reading-entry-names"
+                            } else if self.state.query.is_empty() {
+                                "no-entries-to-show"
+                            } else {
+                                "no-matching-entries"
+                            }));
                         view.child(
                             div()
+                                .id("entry-list-status")
+                                .role(gpui::Role::Status)
+                                .aria_label(message.clone())
                                 .p(px(24.))
                                 .text_size(px(13.))
                                 .text_color(rgb(self.state.theme.colors.muted))
-                                .child(if self.state.load.is_some() {
-                                    i18n::text("reading-entry-names")
-                                } else if self.state.query.is_empty() {
-                                    i18n::text("no-entries-to-show")
-                                } else {
-                                    i18n::text("no-matching-entries")
-                                }),
+                                .child(message),
                         )
                     }),
             )
@@ -258,12 +283,14 @@ impl PassApp {
                         self.state
                             .theme
                             .control("open-store")
+                            .role(gpui::Role::Button)
+                            .aria_label(open_store.clone())
                             .mt(px(8.))
                             .text_size(px(12.))
                             .text_color(rgb(self.state.theme.colors.accent))
                             .cursor_pointer()
                             .on_click(cx.listener(|app, _, window, cx| app.open_store(window, cx)))
-                            .child(i18n::text("open-another-store")),
+                            .child(open_store),
                     ),
             )
             .into_any_element()

@@ -15,8 +15,14 @@ fn card_event_title(event: CardEvent) -> &'static str {
     }
 }
 
-fn info_row(theme: &Theme, key: &'static str, detail: String) -> Div {
+fn info_row(theme: &Theme, key: &'static str, detail: String) -> gpui::Stateful<Div> {
+    let label = SharedString::from(i18n::text(key));
+    let detail = SharedString::from(detail);
     div()
+        .id(key)
+        .role(gpui::Role::Group)
+        .aria_label(label.clone())
+        .aria_description(detail.clone())
         .flex()
         .items_start()
         .gap(px(18.))
@@ -29,7 +35,7 @@ fn info_row(theme: &Theme, key: &'static str, detail: String) -> Div {
                 .flex_shrink_0()
                 .text_size(px(12.))
                 .font_weight(FontWeight::MEDIUM)
-                .child(i18n::text(key)),
+                .child(label),
         )
         .child(
             div()
@@ -56,6 +62,8 @@ impl PassApp {
         let card = &self.state.card_status;
         let mut page = div()
             .id("yubikey-status-page")
+            .role(gpui::Role::Region)
+            .aria_label(i18n::text("smartcard-status"))
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
@@ -83,11 +91,10 @@ impl PassApp {
                 ("smartcard-no-additional-details", theme.colors.muted)
             };
             page = page.child(
-                div()
+                status_text("card-details-status", i18n::text(key), delayed)
                     .max_w(px(CARD_WIDTH))
                     .text_size(px(12.))
-                    .text_color(rgb(color))
-                    .child(i18n::text(key)),
+                    .text_color(rgb(color)),
             );
         }
         if let Some(record) = card.history.front() {
@@ -101,11 +108,14 @@ impl PassApp {
                 i18n::text(card_operation_label(record.operation)),
             );
             page = page.child(
-                div()
-                    .max_w(px(CARD_WIDTH))
-                    .text_size(px(11.))
-                    .text_color(rgb(theme.colors.muted))
-                    .child(i18n::text_with_args("smartcard-recent-activity", &args)),
+                status_text(
+                    "card-activity",
+                    i18n::text_with_args("smartcard-recent-activity", &args),
+                    false,
+                )
+                .max_w(px(CARD_WIDTH))
+                .text_size(px(11.))
+                .text_color(rgb(theme.colors.muted)),
             );
         }
         page.into_any_element()

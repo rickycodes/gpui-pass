@@ -144,8 +144,13 @@ impl PassApp {
                 false,
             )
             .on_click(cx.listener(|app, _, _, cx| app.discard_conflicted_edit(cx)));
+        let title = SharedString::from(i18n::text("edit-conflict-title"));
+        let help = SharedString::from(i18n::text("edit-conflict-help"));
         div()
             .id("edit-conflict")
+            .role(gpui::Role::AlertDialog)
+            .aria_label(title.clone())
+            .aria_description(help.clone())
             .w_full()
             .rounded(px(theme.radii.panel))
             .border_1()
@@ -156,13 +161,12 @@ impl PassApp {
             .flex_col()
             .gap(px(12.))
             .child(
-                div()
+                status_text("edit-conflict-title", title, true)
                     .text_size(px(15.))
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(rgb(theme.colors.ink))
-                    .child(i18n::text("edit-conflict-title")),
+                    .text_color(rgb(theme.colors.ink)),
             )
-            .child(theme.help_text(i18n::text("edit-conflict-help")))
+            .child(theme.help_text(help))
             .child(
                 div()
                     .flex()

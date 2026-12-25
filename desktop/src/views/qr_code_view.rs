@@ -20,11 +20,12 @@ impl PassApp {
         let Some(name) = name else {
             return div().into_any_element();
         };
-        let title = if name.is_empty() {
+        let title = SharedString::from(if name.is_empty() {
             i18n::text("qr-code-generated-password")
         } else {
             entry_title(name)
-        };
+        });
+        let warning = SharedString::from(i18n::text("qr-code-warning"));
         let mut countdown = None;
         let code_view = match display.map(|d| (&d.image, d.seconds)) {
             Some((Ok(code), seconds)) => {
@@ -41,21 +42,20 @@ impl PassApp {
                 );
                 qr_code_canvas(code)
             }
-            Some((Err(QrCodeError::PayloadTooLarge), _)) => div()
-                .id("qr-code-too-large")
-                .debug_selector(|| "qr-code-too-large".to_owned())
-                .size(px(QR_CODE_SIZE))
-                .flex()
-                .items_center()
-                .justify_center()
-                .p(px(24.))
-                .text_size(px(13.))
-                .line_height(px(20.))
-                .text_color(rgb(self.state.theme.colors.danger))
-                .child(i18n::text("qr-code-too-large"))
-                .into_any_element(),
-            None => div()
-                .id("qr-code-preparing")
+            Some((Err(QrCodeError::PayloadTooLarge), _)) => {
+                status_text("qr-code-too-large", i18n::text("qr-code-too-large"), true)
+                    .debug_selector(|| "qr-code-too-large".to_owned())
+                    .size(px(QR_CODE_SIZE))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .p(px(24.))
+                    .text_size(px(13.))
+                    .line_height(px(20.))
+                    .text_color(rgb(self.state.theme.colors.danger))
+                    .into_any_element()
+            }
+            None => announcement("qr-code-preparing", i18n::text("qr-code-preparing"), false)
                 .debug_selector(|| "qr-code-preparing".to_owned())
                 .size(px(QR_CODE_SIZE))
                 .flex()
@@ -71,6 +71,9 @@ impl PassApp {
         };
 
         centered_screen("qr-code-screen")
+            .role(gpui::Role::Dialog)
+            .aria_label(title.clone())
+            .aria_description(warning.clone())
             .child(
                 self.state
                     .theme
@@ -85,12 +88,7 @@ impl PassApp {
                     .items_center()
                     .gap(px(16.))
                     .child(self.state.theme.panel_title(title))
-                    .child(
-                        self.state
-                            .theme
-                            .help_text(i18n::text("qr-code-warning"))
-                            .w_full(),
-                    )
+                    .child(self.state.theme.help_text(warning).w_full())
                     .children(countdown)
                     .child(code_view)
                     .child(
@@ -116,6 +114,8 @@ fn qr_code_canvas(code: &QrCodeImage) -> gpui::AnyElement {
     let modules = Arc::clone(&code.modules);
     div()
         .id("qr-code-image")
+        .role(gpui::Role::Image)
+        .aria_label(i18n::text("qr-code-image"))
         .debug_selector(|| "qr-code-image".to_owned())
         .size(px(QR_CODE_SIZE))
         .bg(rgb(0x00ff_ffff))

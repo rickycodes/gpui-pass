@@ -46,6 +46,9 @@ impl Render for PassApp {
         )
         .child(
             div()
+                .id("pass-app")
+                .role(gpui::Role::Application)
+                .aria_label("gpui-pass")
                 .size_full()
                 .flex()
                 .flex_col()

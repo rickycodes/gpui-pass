@@ -261,12 +261,7 @@ impl PassApp {
 
     pub(super) fn horizontal_key(&mut self, delta: isize, window: &Window, cx: &mut Context<Self>) {
         if self.state.keyboard[FocusTarget::Strength].is_focused(window) {
-            self.state.generation_words = self
-                .state
-                .generation_words
-                .saturating_add_signed(delta)
-                .clamp(MIN_MEMORABLE_WORDS, MAX_MEMORABLE_WORDS);
-            cx.notify();
+            self.adjust_composer_strength(delta, cx);
         } else if (self.browsing(window)
             || self.state.custom_entry_name_focus.is_focused(window)
             || self.state.composer_content_focus.is_focused(window))

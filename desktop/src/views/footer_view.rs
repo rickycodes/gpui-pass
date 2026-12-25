@@ -57,7 +57,11 @@ impl PassApp {
                         .child({
                             let mut args = FluentArgs::new();
                             args.set("entry", entry_name.as_str());
-                            i18n::text_with_args("copied-entry", &args)
+                            status_text(
+                                "copied-entry",
+                                i18n::text_with_args("copied-entry", &args),
+                                false,
+                            )
                         })
                         .child(div().text_color(rgb(self.state.theme.colors.muted)).child({
                             let mut args = FluentArgs::new();
@@ -202,12 +206,11 @@ pub(super) fn notification_bar(
         .border_color(rgb(border))
         .bg(rgb(background))
         .child(
-            div()
+            status_text("notification", message, is_error)
                 .flex_1()
                 .min_w_0()
                 .text_size(px(13.))
                 .line_height(px(18.))
-                .text_color(rgb(text))
-                .child(message.into()),
+                .text_color(rgb(text)),
         )
 }

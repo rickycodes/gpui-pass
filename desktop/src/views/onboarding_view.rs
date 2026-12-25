@@ -32,6 +32,7 @@ impl PassApp {
             .state
             .theme
             .button("onboarding-recipient-picker", recipient_picker_label, false)
+            .aria_expanded(choices_open)
             .w(picker_width)
             .on_click(cx.listener(|app, _, _, cx| {
                 if let Some(onboarding) = app.state.onboarding.as_mut() {
@@ -77,6 +78,8 @@ impl PassApp {
                     .clone();
                 let mut recipient_choices = div()
                     .id("onboarding-recipient-choices")
+                    .role(gpui::Role::Menu)
+                    .aria_label(i18n::text("gpg-recipients"))
                     .w(bounds.size.width)
                     .occlude()
                     .on_mouse_down_out(cx.listener(
@@ -100,8 +103,8 @@ impl PassApp {
                     .border_color(rgb(self.state.theme.colors.border))
                     .bg(rgb(self.state.theme.colors.surface));
                 for (index, choice) in onboarding.recipient_choices.iter().enumerate() {
-                    let label = choice.label.clone();
-                    let fingerprint = choice.fingerprint.clone();
+                    let label = SharedString::from(choice.label.clone());
+                    let fingerprint = SharedString::from(choice.fingerprint.clone());
                     let hover_color = self.state.theme.colors.hover;
                     let surface_color = self.state.theme.colors.surface;
                     let border_color = self.state.theme.colors.border;
@@ -109,6 +112,11 @@ impl PassApp {
                     let mono_font = self.state.theme.mono_font;
                     let row = div()
                         .id(("onboarding-recipient-choice", index))
+                        .role(gpui::Role::MenuItem)
+                        .aria_label(label.clone())
+                        .aria_description(fingerprint.clone())
+                        .aria_position_in_set(index)
+                        .aria_size_of_set(choice_count)
                         .tab_index(0)
                         .focus_visible(|style| self.state.theme.list_focus(style))
                         .w_full()
@@ -144,6 +152,7 @@ impl PassApp {
                         cx,
                     ))
             });
+        let mode = SharedString::from(i18n::text(if preview { "dry-run" } else { "local-only" }));
         let panel = self
             .state
             .theme
@@ -159,11 +168,7 @@ impl PassApp {
                             .theme
                             .panel_title(i18n::text("setup-store-title")),
                     )
-                    .child(self.state.theme.status_badge(if preview {
-                        i18n::text("dry-run")
-                    } else {
-                        i18n::text("local-only")
-                    })),
+                    .child(self.state.theme.status_badge(mode.clone())),
             )
             .child(
                 div()
@@ -192,17 +197,20 @@ impl PassApp {
                     ),
             )
             .child(
-                div()
-                    .w_full()
-                    .p(px(self.state.theme.spacing.field_padding))
-                    .rounded(px(self.state.theme.radii.field))
-                    .border_1()
-                    .border_color(rgb(self.state.theme.colors.border))
-                    .bg(rgb(self.state.theme.colors.background))
-                    .font_family(self.state.theme.mono_font)
-                    .text_size(px(12.))
-                    .text_color(rgb(self.state.theme.colors.ink))
-                    .child(onboarding.path.display().to_string()),
+                status_text(
+                    "store-location",
+                    onboarding.path.display().to_string(),
+                    false,
+                )
+                .w_full()
+                .p(px(self.state.theme.spacing.field_padding))
+                .rounded(px(self.state.theme.radii.field))
+                .border_1()
+                .border_color(rgb(self.state.theme.colors.border))
+                .bg(rgb(self.state.theme.colors.background))
+                .font_family(self.state.theme.mono_font)
+                .text_size(px(12.))
+                .text_color(rgb(self.state.theme.colors.ink)),
             )
             .child(
                 div()
@@ -255,6 +263,9 @@ impl PassApp {
                 self.state
                     .theme
                     .form_scroll("onboarding-content-scroll")
+                    .role(gpui::Role::Form)
+                    .aria_label(i18n::text("setup-store-title"))
+                    .aria_description(mode)
                     .child(panel),
             )
             .children(menu)

@@ -1,5 +1,6 @@
 use super::*;
 
+mod accessibility;
 mod confirmations;
 mod secrets;
 mod shortcuts;

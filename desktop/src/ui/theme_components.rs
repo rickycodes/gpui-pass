@@ -59,6 +59,14 @@ impl Theme {
         })
     }
 
+    fn labeled_button(&self, id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
+        let text = text.into();
+        self.control(id)
+            .role(gpui::Role::Button)
+            .aria_label(text.clone())
+            .child(text)
+    }
+
     pub fn nav_link(
         &self,
         id: &'static str,
@@ -66,7 +74,7 @@ impl Theme {
         active: bool,
     ) -> Stateful<Div> {
         let colors = self.colors.clone();
-        self.control(id)
+        self.labeled_button(id, text)
             .h(px(30.))
             .px(px(10.))
             .flex()
@@ -86,7 +94,6 @@ impl Theme {
             }))
             .cursor_pointer()
             .hover(move |style| style.bg(rgb(colors.nav_hover)))
-            .child(text.into())
     }
 
     pub fn shortcut(&self, keys: &'static str, label: impl Into<SharedString>) -> Div {
@@ -135,8 +142,8 @@ impl Theme {
             .line_height(px(26.))
     }
 
-    fn button_base(&self, id: &'static str) -> Stateful<Div> {
-        self.control(id)
+    fn button_base(&self, id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
+        self.labeled_button(id, text)
             .flex()
             .items_center()
             .justify_center()
@@ -160,7 +167,7 @@ impl Theme {
         } else {
             colors.accent_surface
         };
-        self.button_base(id)
+        self.button_base(id, text)
             .border_color(rgb(if primary {
                 colors.accent
             } else {
@@ -174,19 +181,17 @@ impl Theme {
             .text_color(rgb(if primary { colors.surface } else { colors.ink }))
             .text_size(px(13.))
             .hover(move |style| style.bg(rgb(hover)))
-            .child(text.into())
     }
 
     pub fn danger_button(&self, id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
         let colors = &self.colors;
         let hover = colors.danger_surface_hover;
-        self.button_base(id)
+        self.button_base(id, text)
             .border_color(rgb(colors.danger_border))
             .bg(rgb(colors.danger_surface))
             .text_color(rgb(colors.danger))
             .text_size(px(12.))
             .hover(move |style| style.bg(rgb(hover)))
-            .child(text.into())
     }
 
     pub fn destructive_button(
@@ -196,13 +201,12 @@ impl Theme {
     ) -> Stateful<Div> {
         let colors = &self.colors;
         let hover = colors.danger_hover;
-        self.button_base(id)
+        self.button_base(id, text)
             .border_color(rgb(colors.danger))
             .bg(rgb(colors.danger))
             .text_color(rgb(colors.surface))
             .text_size(px(12.))
             .hover(move |style| style.bg(rgb(hover)))
-            .child(text.into())
     }
 
     pub fn panel(&self) -> Div {

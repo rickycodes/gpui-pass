@@ -29,6 +29,18 @@ impl PassApp {
         cx.notify();
     }
 
+    pub(super) fn adjust_composer_strength(&mut self, delta: isize, cx: &mut Context<Self>) {
+        self.set_composer_strength(self.state.generation_words.saturating_add_signed(delta), cx);
+    }
+
+    pub(super) fn set_composer_strength(&mut self, words: usize, cx: &mut Context<Self>) {
+        let words = words.clamp(MIN_MEMORABLE_WORDS, MAX_MEMORABLE_WORDS);
+        if words != self.state.generation_words {
+            self.state.generation_words = words;
+            cx.notify();
+        }
+    }
+
     pub(super) fn set_composer_strength_from_x(&mut self, x: gpui::Pixels, cx: &mut Context<Self>) {
         let Some(bounds) = self.state.composer_slider_bounds else {
             return;
@@ -36,10 +48,7 @@ impl PassApp {
         let fraction = ((x - bounds.origin.x) / bounds.size.width).clamp(0., 1.);
         let words = MIN_MEMORABLE_WORDS
             + (fraction * (MAX_MEMORABLE_WORDS - MIN_MEMORABLE_WORDS) as f32).round() as usize;
-        if words != self.state.generation_words {
-            self.state.generation_words = words;
-            cx.notify();
-        }
+        self.set_composer_strength(words, cx);
     }
 
     pub(super) fn generate_into_contents(&mut self, cx: &mut Context<Self>) {

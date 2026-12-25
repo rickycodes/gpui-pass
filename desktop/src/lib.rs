@@ -31,6 +31,9 @@ use pending::{MoveResult, PendingCopy, PendingMove, PendingSave, SaveKind, Worke
 mod process_output;
 use clipboard::ClipboardState;
 
+#[path = "ui/accessibility.rs"]
+mod accessibility;
+use accessibility::{announcement, status_text};
 #[path = "app/app_actions.rs"]
 mod app_actions;
 #[path = "app/app_lifecycle.rs"]

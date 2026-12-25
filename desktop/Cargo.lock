@@ -2017,6 +2017,7 @@ dependencies = [
 name = "gpui-pass"
 version = "1.2.0"
 dependencies = [
+ "accesskit",
  "async-channel",
  "fluent-bundle",
  "gpui",
@@ -2026,6 +2027,7 @@ dependencies = [
  "qrcodegen",
  "rustix",
  "serde",
+ "serde_json",
  "tempfile",
  "toml 0.8.23",
  "unic-langid",

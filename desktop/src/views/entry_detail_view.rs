@@ -29,6 +29,10 @@ impl PassApp {
             .map(|secret| split_preview(secret.expose()));
         let body = div()
             .id("detail-scroll")
+            .role(gpui::Role::Region)
+            .when(window.is_a11y_active(), |detail| {
+                detail.aria_label(entry.name().to_owned())
+            })
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
@@ -104,7 +108,8 @@ impl PassApp {
 
     fn password_status(&self, revealed: bool) -> Div {
         let theme = &self.state.theme;
-        let status = if revealed {
+        // Announce visibility changes, not every tick of the countdown.
+        let status: SharedString = if revealed {
             let mut args = FluentArgs::new();
             args.set("seconds", format!("{:02}", self.state.seconds));
             i18n::text_with_args("entry-hides-in", &args)
@@ -112,6 +117,12 @@ impl PassApp {
             i18n::text("entry-unlocking")
         } else {
             i18n::text("entry-hidden")
+        }
+        .into();
+        let label = if revealed {
+            i18n::text("entry-visible").into()
+        } else {
+            status.clone()
         };
         div()
             .flex()
@@ -119,7 +130,7 @@ impl PassApp {
             .justify_between()
             .child(theme.label(i18n::text("password")))
             .child(
-                div()
+                announcement("password-status", label, false)
                     .font_family(theme.mono_font)
                     .text_size(px(10.))
                     .text_color(rgb(if revealed {
@@ -168,12 +179,10 @@ impl PassApp {
 
     fn empty_detail(&self, cx: &mut Context<Self>) -> Div {
         if self.store_is_loading() {
-            return div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(loading_spinner(self.state.theme.colors.accent));
+            return div().flex_1().flex().items_center().justify_center().child(
+                announcement("store-loading", i18n::text("loading-store"), false)
+                    .child(loading_spinner(self.state.theme.colors.accent)),
+            );
         }
         let has_query = !self.state.query.is_empty();
         div()
@@ -184,11 +193,18 @@ impl PassApp {
             .px(px(60.))
             .gap(px(18.))
             .child(self.brand_mark(56., self.state.theme.colors.accent))
-            .child(div().text_size(px(30.)).child(if has_query {
-                i18n::text("no-search-results")
-            } else {
-                i18n::text("empty-store-title")
-            }))
+            .child(
+                status_text(
+                    "empty-results",
+                    i18n::text(if has_query {
+                        "no-search-results"
+                    } else {
+                        "empty-store-title"
+                    }),
+                    false,
+                )
+                .text_size(px(30.)),
+            )
             .child(
                 div()
                     .max_w(px(380.))

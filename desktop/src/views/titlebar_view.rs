@@ -41,6 +41,8 @@ impl PassApp {
                     .id("home-logo")
                     .when(!self.state.lock.locked(), |logo| {
                         logo.tab_index(0)
+                            .role(gpui::Role::Button)
+                            .aria_label(i18n::text("your-entries"))
                             .focus_visible(|style| style.bg(rgb(self.state.theme.colors.nav_hover)))
                     })
                     .flex()
@@ -171,6 +173,8 @@ impl PassApp {
             .state
             .theme
             .control(id)
+            .role(gpui::Role::Button)
+            .aria_label(i18n::text(id))
             .size(px(30.))
             .border_1()
             .border_color(rgb(border))
