@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+cargo build --locked --manifest-path desktop/Cargo.toml --bin gpui-pass
+binary=${CARGO_TARGET_DIR:-desktop/target}/debug/gpui-pass
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export HOME="$work" XDG_RUNTIME_DIR="$work/runtime" XDG_CONFIG_HOME="$work/config"
+export XDG_STATE_HOME="$work/state" XDG_CACHE_HOME="$work/cache" XDG_DATA_HOME="$work/data"
+export GNUPGHOME="$work/gnupg" GSETTINGS_BACKEND=memory LC_ALL=C.UTF-8
+unset WAYLAND_DISPLAY AT_SPI_BUS_ADDRESS DBUS_SESSION_BUS_ADDRESS PASSWORD_STORE_DIR
+mkdir -m 700 "$XDG_RUNTIME_DIR" "$GNUPGHOME"
+
+# Mesa changed the Lavapipe manifest name between Ubuntu releases.
+for icd in /usr/share/vulkan/icd.d/lvp_icd{,.x86_64}.json; do
+    if [[ -f $icd ]]; then
+        export VK_ICD_FILENAMES="$icd"
+        break
+    fi
+done
+
+timeout 45s xvfb-run -a dbus-run-session -- /usr/bin/python3 desktop/tests/accessibility.py "$binary"

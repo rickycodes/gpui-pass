@@ -38,6 +38,8 @@ jobs:
               - '**/Cargo.lock'
               - '.cargo/**'
               - 'desktop/tests/fixtures/**'
+              - 'desktop/tests/accessibility.py'
+              - 'scripts/test-accessibility.sh'
               - 'assets/**'
               - 'locales/**'
               - 'rust-toolchain*'
@@ -71,7 +73,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes build-essential clang cmake pkg-config libclang-dev \
             libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev \
-            libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libvulkan-dev
+            libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libvulkan-dev \
+            at-spi2-core dbus gir1.2-atspi-2.0 python3-dbus python3-gi \
+            mesa-vulkan-drivers xauth xdotool xvfb
       - name: Check formatting
         run: |
           cargo fmt --all --check
@@ -89,6 +93,8 @@ jobs:
         run: cargo clippy --manifest-path desktop/Cargo.toml --all-targets --locked -- -D warnings
       - name: Test desktop
         run: cargo test --manifest-path desktop/Cargo.toml --locked
+      - name: Test desktop accessibility over AT-SPI
+        run: bash scripts/test-accessibility.sh
 
 
   dependency-audit:
