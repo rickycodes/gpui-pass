@@ -110,6 +110,7 @@ impl PassApp {
         let child = Arc::new(Mutex::new(child));
         let thread_child = child.clone();
         let (sender, events) = mpsc::channel();
+        let wake = self.wake.clone();
         let mut known_devices = connected_yubikey_usb_paths();
         self.apply_yubikey_usb_devices(known_devices.clone(), cx);
 
@@ -121,12 +122,15 @@ impl PassApp {
                 line.clear();
                 match reader.read_line(&mut line) {
                     Ok(0) | Err(_) => {
-                        let _ = sender.send(UsbCardEvent::Failed);
+                        if sender.send(UsbCardEvent::Failed).is_ok() {
+                            let _ = wake.try_send(());
+                        }
                         break;
                     }
                     Ok(_) if line.trim().is_empty() => {
                         if update_yubikey_usb_presence(&event, &mut known_devices).is_some() {
                             let _ = sender.send(UsbCardEvent::Devices(known_devices.clone()));
+                            let _ = wake.try_send(());
                         }
                         event.clear();
                     }

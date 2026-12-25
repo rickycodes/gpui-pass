@@ -17,6 +17,9 @@ The latest published release is [v1.2.0](https://github.com/rickycodes/gpui-pass
 - The loading spinner runs at up to 30 FPS to reduce rendering work.
 - Setup shows GPG recipient suggestions as soon as they’re ready without
   overwriting typed recipients. Leaving setup stops the key lookup.
+- Linux wakes directly for store changes and YubiKey hotplug. Idle windows
+  check less often while keeping the short USB removal fallback and the
+  existing lock, reveal, QR and clipboard timeouts.
 
 ## v1.2.0 (released)
 
@@ -129,9 +132,6 @@ Remaining hardware validation:
 
 ### GPUI 0.3 cleanup
 
-- Reduce idle wakeups on Linux. Separate hardware checks and expiry deadlines
-  from store watcher events. Preserve debounce, retries, recovery scans,
-  selection, edit conflicts and prompt card removal detection.
 - Reuse the rendered `StyledText` layout for single-line cursor placement,
   mouse hit testing and IME positioning. Check Unicode and empty fields.
 - Add AccessKit roles, labels and state announcements for controls, folders,

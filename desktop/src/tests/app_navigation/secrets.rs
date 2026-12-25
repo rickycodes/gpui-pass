@@ -232,3 +232,43 @@ fn app_lock_idle_cancels_late_reveal(cx: &mut gpui::TestAppContext) {
         })
         .unwrap();
 }
+
+#[gpui::test]
+fn idle_timer_yields_to_reveal_and_lock_deadlines(cx: &mut gpui::TestAppContext) {
+    let window = open_demo_shortcut_view(cx, Screen::Entries, false);
+    cx.run_until_parked();
+    window
+        .update(cx, |app, _, cx| {
+            app.set_window_active(true);
+            app.state.lock.idle_timeout = Some(Duration::from_millis(150));
+            app.record_activity(cx);
+            let request = app.state.session.begin_reveal().unwrap();
+            let (sender, receiver) = mpsc::sync_channel(1);
+            let secret = Secret::from_bytes(Zeroizing::new(b"demo secret".to_vec())).unwrap();
+            sender.send(Ok((secret, None))).unwrap();
+            app.state.reveal = Some((request, receiver));
+            cx.notify();
+        })
+        .unwrap();
+    cx.run_until_parked();
+    cx.background_executor
+        .advance_clock(constants::ACTIVE_POLL_INTERVAL);
+    window
+        .update(cx, |app, _, cx| {
+            assert!(
+                app.state
+                    .session
+                    .revealed(cx.background_executor().now())
+                    .is_some()
+            );
+            cx.notify();
+        })
+        .unwrap();
+    cx.background_executor
+        .advance_clock(Duration::from_millis(50));
+    window
+        .update(cx, |app, _, _| {
+            assert_eq!(app.active_screen(), Screen::Locked);
+        })
+        .unwrap();
+}

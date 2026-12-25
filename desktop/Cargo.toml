@@ -9,6 +9,7 @@ publish = false
 [workspace]
 
 [dependencies]
+async-channel = "=2.5.0"
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
 gpui-pass-core = { path = ".." }

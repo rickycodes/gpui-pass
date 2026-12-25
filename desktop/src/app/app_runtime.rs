@@ -45,8 +45,11 @@ impl PassApp {
                 }
             })
         });
+        let (wake, events) = async_channel::bounded(1);
         let mut app = Self {
             state,
+            wake,
+            timer: None,
             _activation: subscription,
             _input: input,
         };
@@ -61,6 +64,7 @@ impl PassApp {
         })
         .detach();
         cx.on_release(|app, cx| {
+            app.wake.close();
             app.state.copy_pending = None;
             app.state.saving = None;
             app.restore_pass_clipboard(cx);
@@ -73,18 +77,17 @@ impl PassApp {
             app.start_usb_card_watcher(cx);
             app.start_card_check();
         }
+        // A new operation can need a shorter interval than the current idle timer.
+        cx.observe_self(|app, cx| app.schedule_tick(cx)).detach();
         cx.spawn(async move |entity, cx| {
-            loop {
-                let delay = entity
-                    .update(cx, |app, _| app.tick_interval())
-                    .unwrap_or(Duration::from_secs(2));
-                cx.background_executor().timer(delay).await;
-                if entity.update(cx, |app, cx| app.tick(cx)).is_err() {
+            while events.recv().await.is_ok() {
+                if entity.update(cx, |app, cx| app.run_tick(cx)).is_err() {
                     break;
                 }
             }
         })
         .detach();
+        app.schedule_tick(cx);
 
         app
     }
@@ -114,30 +117,6 @@ impl PassApp {
                 .onboarding
                 .as_ref()
                 .is_some_and(|onboarding| onboarding.preview)
-    }
-
-    pub(crate) fn tick_interval(&self) -> Duration {
-        if self.state.foreground_crypto_active()
-            || self.state.card_probe_state.running()
-            || self.state.card_probe_state.gpg.retry_at.is_some()
-        {
-            constants::ACTIVE_POLL_INTERVAL
-        } else if cfg!(target_os = "linux")
-            || self.state.gpg_card_watcher.watcher.is_some()
-            || self.state.yubikey_usb_watcher.watcher.is_some()
-        {
-            // Drain hotplug events promptly and reconcile USB presence even if
-            // a watcher stays alive without delivering a removal notification.
-            constants::ACTIVE_POLL_INTERVAL
-        } else if self.state.session.revealed(Instant::now()).is_some()
-            || self.state.clipboard.active()
-            || self.state.notification.is_some()
-            || self.state.qr.is_open()
-        {
-            constants::UI_TIMER_INTERVAL
-        } else {
-            constants::IDLE_POLL_INTERVAL
-        }
     }
 
     pub(crate) fn store_is_loading(&self) -> bool {

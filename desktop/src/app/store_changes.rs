@@ -8,7 +8,10 @@ const STORE_CHANGE_RECOVERY_INTERVAL: Duration = Duration::from_secs(5 * 60);
 const STORE_CHANGE_FALLBACK_INTERVAL: Duration = Duration::from_secs(10);
 const STORE_CHANGE_DEBOUNCE: Duration = Duration::from_millis(200);
 const STORE_WATCHER_RETRY_INTERVAL: Duration = Duration::from_secs(60);
-fn create_store_change_watcher(path: &Path) -> notify::Result<StoreChangeWatcher> {
+fn create_store_change_watcher(
+    path: &Path,
+    wake: async_channel::Sender<()>,
+) -> notify::Result<StoreChangeWatcher> {
     let (sender, events) = mpsc::sync_channel(1);
     let failed = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let callback_failed = Arc::clone(&failed);
@@ -20,8 +23,8 @@ fn create_store_change_watcher(path: &Path) -> notify::Result<StoreChangeWatcher
                 true
             }
         };
-        if notify {
-            let _ = sender.try_send(());
+        if notify && sender.try_send(()).is_ok() {
+            let _ = wake.try_send(());
         }
     })?;
     watcher.watch(path, RecursiveMode::Recursive)?;
@@ -37,18 +40,43 @@ impl PassApp {
         self.state.store_changes.invalidate_scan();
     }
 
-    pub(super) fn poll_store_changes(&mut self, cx: &mut Context<Self>) {
-        if self.state.store.is_none() {
-            self.state.store_changes.reset();
-            return;
-        }
-        if self.state.foreground_crypto_active()
+    fn store_checks_paused(&self) -> bool {
+        self.state.foreground_crypto_active()
             || self.state.load.is_some()
             || self.state.store_picker_open
             || self.state.pending_confirmation.is_some()
             || self.state.move_dialog.is_some()
             || self.state.onboarding.is_some()
-        {
+    }
+
+    pub(super) fn next_store_check(&self, now: Instant) -> Option<Instant> {
+        if self.state.store.is_none() || self.store_checks_paused() {
+            return None;
+        }
+        let changes = &self.state.store_changes;
+        if changes.scan.is_some() {
+            return Some(now + constants::ACTIVE_POLL_INTERVAL);
+        }
+        changes
+            .watcher_retry_at
+            .into_iter()
+            .chain(self.store_scan_deadline(now))
+            .min()
+    }
+
+    fn store_scan_deadline(&self, now: Instant) -> Option<Instant> {
+        let changes = &self.state.store_changes;
+        self.state.active.then(|| {
+            let recovery = changes.next_scan_at.unwrap_or(now);
+            changes
+                .pending_event_at
+                .map_or(recovery, |event| event.min(recovery))
+        })
+    }
+
+    pub(super) fn poll_store_changes(&mut self, cx: &mut Context<Self>) {
+        if self.state.store.is_none() {
+            self.state.store_changes.reset();
             return;
         }
 
@@ -69,6 +97,9 @@ impl PassApp {
             self.fail_store_watcher();
         } else if matches!(event, Some(Ok(()))) {
             self.debounce_store_change(now);
+        }
+        if self.store_checks_paused() {
+            return;
         }
 
         if self.state.store_changes.watcher.is_none()
@@ -103,27 +134,17 @@ impl PassApp {
             Some(Err(mpsc::TryRecvError::Empty)) | None => {}
         }
 
-        if self.state.store_changes.scan.is_some() || !self.state.active {
-            return;
-        }
-        let now = cx.background_executor().now();
-        let event_due = self
-            .state
-            .store_changes
-            .pending_event_at
-            .is_some_and(|deadline| deadline <= now);
-        let recovery_due = self
-            .state
-            .store_changes
-            .next_scan_at
-            .is_none_or(|deadline| deadline <= now);
-        if event_due || recovery_due {
+        if self.state.store_changes.scan.is_none()
+            && self
+                .store_scan_deadline(now)
+                .is_some_and(|deadline| deadline <= now)
+        {
             self.start_store_change_scan();
         }
     }
 
     pub(super) fn start_store_change_watcher(&mut self, path: PathBuf) {
-        match create_store_change_watcher(&path) {
+        match create_store_change_watcher(&path, self.wake.clone()) {
             Ok(watcher) => {
                 self.state.store_changes.watcher = Some(watcher);
                 self.state.store_changes.watcher_retry_at = None;
@@ -307,13 +328,56 @@ mod tests {
     #[test]
     fn watcher_receives_store_file_changes() {
         let store = tempfile::tempdir().unwrap();
-        let watcher = super::create_store_change_watcher(store.path()).unwrap();
+        let (wake, events) = async_channel::bounded(1);
+        let watcher = super::create_store_change_watcher(store.path(), wake).unwrap();
         std::fs::write(store.path().join("new-entry.gpg"), b"ciphertext").unwrap();
         watcher
             .events
             .recv_timeout(EVENT_TIMEOUT)
             .expect("watcher should report a new store file");
         assert!(!watcher.failed.load(super::Ordering::Acquire));
+        // The callback sends the wake signal after publishing the event.
+        drop(watcher);
+        assert!(events.recv_blocking().is_ok());
+    }
+
+    #[gpui::test]
+    fn deferred_store_change_runs_on_reactivation(cx: &mut gpui::TestAppContext) {
+        let store = TestStoreApp::new(cx);
+        store
+            .window
+            .update(cx, |app, _, cx| {
+                let now = cx.background_executor().now();
+                app.state.active = false;
+                app.debounce_store_change(now);
+                assert_eq!(app.next_store_check(now), None);
+                app.state.active = true;
+                assert_eq!(app.next_store_check(now), Some(now + STORE_CHANGE_DEBOUNCE));
+                app.state.active = false;
+                cx.notify();
+            })
+            .unwrap();
+        cx.background_executor.advance_clock(STORE_CHANGE_DEBOUNCE);
+        store
+            .window
+            .update(cx, |app, _, cx| {
+                assert!(app.state.store_changes.scan.is_none());
+                app.state.active = true;
+                cx.notify();
+            })
+            .unwrap();
+        cx.run_until_parked();
+        store
+            .window
+            .update(cx, |app, _, cx| {
+                TestStoreApp::finish_scan(app, cx);
+                let now = cx.background_executor().now();
+                assert_eq!(
+                    app.next_store_check(now),
+                    Some(now + super::STORE_CHANGE_RECOVERY_INTERVAL)
+                );
+            })
+            .unwrap();
     }
 
     struct TestStoreApp {
@@ -325,6 +389,8 @@ mod tests {
 
     impl TestStoreApp {
         fn new(cx: &mut gpui::TestAppContext) -> Self {
+            // notify delivers real filesystem events from its own thread.
+            cx.background_executor.allow_parking();
             let directory = tempfile::tempdir().unwrap();
             std::fs::write(directory.path().join("z-existing.gpg"), b"ciphertext").unwrap();
             let store = Store::open(directory.path()).unwrap();

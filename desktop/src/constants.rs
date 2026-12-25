@@ -2,7 +2,6 @@ use std::time::Duration;
 
 pub(super) const NOTIFICATION_TIMEOUT: Duration = Duration::from_secs(6);
 pub(super) const ACTIVE_POLL_INTERVAL: Duration = Duration::from_millis(100);
-pub(super) const UI_TIMER_INTERVAL: Duration = Duration::from_millis(500);
 pub(super) const IDLE_POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 pub(super) const DEMO_ENTRIES: &[&str] = &[

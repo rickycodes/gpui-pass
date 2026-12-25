@@ -234,6 +234,8 @@ pub(crate) enum Screen {
 }
 pub(crate) struct PassApp {
     pub(crate) state: AppState,
+    wake: async_channel::Sender<()>,
+    timer: Option<(Instant, gpui::Task<()>)>,
     _activation: Subscription,
     _input: Option<Subscription>,
 }

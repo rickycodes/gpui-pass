@@ -1,6 +1,20 @@
 use super::watchers::WATCHER_RETRY_DELAY;
 use super::*;
 
+#[cfg(target_os = "linux")]
+impl YubiKeyUsbWatcherState {
+    pub(crate) fn next_scan(&self, now: Instant) -> Instant {
+        // Keep the short missed-removal bound. With no key and a live udev
+        // monitor, insertion events wake us directly; sysfs is a backstop.
+        let interval = if self.watcher.is_some() && self.present == Some(false) {
+            constants::IDLE_POLL_INTERVAL
+        } else {
+            USB_PRESENCE_SCAN_INTERVAL
+        };
+        self.last_scan.map_or(now, |last| last + interval)
+    }
+}
+
 impl PassApp {
     fn apply_card_presence_hint(&mut self, present: bool, cx: &mut Context<Self>) {
         let connection = if present {
@@ -94,14 +108,12 @@ impl PassApp {
     fn poll_usb_presence(&mut self, cx: &mut Context<Self>) {
         // Reconcile missed events even while udev is running.
         #[cfg(target_os = "linux")]
-        if self
-            .state
-            .yubikey_usb_watcher
-            .last_scan
-            .is_none_or(|last| last.elapsed() >= USB_PRESENCE_SCAN_INTERVAL)
         {
-            self.state.yubikey_usb_watcher.last_scan = Some(Instant::now());
-            self.apply_yubikey_usb_devices(connected_yubikey_usb_paths(), cx);
+            let now = cx.background_executor().now();
+            if self.state.yubikey_usb_watcher.next_scan(now) <= now {
+                self.state.yubikey_usb_watcher.last_scan = Some(now);
+                self.apply_yubikey_usb_devices(connected_yubikey_usb_paths(), cx);
+            }
         }
         while let Some(event) = self
             .state

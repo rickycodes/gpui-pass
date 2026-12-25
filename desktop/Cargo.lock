@@ -2017,6 +2017,7 @@ dependencies = [
 name = "gpui-pass"
 version = "1.2.0"
 dependencies = [
+ "async-channel",
  "fluent-bundle",
  "gpui",
  "gpui-pass-core",

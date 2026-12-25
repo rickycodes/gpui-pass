@@ -52,6 +52,7 @@ fn open_demo_shortcut_view(
 fn open_test_store(
     cx: &mut gpui::TestAppContext,
 ) -> (gpui::WindowHandle<PassApp>, tempfile::TempDir) {
+    cx.background_executor.allow_parking();
     cx.update(app_actions::bind_keys);
     let directory = tempfile::tempdir().unwrap();
     let store_path = directory.path();

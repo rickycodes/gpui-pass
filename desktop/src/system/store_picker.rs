@@ -139,6 +139,8 @@ mod tests {
     use super::*;
 
     fn preview(cx: &mut gpui::TestAppContext) -> gpui::WindowHandle<PassApp> {
+        // Temporary store teardown can wake the app from the inotify thread.
+        cx.background_executor.allow_parking();
         let options = Options {
             store: None,
             gpg: PathBuf::from("/nonexistent/gpg"),

@@ -1,6 +1,85 @@
 use super::*;
 
 impl PassApp {
+    pub(super) fn run_tick(&mut self, cx: &mut Context<Self>) {
+        self.tick(cx);
+        self.schedule_tick(cx);
+    }
+
+    pub(super) fn schedule_tick(&mut self, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let deadline = self.next_tick(now);
+        // Never postpone an existing deadline, even under continuous input.
+        if self.timer.as_ref().is_some_and(|(at, _)| *at <= deadline) {
+            return;
+        }
+        let timer = cx
+            .background_executor()
+            .timer(deadline.saturating_duration_since(now));
+        let task = cx.spawn(async move |entity, cx| {
+            timer.await;
+            let _ = entity.update(cx, |app, cx| {
+                app.timer = None;
+                app.run_tick(cx);
+            });
+        });
+        self.timer = Some((deadline, task));
+    }
+
+    fn next_tick(&self, now: Instant) -> Instant {
+        let state = &self.state;
+        let active = now + constants::ACTIVE_POLL_INTERVAL;
+        let idle = now + constants::IDLE_POLL_INTERVAL;
+        if state.lock.locked() {
+            return if state.lock.checking() || (state.active && state.clipboard.active()) {
+                active
+            } else {
+                idle
+            };
+        }
+
+        let polling = state.foreground_card_active()
+            || state.card_probe_state.running()
+            || state.card_probe_state.gpg.refresh_pending
+            || state.gpg_card_watcher.watcher.is_some()
+            || state
+                .onboarding
+                .as_ref()
+                .is_some_and(|setup| setup.pending.is_some())
+            || state.session.revealed(now).is_some()
+            || state.seconds != 0
+            || (state.active && state.clipboard.active())
+            || state.qr.is_open();
+        let mut next = if polling { active } else { idle };
+        if self.can_lock()
+            && let Some(timeout) = state.lock.idle_timeout
+        {
+            next = next.min(state.lock.last_input.checked_add(timeout).unwrap_or(idle));
+        }
+        for deadline in [
+            state.notification.as_ref().map(|notice| notice.expires_at),
+            state.verification_notification_until,
+            state.card_probe_state.gpg.retry_at,
+            state.card_probe_state.gpg.detail_retry_at,
+            state.yubikey_usb_watcher.retry_at,
+            state.gpg_card_watcher.retry_at,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            // A due retry can be deferred while a foreground operation owns the card.
+            next = next.min(if deadline <= now { active } else { deadline });
+        }
+        #[cfg(target_os = "linux")]
+        if !self.skips_external_services() {
+            next = next.min(state.yubikey_usb_watcher.next_scan(now));
+        }
+        if let Some(deadline) = self.next_store_check(now) {
+            next = next.min(deadline);
+        }
+        next
+    }
+
     pub(crate) fn tick(&mut self, cx: &mut Context<Self>) {
         diagnostics::performance_tick(self.store_is_loading(), self.state.active);
         if self.poll_lock(cx) {
