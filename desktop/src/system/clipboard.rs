@@ -183,9 +183,11 @@ mod tests {
         assert!(!state.active());
     }
 
-    #[test]
-    fn matching_metadata_does_not_authorize_restoring_over_changed_or_empty_text() {
-        let now = Instant::now();
+    #[gpui::test]
+    fn matching_metadata_does_not_authorize_restoring_over_changed_or_empty_text(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let now = cx.background_executor.now();
         for (original, current) in [("secret", "replacement"), ("", "")] {
             let mut state = ClipboardState::default();
             let item = state.copy(original.into(), "A".into(), None, now);
