@@ -19,8 +19,7 @@ impl PassApp {
         let recipient_hint = i18n::text("gpg-recipient-setup-hint");
         let choices_open = onboarding.recipient_picker_open;
         let choice_count = onboarding.recipient_choices.len();
-        let picker_bounds = onboarding.recipient_picker_bounds;
-        let picker_width = picker_bounds.map_or(px(596.), |bounds| bounds.size.width);
+        let picker_width = px(260.);
         let recipient_picker_label = if choices_open {
             i18n::text("gpg-recipient-hide-choices")
         } else {
@@ -33,13 +32,12 @@ impl PassApp {
             .state
             .theme
             .button("onboarding-recipient-picker", recipient_picker_label, false)
-            .w(px(260.))
+            .w(picker_width)
             .on_click(cx.listener(|app, _, _, cx| {
                 if let Some(onboarding) = app.state.onboarding.as_mut() {
                     onboarding.recipient_picker_open = !onboarding.recipient_picker_open;
                 }
                 cx.notify();
-                cx.stop_propagation();
             }));
         let recipient_picker = div()
             .w_full()
@@ -51,13 +49,16 @@ impl PassApp {
             .child(
                 canvas(
                     |_, _, _| (),
-                    move |bounds, (), _, cx| {
-                        picker_entity.update(cx, |app, cx| {
+                    move |bounds, (), window, cx| {
+                        picker_entity.update(cx, |app, _| {
                             if let Some(onboarding) = app.state.onboarding.as_mut()
                                 && onboarding.recipient_picker_bounds != Some(bounds)
                             {
                                 onboarding.recipient_picker_bounds = Some(bounds);
-                                cx.notify();
+                                if onboarding.recipient_picker_open {
+                                    // This frame's menu already used the previous bounds.
+                                    window.request_animation_frame();
+                                }
                             }
                         });
                     },
@@ -65,29 +66,44 @@ impl PassApp {
                 .absolute()
                 .size_full(),
             );
-        let mut recipient_choices = div()
-            .id("onboarding-recipient-choices")
-            .w(picker_width)
-            .max_h(px(240.))
-            .overflow_y_scroll()
-            .min_h_0()
-            .flex()
-            .flex_col()
-            .rounded(px(self.state.theme.radii.control))
-            .border_1()
-            .border_color(rgb(self.state.theme.colors.border))
-            .bg(rgb(self.state.theme.colors.surface));
-        if choices_open {
-            for (index, choice) in onboarding.recipient_choices.iter().enumerate() {
-                let label = choice.label.clone();
-                let fingerprint = choice.fingerprint.clone();
-                let hover_color = self.state.theme.colors.hover;
-                let surface_color = self.state.theme.colors.surface;
-                let border_color = self.state.theme.colors.border;
-                let muted_color = self.state.theme.colors.muted;
-                let mono_font = self.state.theme.mono_font;
-                let row =
-                    div()
+        let menu = onboarding
+            .recipient_picker_bounds
+            .filter(|_| choices_open && choice_count > 0)
+            .map(|bounds| {
+                let trigger = Bounds::new(bounds.origin, size(picker_width, bounds.size.height));
+                let mut recipient_choices = div()
+                    .id("onboarding-recipient-choices")
+                    .w(bounds.size.width)
+                    .occlude()
+                    .on_mouse_down_out(cx.listener(
+                        move |app, event: &gpui::MouseDownEvent, _, cx| {
+                            // The button handles its own toggle on click, after mouse-down.
+                            if !trigger.contains(&event.position)
+                                && let Some(onboarding) = app.state.onboarding.as_mut()
+                            {
+                                onboarding.recipient_picker_open = false;
+                                cx.notify();
+                            }
+                        },
+                    ))
+                    .max_h(px(240.))
+                    .overflow_y_scroll()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .rounded(px(self.state.theme.radii.control))
+                    .border_1()
+                    .border_color(rgb(self.state.theme.colors.border))
+                    .bg(rgb(self.state.theme.colors.surface));
+                for (index, choice) in onboarding.recipient_choices.iter().enumerate() {
+                    let label = choice.label.clone();
+                    let fingerprint = choice.fingerprint.clone();
+                    let hover_color = self.state.theme.colors.hover;
+                    let surface_color = self.state.theme.colors.surface;
+                    let border_color = self.state.theme.colors.border;
+                    let muted_color = self.state.theme.colors.muted;
+                    let mono_font = self.state.theme.mono_font;
+                    let row = div()
                         .id(("onboarding-recipient-choice", index))
                         .tab_index(0)
                         .focus_visible(|style| self.state.theme.list_focus(style))
@@ -111,9 +127,13 @@ impl PassApp {
                         .when(index + 1 < choice_count, |row| {
                             row.border_b_1().border_color(rgb(border_color))
                         });
-                recipient_choices = recipient_choices.child(row);
-            }
-        }
+                    recipient_choices = recipient_choices.child(row);
+                }
+                gpui::anchored()
+                    .attach(trigger, gpui::Anchor::BottomLeft)
+                    .offset(gpui::point(px(0.), px(4.)))
+                    .child(recipient_choices)
+            });
         let panel = self
             .state
             .theme
@@ -215,14 +235,6 @@ impl PassApp {
 
         div()
             .id("onboarding-window")
-            .on_click(cx.listener(|app, _, _, cx| {
-                if let Some(onboarding) = app.state.onboarding.as_mut()
-                    && onboarding.recipient_picker_open
-                {
-                    onboarding.recipient_picker_open = false;
-                    cx.notify();
-                }
-            }))
             .flex_1()
             .min_h_0()
             .flex()
@@ -235,14 +247,7 @@ impl PassApp {
                     .form_scroll("onboarding-content-scroll")
                     .child(panel),
             )
-            .when(choices_open && picker_bounds.is_some(), |root| {
-                let bounds = picker_bounds.expect("picker bounds checked");
-                root.child(
-                    gpui::anchored()
-                        .position(gpui::point(bounds.origin.x, bounds.bottom() - px(2.)))
-                        .child(recipient_choices),
-                )
-            })
+            .children(menu)
             .into_any_element()
     }
 }

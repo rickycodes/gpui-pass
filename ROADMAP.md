@@ -9,6 +9,8 @@ The latest published release is [v1.2.0](https://github.com/rickycodes/gpui-pass
 - Clipboard ownership checks no longer make an extra copy of the password.
 - Buttons, navigation and lists show focus highlights during keyboard
   navigation. Text fields keep their focus border after a mouse click.
+- The onboarding GPG key menu opens above its button when it won’t fit
+  below and stays within the window.
 
 ## v1.2.0 (released)
 
@@ -121,9 +123,6 @@ Remaining hardware validation:
 
 ### GPUI 0.3 cleanup
 
-- Use `anchored().attach()` for the onboarding recipient menu so it can open
-  above the button when space is tight. Check outside clicks, trigger toggling
-  and scrolling in compact windows.
 - Try a 30 FPS cap on the loading spinner. Compare smoothness and render
   counts with `--loading-demo` before adopting it.
 - Deliver store-load results directly to the app instead of polling a channel.
