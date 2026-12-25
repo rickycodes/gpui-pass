@@ -254,6 +254,7 @@ smartcard-unknown-key-algorithm = algorithm { $algorithm }
 smartcard-usb-location-value = Bus { $bus } · port { $port }
 gpg-key-label = GPG key { $fingerprint }
 error-store-access = Could not access the store. Check its path and permissions.
+error-store-load-interrupted = Loading the store was interrupted. Refresh to try again.
 error-invalid-entry = The entry changed or contains an unsupported path or link. Refresh the store.
 error-store-too-large = The store exceeds the prototype's directory or entry limits.
 error-unsupported-platform = Secure file access is not implemented for this platform yet.

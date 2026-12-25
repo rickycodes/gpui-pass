@@ -217,14 +217,6 @@ impl Options {
     }
 }
 
-type LoadedStore = Result<
-    (
-        Store,
-        Vec<Entry>,
-        Result<Arc<gpui_pass_core::UnlockPolicy>, Error>,
-    ),
-    Error,
->;
 type OnboardingResult = Result<(), Error>;
 
 type VersionedSecretResult = Result<(Secret, Option<EntryRevision>), Error>;

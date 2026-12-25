@@ -40,53 +40,6 @@ impl PassApp {
             self.capture_card_status(cx);
             self.poll_card_connection(cx);
         }
-        if let Some(result) = self
-            .state
-            .load
-            .as_ref()
-            .and_then(|receiver| receiver.try_recv().ok())
-        {
-            self.state.load = None;
-            let preview = self.state.preview_store_load;
-            self.state.preview_store_load = false;
-            match result {
-                Ok((store, entries, policy)) => {
-                    self.state.lock.policy = Some(policy);
-                    self.state.lock.last_input = cx.background_executor().now();
-                    let initialized = store.has_root_recipient_policy().unwrap_or(true);
-                    self.start_store_change_watcher(store.root().to_path_buf());
-                    self.state.store = Some(store);
-                    self.state.entries = entries;
-                    if !initialized && self.state.entries.is_empty() {
-                        if let Some(path) = self.state.path.clone() {
-                            self.open_onboarding(path, preview, cx);
-                        }
-                    } else {
-                        self.filter(cx);
-                    }
-                    if let Some(path) = self.state.persist_path_on_open.take() {
-                        self.persist_store_path(&path, "opened-store-location-save-failed");
-                    }
-                }
-                Err(error) => {
-                    if preview {
-                        if let Some(path) = self.state.path.clone() {
-                            self.open_onboarding(path, true, cx);
-                            self.set_error(i18n::core_error(&error));
-                        }
-                    } else if self.state.path.as_ref().is_some_and(|path| !path.exists()) {
-                        if let Some(path) = self.state.path.clone() {
-                            self.open_onboarding(path, false, cx);
-                        }
-                        self.state.persist_path_on_open = None;
-                    } else {
-                        self.state.persist_path_on_open = None;
-                        self.set_error(i18n::core_error(&error));
-                    }
-                }
-            }
-            cx.notify();
-        }
         self.poll_store_changes(cx);
         self.poll_reveal(cx);
         self.poll_copy(cx);

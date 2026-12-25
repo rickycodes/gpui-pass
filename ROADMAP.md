@@ -12,6 +12,9 @@ The latest published release is [v1.2.0](https://github.com/rickycodes/gpui-pass
   navigation. Text fields keep their focus border after a mouse click.
 - The onboarding GPG key menu opens above its button when it won’t fit
   below and stays within the window.
+- Store loading now updates the entry list as soon as the scan finishes.
+  Switching stores discards the previous scan’s results.
+- The loading spinner runs at up to 30 FPS to reduce rendering work.
 
 ## v1.2.0 (released)
 
@@ -124,12 +127,7 @@ Remaining hardware validation:
 
 ### GPUI 0.3 cleanup
 
-- Try a 30 FPS cap on the loading spinner. Compare smoothness and render
-  counts with `--loading-demo` before adopting it.
-- Deliver store-load results directly to the app instead of polling a channel.
-  Ignore stale results after switching stores and surface worker failures
-  rather than leaving the spinner running.
-- Apply the same approach to onboarding recipient discovery. Discard results
+- Deliver onboarding recipient discovery results without polling. Discard results
   when setup closes or restarts. Keep explicit GnuPG subprocess cancellation.
 - Reduce idle wakeups on Linux. Separate hardware checks and expiry deadlines
   from store watcher events. Preserve debounce, retries, recovery scans,

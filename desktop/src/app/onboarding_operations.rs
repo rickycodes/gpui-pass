@@ -180,7 +180,6 @@ impl PassApp {
                 self.state.custom_entry_name.clear();
                 self.state.custom_entry_name_input.reset();
                 self.state.path = path.clone();
-                self.state.persist_path_on_open = None;
                 self.refresh(cx);
                 if let Some(path) = path {
                     self.persist_store_path(&path, "initialized-store-location-save-failed");

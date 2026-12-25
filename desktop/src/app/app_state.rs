@@ -146,10 +146,9 @@ pub(crate) struct AppState {
     pub(super) onboarding_demo: bool,
     pub(super) preview_store_load: bool,
     pub(super) loading_demo: bool,
-    pub(super) load: Option<Receiver<LoadedStore>>,
+    pub(super) load: Option<gpui::Task<()>>,
     pub(super) store_changes: StoreChangeState,
     pub(super) store_picker_open: bool,
-    pub(super) persist_path_on_open: Option<PathBuf>,
     pub(super) onboarding: Option<OnboardingState>,
 
     // Entry access and clipboard.
@@ -274,7 +273,6 @@ impl AppState {
             load: None,
             store_changes: StoreChangeState::default(),
             store_picker_open: false,
-            persist_path_on_open: None,
             onboarding: None,
             reveal: None,
             copy_pending: None,
