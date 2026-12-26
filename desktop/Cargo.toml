@@ -9,21 +9,21 @@ publish = false
 [workspace]
 
 [dependencies]
-accesskit = "0.24"
+accesskit = "0.25"
 async-channel = "=2.5.0"
 gpui = { version = "=0.3.0", default-features = false, features = ["wayland", "x11"] }
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["wayland", "x11"] }
 gpui-pass-core = { path = ".." }
-zeroize = "=1.8.2"
+zeroize = "=1.9.2"
 qrcodegen = "=1.8.0"
 serde = { version = "1", features = ["derive"] }
 toml = "1.2"
-fluent-bundle = "0.15"
+fluent-bundle = "0.16"
 unic-langid = "0.9"
-notify = { version = "=8.2.0", default-features = false }
+notify = { version = "=9.0.1", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "=1.1.6", features = ["fs"] }
+rustix = { version = "=1.1.7", features = ["fs"] }
 
 [dev-dependencies]
 gpui = { version = "=0.3.0", default-features = false, features = ["test-support"] }
