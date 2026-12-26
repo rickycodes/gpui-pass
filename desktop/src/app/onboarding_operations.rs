@@ -88,19 +88,17 @@ impl PassApp {
     }
 
     pub(super) fn select_onboarding_recipient(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some(fingerprint) = self
-            .state
-            .onboarding
-            .as_ref()
-            .filter(|onboarding| onboarding.pending.is_none())
-            .and_then(|onboarding| onboarding.recipient_choices.get(index))
-            .map(|choice| choice.fingerprint.clone())
-        else {
+        let Some(onboarding) = self.state.onboarding.as_mut() else {
             return;
         };
-        if let Some(onboarding) = self.state.onboarding.as_mut() {
-            onboarding.recipient_picker_open = false;
+        if onboarding.pending.is_some() {
+            return;
         }
+        let Some(choice) = onboarding.recipient_choices.get(index) else {
+            return;
+        };
+        let fingerprint = choice.fingerprint.clone();
+        onboarding.recipient_picker_open = false;
         self.replace_custom_entry_name(None, &fingerprint, cx);
     }
 
@@ -115,39 +113,27 @@ impl PassApp {
     }
 
     pub(super) fn initialize_onboarding(&mut self, cx: &mut Context<Self>) {
-        if self.state.store_picker_open
-            || self
-                .state
-                .onboarding
-                .as_ref()
-                .is_none_or(|onboarding| onboarding.pending.is_some())
-        {
-            return;
-        }
-        let Some(onboarding) = self.state.onboarding.as_ref() else {
+        let Some(onboarding) = self.state.onboarding.as_mut() else {
             return;
         };
-        let preview = onboarding.preview;
-        let path = onboarding.path.clone();
-        let recipients: Vec<_> = self
-            .state
-            .custom_entry_name
-            .split_whitespace()
-            .map(str::to_owned)
-            .collect();
-        if recipients.is_empty() {
-            return self.show_error(i18n::text("gpg-recipient-required"), cx);
-        }
-        if preview {
-            self.finish_onboarding_preview(cx);
+        if self.state.store_picker_open || onboarding.pending.is_some() {
             return;
         }
-        if let Some(onboarding) = self.state.onboarding.as_mut() {
-            onboarding.recipient_pending = None;
-            onboarding.recipient_choices.clear();
+        let mut recipients = self.state.custom_entry_name.split_whitespace().peekable();
+        if recipients.peek().is_none() {
+            return self.show_error(i18n::text("gpg-recipient-required"), cx);
         }
+        if onboarding.preview {
+            return self.finish_onboarding_preview(cx);
+        }
+
+        let recipients: Vec<_> = recipients.map(str::to_owned).collect();
+        let path = onboarding.path.clone();
         let executable = self.state.gpg.clone();
         let (sender, receiver) = mpsc::sync_channel(1);
+        onboarding.recipient_pending = None;
+        onboarding.recipient_choices.clear();
+        onboarding.pending = Some(receiver);
         std::thread::spawn(move || {
             let result = (|| {
                 let signing_keys = configured_signing_keys()?;
@@ -156,11 +142,6 @@ impl PassApp {
             let _ = sender.send(result);
         });
         self.clear_message();
-        self.state
-            .onboarding
-            .as_mut()
-            .expect("onboarding remains active")
-            .pending = Some(receiver);
         cx.notify();
     }
 
@@ -195,118 +176,5 @@ impl PassApp {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use std::{fs, os::unix::fs::PermissionsExt};
-
-    const FAKE_GPG: &str = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/onboarding-gpg.sh"
-    );
-
-    #[gpui::test]
-    fn discovery_respects_edits_and_setup_restarts(cx: &mut gpui::TestAppContext) {
-        let options = Options {
-            store: None,
-            gpg: FAKE_GPG.into(),
-            demo: false,
-            loading_demo: false,
-            onboarding_demo: true,
-        };
-        let window = cx.add_window(|window, cx| PassApp::new(options, window, cx));
-        let root = tempfile::tempdir().unwrap();
-        for input in [None, Some("manual@example.com")] {
-            window
-                .update(cx, |app, _, cx| {
-                    app.state.onboarding_demo = false;
-                    app.open_onboarding(root.path().into(), false, cx);
-                    if let Some(text) = input {
-                        app.replace_custom_entry_name(None, text, cx);
-                    }
-                })
-                .unwrap();
-            cx.run_until_parked();
-            window
-                .update(cx, |app, _, _| {
-                    assert_eq!(
-                        app.state.custom_entry_name,
-                        input.unwrap_or("alice@example.com")
-                    );
-                    let setup = app.state.onboarding.as_ref().unwrap();
-                    assert!(setup.recipient_pending.is_none());
-                })
-                .unwrap();
-        }
-        window
-            .update(cx, |app, _, cx| {
-                app.open_onboarding(root.path().into(), false, cx);
-                let setup = app.state.onboarding.as_ref().unwrap();
-                let cancel = setup
-                    .recipient_pending
-                    .as_ref()
-                    .unwrap()
-                    .cancellation
-                    .clone();
-                app.open_onboarding(root.path().into(), true, cx);
-                assert!(cancel.is_cancelled());
-            })
-            .unwrap();
-        cx.run_until_parked();
-        window
-            .update(cx, |app, _, _| {
-                assert_eq!(app.state.custom_entry_name, constants::DEMO_RECIPIENT);
-            })
-            .unwrap();
-    }
-
-    #[test]
-    fn signed_initialization_writes_policy_and_preserves_non_empty_targets() {
-        let root = tempfile::tempdir().unwrap();
-        let executable = Path::new(FAKE_GPG);
-        let recipients = vec!["alice@example.com".to_owned()];
-        let signing_keys = vec!["TEST-FINGERPRINT".to_owned()];
-        let store = root.path().join("store");
-
-        initialize_store(&store, executable, &recipients, &signing_keys).unwrap();
-
-        assert_eq!(
-            fs::read(store.join(".gpg-id")).unwrap(),
-            b"alice@example.com\n"
-        );
-        assert_eq!(fs::read(store.join(".gpg-id.sig")).unwrap(), b"signature");
-        assert_eq!(
-            fs::metadata(&store).unwrap().permissions().mode() & 0o777,
-            0o700
-        );
-        assert_eq!(
-            fs::metadata(store.join(".gpg-id"))
-                .unwrap()
-                .permissions()
-                .mode()
-                & 0o777,
-            0o600
-        );
-
-        let non_empty = root.path().join("non-empty");
-        fs::create_dir(&non_empty).unwrap();
-        fs::write(non_empty.join("KEEP.txt"), b"preserve").unwrap();
-        assert!(matches!(
-            initialize_store(&non_empty, executable, &recipients, &signing_keys),
-            Err(Error::StoreNotEmpty)
-        ));
-        assert_eq!(fs::read(non_empty.join("KEEP.txt")).unwrap(), b"preserve");
-        assert!(!non_empty.join(".gpg-id").exists());
-    }
-
-    #[test]
-    fn failed_signature_does_not_create_a_store() {
-        let root = tempfile::tempdir().unwrap();
-        let store = root.path().join("store");
-        let recipients = vec!["alice@example.com".to_owned()];
-        let signing_keys = vec!["MISSING-FINGERPRINT".to_owned()];
-
-        let error =
-            initialize_store(&store, Path::new(FAKE_GPG), &recipients, &signing_keys).unwrap_err();
-        assert!(matches!(error, Error::SigningFailed), "{error:?}");
-        assert!(!store.exists());
-    }
+    include!("../tests/onboarding_operations.rs");
 }
