@@ -107,12 +107,15 @@ impl PassApp {
             has_details = true;
         };
         if let Some(usb) = &self.state.yubikey_status.usb_reader {
+            let mut args = FluentArgs::new();
+            args.set("product", usb.product.as_str());
+            args.set(
+                "id",
+                format!("{:04x}:{:04x}", usb.vendor_id, usb.product_id),
+            );
             add(
                 "smartcard-usb-device",
-                &format!(
-                    "{} · {:04x}:{:04x}",
-                    usb.product, usb.vendor_id, usb.product_id
-                ),
+                &i18n::text_with_args("smartcard-usb-device-value", &args),
             );
             add("smartcard-usb-location", &usb.location);
         }
@@ -154,9 +157,13 @@ impl PassApp {
                 );
             }
             if let Some([user, reset, admin]) = details.pin_retries {
+                let mut args = FluentArgs::new();
+                args.set("user", user);
+                args.set("reset", reset);
+                args.set("admin", admin);
                 add(
                     "smartcard-pin-retries",
-                    &format!("{user} · {reset} · {admin}"),
+                    &i18n::text_with_args("smartcard-pin-retries-value", &args),
                 );
             }
             if let Some(count) = details.signature_count {

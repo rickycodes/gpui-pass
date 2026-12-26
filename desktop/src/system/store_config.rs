@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::{FluentArgs, i18n};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -17,8 +18,11 @@ pub(crate) fn resolve_store_path(cli: Option<PathBuf>) -> Result<Option<PathBuf>
         .filter(|path| !path.is_empty())
         .map(PathBuf::from);
     let saved_path = if cli.is_none() && env_path.is_none() {
-        load_store_path()
-            .map_err(|error| format!("Could not read gpui-pass configuration: {error}"))?
+        load_store_path().map_err(|error| {
+            let mut args = FluentArgs::new();
+            args.set("error", error.to_string());
+            i18n::text_with_args("config-read-failed", &args)
+        })?
     } else {
         None
     };
@@ -26,7 +30,7 @@ pub(crate) fn resolve_store_path(cli: Option<PathBuf>) -> Result<Option<PathBuf>
         match gpui_pass_core::default_store_path() {
             Ok(path) => Some(path),
             Err(gpui_pass_core::Error::MissingHome) => None,
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return Err(i18n::core_error(&error)),
         }
     } else {
         None
@@ -50,7 +54,7 @@ pub(crate) fn save_store_path(path: &Path) -> io::Result<()> {
         env::current_dir()?.join(path)
     };
     let config_path = config_path()?.ok_or_else(|| {
-        io::Error::new(io::ErrorKind::NotFound, "no home or XDG config directory")
+        io::Error::new(io::ErrorKind::NotFound, i18n::text("config-missing-home"))
     })?;
     let parent = config_path.parent().expect("config path has a parent");
     fs::create_dir_all(parent)?;
@@ -90,7 +94,7 @@ fn parse_store_path(contents: &str) -> io::Result<Option<PathBuf>> {
     if !config.store_path.is_absolute() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "store_path must be absolute",
+            i18n::text("config-relative-store"),
         ));
     }
     Ok(Some(config.store_path))
@@ -111,7 +115,7 @@ fn config_path_from(
         if !path.is_absolute() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                "XDG_CONFIG_HOME must be absolute",
+                i18n::text("config-relative-xdg"),
             ));
         }
         return Ok(Some(path.join("gpui-pass/config.toml")));

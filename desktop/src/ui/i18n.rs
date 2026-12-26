@@ -31,9 +31,16 @@ impl Localization {
             .get_message(id)
             .and_then(|message| message.value())
         else {
+            #[cfg(test)]
+            panic!("missing Fluent message: {id}");
+            #[cfg(not(test))]
             return Cow::Owned(id.to_owned());
         };
-        self.bundle.format_pattern(pattern, args, &mut Vec::new())
+        let mut errors = Vec::new();
+        let value = self.bundle.format_pattern(pattern, args, &mut errors);
+        #[cfg(test)]
+        assert!(errors.is_empty(), "could not format Fluent message: {id}");
+        value
     }
 }
 
@@ -108,14 +115,28 @@ pub fn core_error(error: &gpui_pass_core::Error) -> String {
 mod tests {
     use super::*;
 
+    fn plain(text: Cow<'_, str>) -> String {
+        text.chars()
+            .filter(|character| !matches!(character, '\u{2068}' | '\u{2069}'))
+            .collect()
+    }
+
+    #[test]
+    fn recipient_picker_uses_singular_and_plural_key_counts() {
+        let localization = Localization::english();
+        for (count, expected) in [(1, "Choose from 1 GPG key"), (2, "Choose from 2 GPG keys")] {
+            let mut args = FluentArgs::new();
+            args.set("count", count);
+            assert_eq!(
+                plain(localization.format("gpg-recipient-choices", Some(&args))),
+                expected
+            );
+        }
+    }
+
     #[test]
     fn clipboard_countdown_formats_the_number_and_plural() {
         let localization = Localization::english();
-        fn plain(text: Cow<'_, str>) -> String {
-            text.chars()
-                .filter(|character| !matches!(character, '\u{2068}' | '\u{2069}'))
-                .collect()
-        }
 
         let mut one = FluentArgs::new();
         one.set("seconds", 1_i64);
@@ -134,11 +155,6 @@ mod tests {
     #[test]
     fn memorable_word_labels_use_singular_and_plural_forms() {
         let localization = Localization::english();
-        let plain = |text: Cow<'_, str>| {
-            text.chars()
-                .filter(|character| !matches!(character, '\u{2068}' | '\u{2069}'))
-                .collect::<String>()
-        };
         let mut one = FluentArgs::new();
         one.set("count", 1_i64);
         assert!(plain(localization.format("memorable-word-count", Some(&one))).contains("1 WORD"));
@@ -241,7 +257,14 @@ mod tests {
             "memorable-word-count",
             "memorable-strength-summary",
         ] {
-            assert_ne!(localization.text(id), id, "missing Fluent message: {id}");
+            assert!(
+                localization
+                    .bundle
+                    .get_message(id)
+                    .and_then(|message| message.value())
+                    .is_some(),
+                "missing Fluent message: {id}"
+            );
         }
     }
 }

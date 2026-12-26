@@ -1,11 +1,5 @@
+use crate::i18n;
 use std::path::PathBuf;
-
-const HELP: &str = "gpui-pass [--store DIRECTORY] [--gpg /absolute/path/to/gpg] [--demo | --loading-demo | --onboarding-demo]
-
-Browse and create encrypted entries in a pass store. Defaults to PASSWORD_STORE_DIR or ~/.password-store.
---demo uses fictional entries in memory and never opens a password store.
---loading-demo holds the UI on its loading spinner without opening a password store.
---onboarding-demo previews setup with fictional selectable GPG keys; it does not write files or invoke GnuPG.";
 
 pub(super) struct Options {
     pub(super) store: Option<PathBuf>,
@@ -31,28 +25,32 @@ impl Options {
                 Some("--loading-demo") => options.loading_demo = true,
                 Some("--onboarding-demo") => options.onboarding_demo = true,
                 Some("--store") => {
-                    options.store = Some(args.next().ok_or("--store requires a directory")?.into())
+                    options.store = Some(
+                        args.next()
+                            .ok_or_else(|| i18n::text("cli-store-required"))?
+                            .into(),
+                    )
                 }
                 Some("--gpg") => {
                     options.gpg = args
                         .next()
-                        .ok_or("--gpg requires an absolute executable path")?
+                        .ok_or_else(|| i18n::text("cli-gpg-required"))?
                         .into()
                 }
                 Some("--help" | "-h") => {
-                    println!("{HELP}");
+                    println!("{}", i18n::label("cli-help"));
                     return Ok(None);
                 }
-                _ => return Err("Unknown argument. Use --help for usage.".into()),
+                _ => return Err(i18n::text("cli-unknown-argument")),
             }
         }
         if options.demo && (options.store.is_some() || options.onboarding_demo) {
-            return Err("Use --demo, --store, or --onboarding-demo separately.".into());
+            return Err(i18n::text("cli-demo-conflict"));
         }
         if options.loading_demo
             && (options.demo || options.store.is_some() || options.onboarding_demo)
         {
-            return Err("--loading-demo cannot be combined with another mode.".into());
+            return Err(i18n::text("cli-loading-conflict"));
         }
         Ok(Some(options))
     }

@@ -96,7 +96,7 @@ impl Theme {
             .hover(move |style| style.bg(rgb(colors.nav_hover)))
     }
 
-    pub fn shortcut(&self, keys: &'static str, label: impl Into<SharedString>) -> Div {
+    pub fn shortcut(&self, keys: SharedString, label: impl Into<SharedString>) -> Div {
         div()
             .flex()
             .flex_shrink_0()

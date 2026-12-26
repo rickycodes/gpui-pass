@@ -1,4 +1,5 @@
 use super::*;
+use crate::{FluentArgs, i18n};
 
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -60,6 +61,13 @@ struct RadiusOverrides {
     field: Option<f32>,
 }
 
+fn report_theme_error(id: &str, path: &std::path::Path, error: String) {
+    let mut args = FluentArgs::new();
+    args.set("path", path.to_string_lossy());
+    args.set("error", error);
+    eprintln!("{}", i18n::text_with_args(id, &args));
+}
+
 impl Theme {
     /// Load the optional user theme over the built-in defaults. Invalid files
     /// are ignored as a whole so partial parsing cannot leave a mixed theme.
@@ -71,7 +79,7 @@ impl Theme {
             Ok(source) => source,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Self::default(),
             Err(error) => {
-                eprintln!("Could not read theme config {}: {error}", path.display());
+                report_theme_error("theme-read-failed", &path, error.to_string());
                 return Self::default();
             }
         };
@@ -81,7 +89,7 @@ impl Theme {
         match result {
             Ok(theme) => theme,
             Err(error) => {
-                eprintln!("Ignoring invalid theme config {}: {error}", path.display());
+                report_theme_error("theme-invalid", &path, error);
                 Self::default()
             }
         }
@@ -156,16 +164,21 @@ impl TryFrom<ThemeOverrides> for Theme {
 fn parse_color(name: &str, value: &str) -> Result<u32, String> {
     let digits = value.strip_prefix('#').unwrap_or(value);
     let expected_len = if name == "selection" { 8 } else { 6 };
-    if digits.len() != expected_len || !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        let format = if expected_len == 8 {
-            "#RRGGBBAA"
-        } else {
-            "#RRGGBB"
-        };
-        return Err(format!("colors.{name} must be {format}"));
+    if digits.len() == expected_len
+        && digits.bytes().all(|byte| byte.is_ascii_hexdigit())
+        && let Ok(color) = u32::from_str_radix(digits, 16)
+    {
+        return Ok(color);
     }
-    u32::from_str_radix(digits, 16)
-        .map_err(|_| format!("colors.{name} is not a valid hexadecimal color"))
+    let format = if expected_len == 8 {
+        "#RRGGBBAA"
+    } else {
+        "#RRGGBB"
+    };
+    let mut args = FluentArgs::new();
+    args.set("name", name);
+    args.set("format", format);
+    Err(i18n::text_with_args("theme-color-format", &args))
 }
 
 fn metric(
@@ -177,7 +190,11 @@ fn metric(
 ) -> Result<(), String> {
     if let Some(value) = value {
         if !value.is_finite() || !(min..=max).contains(&value) {
-            return Err(format!("{name} must be between {min} and {max}"));
+            let mut args = FluentArgs::new();
+            args.set("name", name);
+            args.set("min", min);
+            args.set("max", max);
+            return Err(i18n::text_with_args("theme-metric-range", &args));
         }
         *target = value;
     }

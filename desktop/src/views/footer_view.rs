@@ -3,7 +3,7 @@ use super::*;
 fn footer_shortcut(
     theme: &Theme,
     selector: &'static str,
-    keys: &'static str,
+    keys: SharedString,
     label: SharedString,
 ) -> Div {
     theme
@@ -20,13 +20,14 @@ impl PassApp {
                 notification.kind == NotificationKind::Error,
             )
         } else if let Some(status) = self.state.operation_status() {
+            let title = i18n::label(status.title);
+            let detail = i18n::label(status.detail);
+            let mut args = FluentArgs::new();
+            args.set("title", title.as_str());
+            args.set("detail", detail.as_str());
             notification_bar(
                 &self.state.theme,
-                format!(
-                    "{} · {}",
-                    i18n::text(status.title),
-                    i18n::text(status.detail)
-                ),
+                i18n::text_with_args("operation-summary", &args),
                 false,
             )
         } else if self.state.device_verification.running()
@@ -106,7 +107,7 @@ impl PassApp {
                     footer.child(footer_shortcut(
                         &self.state.theme,
                         "footer-shortcut-search",
-                        "Ctrl F",
+                        i18n::label("shortcut-keys-search"),
                         i18n::label("shortcut-search"),
                     ))
                 })
@@ -114,7 +115,7 @@ impl PassApp {
                     footer.child(footer_shortcut(
                         &self.state.theme,
                         "footer-shortcut-browse",
-                        "↑ ↓",
+                        i18n::label("shortcut-keys-browse"),
                         i18n::label("shortcut-browse"),
                     ))
                 })
@@ -122,7 +123,7 @@ impl PassApp {
                     footer.child(footer_shortcut(
                         &self.state.theme,
                         "footer-shortcut-reveal",
-                        "Enter",
+                        i18n::label("shortcut-keys-reveal"),
                         i18n::label("shortcut-reveal"),
                     ))
                 })
@@ -130,7 +131,7 @@ impl PassApp {
                     footer.child(footer_shortcut(
                         &self.state.theme,
                         "footer-shortcut-copy",
-                        "Ctrl Shift C",
+                        i18n::label("shortcut-keys-copy"),
                         i18n::label("shortcut-copy"),
                     ))
                 })
@@ -138,7 +139,7 @@ impl PassApp {
                     footer.child(footer_shortcut(
                         &self.state.theme,
                         "footer-shortcut-refresh",
-                        "Ctrl R",
+                        i18n::label("shortcut-keys-refresh"),
                         i18n::label("shortcut-refresh"),
                     ))
                 })
@@ -146,7 +147,7 @@ impl PassApp {
                     footer.child(footer_shortcut(
                         &self.state.theme,
                         "footer-shortcut-new-entry",
-                        "Ctrl N",
+                        i18n::label("shortcut-keys-new-entry"),
                         i18n::label("shortcut-new-entry"),
                     ))
                 })
@@ -154,7 +155,7 @@ impl PassApp {
                     footer.child(footer_shortcut(
                         &self.state.theme,
                         "footer-shortcut-hide",
-                        "Esc",
+                        i18n::label("shortcut-keys-escape"),
                         i18n::label("shortcut-hide"),
                     ))
                 })
@@ -162,7 +163,7 @@ impl PassApp {
                     footer.child(footer_shortcut(
                         &self.state.theme,
                         "footer-shortcut-cancel",
-                        "Esc",
+                        i18n::label("shortcut-keys-escape"),
                         i18n::label("cancel"),
                     ))
                 })

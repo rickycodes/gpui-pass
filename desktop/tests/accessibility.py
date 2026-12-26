@@ -103,7 +103,8 @@ def exercise(bus, app):
     wait_for(Role.IMAGE, "Password QR code")
     click("Cancel")
     click("Delete")
-    wait_for(Role.ALERT, f"REMOVE PASSWORD ENTRY {entry}")
+    # Fluent isolates the title and entry path for bidirectional text.
+    wait_for(Role.ALERT, f"\u2068REMOVE PASSWORD ENTRY\u2069 \u2068{entry}\u2069")
     click("Cancel")
     click("Lock")
     locked = wait_for(Role.DIALOG, "Password store locked")

@@ -1,4 +1,28 @@
 # English source catalog. Keep message IDs stable; add translated catalogs by locale.
+window-title = pass — Password store
+startup-hardening-failed = Could not disable process dumps; refusing to open the password client.
+startup-window-failed = Could not open a GPUI window. Check your display and graphics driver.
+# Keep executable names, options and environment variables unchanged.
+cli-help = gpui-pass [--store DIRECTORY] [--gpg /absolute/path/to/gpg] [--demo | --loading-demo | --onboarding-demo]
+
+    Browse and create encrypted entries in a pass store. Defaults to PASSWORD_STORE_DIR or ~/.password-store.
+    --demo uses fictional entries in memory and never opens a password store.
+    --loading-demo holds the UI on its loading spinner without opening a password store.
+    --onboarding-demo previews setup with fictional selectable GPG keys; it does not write files or invoke GnuPG.
+cli-store-required = --store requires a directory
+cli-gpg-required = --gpg requires an absolute executable path
+cli-unknown-argument = Unknown argument. Use --help for usage.
+cli-demo-conflict = Use --demo, --store, or --onboarding-demo separately.
+cli-loading-conflict = --loading-demo cannot be combined with another mode.
+config-read-failed = Could not read gpui-pass configuration: { $error }
+config-missing-home = no home or XDG config directory
+config-relative-store = store_path must be absolute
+config-relative-xdg = XDG_CONFIG_HOME must be absolute
+theme-read-failed = Could not read theme config { $path }: { $error }
+theme-invalid = Ignoring invalid theme config { $path }: { $error }
+theme-color-format = colors.{ $name } must be { $format }
+theme-metric-range = { $name } must be between { $min } and { $max }
+
 empty-store-title = Your passwords, at home.
 empty-store-help = Open an existing pass store to browse your entries. Your keys stay with GnuPG.
 no-search-results = No results
@@ -90,9 +114,14 @@ choose-store-location = Choose location…
 store-location-help = Choose an empty folder or create a folder in the picker.
 store-folder-picker-error = Unable to open the folder picker.
 gpg-recipients = GPG RECIPIENTS
-gpg-recipient-choices = Choose from { $count } GPG keys
+gpg-recipient-choices = { $count ->
+    [one] Choose from { $count } GPG key
+   *[other] Choose from { $count } GPG keys
+}
 gpg-recipient-hide-choices = Hide GPG key choices
 remove-password-entry = REMOVE PASSWORD ENTRY
+confirmation-label = { $title } { $entry }
+operation-summary = { $title } · { $detail }
 demo-store = DEMO STORE
 current-store = CURRENT STORE
 demo = DEMO
@@ -132,6 +161,14 @@ edit-conflict-discarded = Your edits were discarded. Reveal the entry to load it
 
 smartcard-status = Smartcard status
 device-connected = Connected
+# Display only. Key bindings are defined in app_actions.rs.
+shortcut-keys-search = Ctrl F
+shortcut-keys-browse = ↑ ↓
+shortcut-keys-reveal = Enter
+shortcut-keys-copy = Ctrl Shift C
+shortcut-keys-refresh = Ctrl R
+shortcut-keys-new-entry = Ctrl N
+shortcut-keys-escape = Esc
 shortcut-search = Search
 shortcut-browse = Browse
 shortcut-reveal = Reveal
@@ -178,6 +215,7 @@ card-event-agent-busy = GnuPG agent is busy
 smartcard-firmware-version = Firmware { $version }
 smartcard-connected-to-computer = Connected to this computer
 smartcard-usb-device = USB device
+smartcard-usb-device-value = { $product } · { $id }
 smartcard-usb-location = USB location
 smartcard-device = Device
 smartcard-form-factor = Form factor
@@ -188,6 +226,7 @@ smartcard-card-version = Card version
 smartcard-manufacturer = Manufacturer
 smartcard-key-algorithms = Key algorithms
 smartcard-pin-retries = PIN retries
+smartcard-pin-retries-value = { $user } · { $reset } · { $admin }
 smartcard-signature-count = Signature count
 smartcard-loading-card-details = Loading card details from GnuPG…
 smartcard-gnupg-delayed = USB detected your YubiKey, but GnuPG hasn’t returned card details. Retrying automatically. Run gpg --card-status to check.

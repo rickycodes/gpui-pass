@@ -224,7 +224,7 @@ pub fn run() {
         };
     }
     if harden_process().is_err() {
-        eprintln!("Could not disable process dumps; refusing to open the password client.");
+        eprintln!("{}", i18n::label("startup-hardening-failed"));
         std::process::exit(1);
     }
     diagnostics::init();
@@ -252,7 +252,7 @@ pub fn run() {
                 window_min_size: Some(size(px(940.), px(640.))),
                 is_resizable: true,
                 titlebar: Some(TitlebarOptions {
-                    title: Some(SharedString::from("pass — Password store")),
+                    title: Some(i18n::label("window-title")),
                     ..Default::default()
                 }),
                 app_id: Some("dev.gpui-pass".into()),
@@ -273,7 +273,7 @@ pub fn run() {
         cx.spawn(async move |cx| match opening.await {
             Ok(_) => cx.update(|cx| cx.activate(true)),
             Err(_) => {
-                eprintln!("Could not open a GPUI window. Check your display and graphics driver.");
+                eprintln!("{}", i18n::label("startup-window-failed"));
                 cx.update(|cx| cx.quit());
             }
         })

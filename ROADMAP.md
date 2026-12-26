@@ -4,6 +4,8 @@ The latest published release is [v1.2.0](https://github.com/rickycodes/gpui-pass
 
 ## Unreleased
 
+- Window titles, shortcut labels, accessibility announcements, CLI help
+  and configuration errors use the English Fluent catalog.
 - The sidebar and onboarding GPG key menu use the same damped spring
   for wheel and trackpad scrolling.
   Keyboard navigation and search still jump directly to the selected row.
@@ -60,7 +62,7 @@ Git integration, remote sync, cross-platform support, key management, and additi
 - Edit and delete individual entries. The editor is bounded and preserves supported text exactly. Revision checks, explicit conflict choices, and a per-entry lock protect app writes; other store writers do not participate in that lock and may still race the final check and rename.
 - Move or rename an entry by choosing an existing folder or entering a relative destination path; create missing folders as needed. Preserve ciphertext when recipient IDs match; otherwise decrypt and re-encrypt for the destination before removing the source. If the source revision changes during re-encryption, retain both copies for recovery.
 - Use the existing GnuPG agent and card flow, show operation feedback in a shared notification bar, and report card status. YubiKey model and verification support are available where dependencies and hardware permit.
-- Load the English source catalog from Fluent. Completing string migration and adding other languages remain post-v1 work.
+- Load the English source catalog from Fluent.
 - Share titlebar and window-control construction across the main and create
   views; input hit testing and IME cursor placement use measured GPUI text
   layout rather than a fixed character advance.
@@ -191,7 +193,7 @@ The initial format is intentionally not a complete clone of a `pass` store.
 
 ### Additional after-v1 follow-ups
 
-- Complete the Fluent migration and add maintained translations.
+- Add maintained translations beyond `en-US` and select the catalog from the system locale.
 - Generator profiles by folder and named store profiles.
 - Credential rotation sessions, hand-typing view, quick-copy fields, and local TOTP.
 - Export a single entry to another recipient and local links that open a selected entry.

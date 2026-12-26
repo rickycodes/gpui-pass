@@ -30,9 +30,12 @@ impl PassApp {
         );
         let title = i18n::label(title);
         let warning = i18n::label(warning);
+        let mut args = FluentArgs::new();
+        args.set("title", title.as_str());
+        args.set("entry", entry.name());
         centered_screen(screen_id)
             .role(gpui::Role::AlertDialog)
-            .aria_label(format!("{title} {}", entry.name()))
+            .aria_label(i18n::text_with_args("confirmation-label", &args))
             .aria_description(warning.clone())
             .child(
                 theme
