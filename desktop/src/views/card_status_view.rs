@@ -15,8 +15,8 @@ fn card_event_title(event: CardEvent) -> &'static str {
     }
 }
 
-fn info_row(theme: &Theme, key: &'static str, detail: String) -> gpui::Stateful<Div> {
-    let label = SharedString::from(i18n::text(key));
+fn info_row(theme: &Theme, key: &'static str, detail: &str) -> gpui::Stateful<Div> {
+    let label = i18n::label(key);
     let detail = SharedString::from(detail);
     div()
         .id(key)
@@ -63,7 +63,7 @@ impl PassApp {
         let mut page = div()
             .id("yubikey-status-page")
             .role(gpui::Role::Region)
-            .aria_label(i18n::text("smartcard-status"))
+            .aria_label(i18n::label("smartcard-status"))
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
@@ -91,7 +91,7 @@ impl PassApp {
                 ("smartcard-no-additional-details", theme.colors.muted)
             };
             page = page.child(
-                status_text("card-details-status", i18n::text(key), delayed)
+                status_text("card-details-status", i18n::label(key), delayed)
                     .max_w(px(CARD_WIDTH))
                     .text_size(px(12.))
                     .text_color(rgb(color)),
@@ -99,14 +99,10 @@ impl PassApp {
         }
         if let Some(record) = card.history.front() {
             let mut args = FluentArgs::new();
-            args.set(
-                "event",
-                i18n::text(card_event_title(record.observation.event)),
-            );
-            args.set(
-                "operation",
-                i18n::text(card_operation_label(record.operation)),
-            );
+            let event = i18n::label(card_event_title(record.observation.event));
+            let operation = i18n::label(card_operation_label(record.operation));
+            args.set("event", event.as_str());
+            args.set("operation", operation.as_str());
             page = page.child(
                 status_text(
                     "card-activity",
@@ -142,14 +138,14 @@ impl PassApp {
                 let label = if running { "verifying" } else { "verify" };
                 actions.child(
                     theme
-                        .button("verify-device", i18n::text(label), true)
+                        .button("verify-device", i18n::label(label), true)
                         .on_click(cx.listener(|app, _, _, cx| app.verify_device(cx))),
                 )
             })
             .when(running, |actions| {
                 actions.child(
                     theme
-                        .button("cancel-verification", i18n::text("cancel"), false)
+                        .button("cancel-verification", i18n::label("cancel"), false)
                         .on_click(cx.listener(|app, _, _, cx| {
                             app.state.device_verification.cancel();
                             cx.notify();
@@ -158,14 +154,14 @@ impl PassApp {
             })
             .child(
                 theme
-                    .button("yubikey-back", i18n::text("back"), false)
+                    .button("yubikey-back", i18n::label("back"), false)
                     .on_click(cx.listener(|app, _, _, cx| app.leave_card_status(cx))),
             );
         div()
             .flex()
             .items_center()
             .justify_between()
-            .child(theme.page_title(i18n::text("smartcard-status")))
+            .child(theme.page_title(i18n::label("smartcard-status")))
             .child(actions)
     }
 
@@ -180,9 +176,9 @@ impl PassApp {
             .map(|version| {
                 let mut args = FluentArgs::new();
                 args.set("version", version);
-                i18n::text_with_args("smartcard-firmware-version", &args)
+                i18n::text_with_args("smartcard-firmware-version", &args).into()
             })
-            .unwrap_or_else(|| i18n::text("smartcard-connected-to-computer"));
+            .unwrap_or_else(|| i18n::label("smartcard-connected-to-computer"));
         Some(
             div()
                 .w_full()
@@ -213,13 +209,13 @@ impl PassApp {
                         .flex_col()
                         .items_start()
                         .gap(px(10.))
-                        .child(theme.status_badge(i18n::text("device-connected")))
+                        .child(theme.status_badge(i18n::label("device-connected")))
                         .child(
                             div()
                                 .text_size(px(24.))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(rgb(theme.colors.ink))
-                                .child(device_type.to_owned()),
+                                .child(SharedString::from(device_type)),
                         )
                         .child(
                             div()
@@ -235,19 +231,19 @@ impl PassApp {
         let theme = &self.state.theme;
         let mut rows = div().max_w(px(CARD_WIDTH)).flex().flex_col().gap(px(1.));
         let mut has_details = false;
-        let mut add = |key, value| {
+        let mut add = |key, value: &str| {
             rows.extend([info_row(theme, key, value).into_any_element()]);
             has_details = true;
         };
         if let Some(usb) = &self.state.yubikey_status.usb_reader {
             add(
                 "smartcard-usb-device",
-                format!(
+                &format!(
                     "{} · {:04x}:{:04x}",
                     usb.product, usb.vendor_id, usb.product_id
                 ),
             );
-            add("smartcard-usb-location", usb.location.clone());
+            add("smartcard-usb-location", &usb.location);
         }
         let info = self.state.yubikey_status.info.as_ref();
         let card = self.state.card_status.details.as_ref();
@@ -276,24 +272,24 @@ impl PassApp {
             ),
         ] {
             if let Some(value) = value {
-                add(key, value.clone());
+                add(key, value);
             }
         }
         if let Some(details) = card {
             if !details.key_attributes.is_empty() {
                 add(
                     "smartcard-key-algorithms",
-                    details.key_attributes.join(" · "),
+                    &details.key_attributes.join(" · "),
                 );
             }
             if let Some([user, reset, admin]) = details.pin_retries {
                 add(
                     "smartcard-pin-retries",
-                    format!("{user} · {reset} · {admin}"),
+                    &format!("{user} · {reset} · {admin}"),
                 );
             }
             if let Some(count) = details.signature_count {
-                add("smartcard-signature-count", count.to_string());
+                add("smartcard-signature-count", &count.to_string());
             }
         }
         has_details.then(|| {
@@ -301,7 +297,7 @@ impl PassApp {
                 .flex()
                 .flex_col()
                 .gap(px(12.))
-                .child(theme.label(i18n::text("card-details")))
+                .child(theme.label(i18n::label("card-details")))
                 .child(rows)
         })
     }

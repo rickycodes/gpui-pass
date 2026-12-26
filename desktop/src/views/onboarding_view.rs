@@ -12,20 +12,20 @@ impl PassApp {
         let pending = onboarding.pending.is_some();
         let preview = onboarding.preview;
         let initialize_label = if pending {
-            i18n::text("initializing")
+            i18n::label("initializing")
         } else {
-            i18n::text("initialize-store")
+            i18n::label("initialize-store")
         };
-        let recipient_hint = i18n::text("gpg-recipient-setup-hint");
+        let recipient_hint = i18n::label("gpg-recipient-setup-hint");
         let choices_open = onboarding.recipient_picker_open;
         let choice_count = onboarding.recipient_choices.len();
         let picker_width = px(260.);
         let recipient_picker_label = if choices_open {
-            i18n::text("gpg-recipient-hide-choices")
+            i18n::label("gpg-recipient-hide-choices")
         } else {
             let mut args = FluentArgs::new();
             args.set("count", choice_count as i64);
-            i18n::text_with_args("gpg-recipient-choices", &args)
+            i18n::text_with_args("gpg-recipient-choices", &args).into()
         };
         let picker_entity = cx.entity().clone();
         let recipient_picker_button = self
@@ -79,7 +79,7 @@ impl PassApp {
                 let mut recipient_choices = div()
                     .id("onboarding-recipient-choices")
                     .role(gpui::Role::Menu)
-                    .aria_label(i18n::text("gpg-recipients"))
+                    .aria_label(i18n::label("gpg-recipients"))
                     .w(bounds.size.width)
                     .occlude()
                     .on_mouse_down_out(cx.listener(
@@ -103,8 +103,8 @@ impl PassApp {
                     .border_color(rgb(self.state.theme.colors.border))
                     .bg(rgb(self.state.theme.colors.surface));
                 for (index, choice) in onboarding.recipient_choices.iter().enumerate() {
-                    let label = SharedString::from(choice.label.clone());
-                    let fingerprint = SharedString::from(choice.fingerprint.clone());
+                    let label = SharedString::from(&choice.label);
+                    let fingerprint = SharedString::from(&choice.fingerprint);
                     let hover_color = self.state.theme.colors.hover;
                     let surface_color = self.state.theme.colors.surface;
                     let border_color = self.state.theme.colors.border;
@@ -152,7 +152,7 @@ impl PassApp {
                         cx,
                     ))
             });
-        let mode = SharedString::from(i18n::text(if preview { "dry-run" } else { "local-only" }));
+        let mode = i18n::label(if preview { "dry-run" } else { "local-only" });
         let panel = self
             .state
             .theme
@@ -166,7 +166,7 @@ impl PassApp {
                     .child(
                         self.state
                             .theme
-                            .panel_title(i18n::text("setup-store-title")),
+                            .panel_title(i18n::label("setup-store-title")),
                     )
                     .child(self.state.theme.status_badge(mode.clone())),
             )
@@ -175,20 +175,20 @@ impl PassApp {
                     .text_size(px(14.))
                     .line_height(px(22.))
                     .text_color(rgb(self.state.theme.colors.muted))
-                    .child(i18n::text("onboarding-store-description")),
+                    .child(i18n::label("onboarding-store-description")),
             )
             .child(
                 div()
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(self.state.theme.label(i18n::text("store-location")))
+                    .child(self.state.theme.label(i18n::label("store-location")))
                     .child(
                         self.state
                             .theme
                             .button(
                                 "onboarding-choose-location",
-                                i18n::text("choose-store-location"),
+                                i18n::label("choose-store-location"),
                                 false,
                             )
                             .on_click(cx.listener(|app, _, window, cx| {
@@ -216,9 +216,9 @@ impl PassApp {
                 div()
                     .text_size(px(12.))
                     .text_color(rgb(self.state.theme.colors.muted))
-                    .child(i18n::text("store-location-help")),
+                    .child(i18n::label("store-location-help")),
             )
-            .child(self.state.theme.label(i18n::text("gpg-recipients")))
+            .child(self.state.theme.label(i18n::label("gpg-recipients")))
             .child(self.custom_entry_name_field(window, cx))
             .when(choice_count > 0, |panel| panel.child(recipient_picker))
             .child(self.state.theme.help_text(recipient_hint))
@@ -233,7 +233,7 @@ impl PassApp {
                             .theme
                             .button(
                                 "onboarding-open-store",
-                                i18n::text("open-existing-store"),
+                                i18n::label("open-existing-store"),
                                 false,
                             )
                             .on_click(cx.listener(|app, _, window, cx| app.open_store(window, cx))),
@@ -264,7 +264,7 @@ impl PassApp {
                     .theme
                     .form_scroll("onboarding-content-scroll")
                     .role(gpui::Role::Form)
-                    .aria_label(i18n::text("setup-store-title"))
+                    .aria_label(i18n::label("setup-store-title"))
                     .aria_description(mode)
                     .child(panel),
             )

@@ -10,7 +10,7 @@ impl PassApp {
                 "remove-password-entry",
                 "delete-entry-history-warning",
                 theme
-                    .destructive_button("confirm-delete", i18n::text("delete-entry"))
+                    .destructive_button("confirm-delete", i18n::label("delete-entry"))
                     .on_click(cx.listener(|app, _, _, cx| app.confirm_delete(cx))),
             ),
             Some(PendingConfirmation::Overwrite(pending)) => (
@@ -19,7 +19,7 @@ impl PassApp {
                 "overwrite-entry-title",
                 "overwrite-entry-help",
                 theme
-                    .danger_button("confirm-overwrite", i18n::text("overwrite-entry-confirm"))
+                    .danger_button("confirm-overwrite", i18n::label("overwrite-entry-confirm"))
                     .on_click(cx.listener(|app, _, _, cx| app.confirm_overwrite(cx))),
             ),
             None => return div().into_any_element(),
@@ -28,8 +28,8 @@ impl PassApp {
             self.state.pending_confirmation,
             Some(PendingConfirmation::Delete(_))
         );
-        let title = SharedString::from(i18n::text(title));
-        let warning = SharedString::from(i18n::text(warning));
+        let title = i18n::label(title);
+        let warning = i18n::label(warning);
         centered_screen(screen_id)
             .role(gpui::Role::AlertDialog)
             .aria_label(format!("{title} {}", entry.name()))
@@ -56,7 +56,7 @@ impl PassApp {
                         div()
                             .text_size(px(24.))
                             .font_weight(FontWeight::MEDIUM)
-                            .child(entry.name().to_owned()),
+                            .child(SharedString::from(entry.name())),
                     )
                     .child(
                         status_text("confirmation-warning", warning, true)
@@ -71,7 +71,7 @@ impl PassApp {
                             .gap(px(10.))
                             .child(
                                 theme
-                                    .button("cancel-confirmation", i18n::text("cancel"), false)
+                                    .button("cancel-confirmation", i18n::label("cancel"), false)
                                     .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
                             )
                             .child(confirm),

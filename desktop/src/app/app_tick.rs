@@ -252,7 +252,7 @@ impl PassApp {
 
     fn set_notification(&mut self, message: String, kind: NotificationKind) {
         self.state.notification = Some(TransientNotification {
-            message,
+            message: message.into(),
             kind,
             expires_at: Instant::now() + constants::NOTIFICATION_TIMEOUT,
         });

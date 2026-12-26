@@ -1,5 +1,6 @@
 use fluent_bundle::{FluentArgs, FluentResource, concurrent::FluentBundle};
-use std::sync::OnceLock;
+use gpui::SharedString;
+use std::{borrow::Cow, sync::OnceLock};
 use unic_langid::LanguageIdentifier;
 
 const EN_US: &str = include_str!("../../../locales/en-US/main.ftl");
@@ -21,24 +22,34 @@ impl Localization {
     }
 
     fn text(&self, id: &str) -> String {
-        self.format(id, None)
+        self.format(id, None).into_owned()
     }
 
-    fn format(&self, id: &str, args: Option<&FluentArgs<'_>>) -> String {
-        let Some(message) = self.bundle.get_message(id) else {
-            return id.to_owned();
+    fn format(&self, id: &str, args: Option<&FluentArgs<'_>>) -> Cow<'_, str> {
+        let Some(pattern) = self
+            .bundle
+            .get_message(id)
+            .and_then(|message| message.value())
+        else {
+            return Cow::Owned(id.to_owned());
         };
-        let Some(pattern) = message.value() else {
-            return id.to_owned();
-        };
-        let mut errors = Vec::new();
-        self.bundle
-            .format_pattern(pattern, args, &mut errors)
-            .into_owned()
+        self.bundle.format_pattern(pattern, args, &mut Vec::new())
     }
 }
 
 static LOCALIZATION: OnceLock<Localization> = OnceLock::new();
+
+// Fluent borrows plain labels from the process-lifetime catalog. Formatted
+// messages can still be owned; never retain their arguments in a cache.
+pub fn label(id: &str) -> SharedString {
+    match LOCALIZATION
+        .get_or_init(Localization::english)
+        .format(id, None)
+    {
+        Cow::Borrowed(value) => SharedString::new_static(value),
+        Cow::Owned(value) => value.into(),
+    }
+}
 
 pub fn text(id: &str) -> String {
     LOCALIZATION.get_or_init(Localization::english).text(id)
@@ -48,6 +59,7 @@ pub fn text_with_args(id: &str, args: &FluentArgs<'_>) -> String {
     LOCALIZATION
         .get_or_init(Localization::english)
         .format(id, Some(args))
+        .into_owned()
 }
 fn core_error_id(error: &gpui_pass_core::Error) -> &'static str {
     use gpui_pass_core::Error;
@@ -99,7 +111,7 @@ mod tests {
     #[test]
     fn clipboard_countdown_formats_the_number_and_plural() {
         let localization = Localization::english();
-        fn plain(text: String) -> String {
+        fn plain(text: Cow<'_, str>) -> String {
             text.chars()
                 .filter(|character| !matches!(character, '\u{2068}' | '\u{2069}'))
                 .collect()
@@ -122,7 +134,7 @@ mod tests {
     #[test]
     fn memorable_word_labels_use_singular_and_plural_forms() {
         let localization = Localization::english();
-        let plain = |text: String| {
+        let plain = |text: Cow<'_, str>| {
             text.chars()
                 .filter(|character| !matches!(character, '\u{2068}' | '\u{2069}'))
                 .collect::<String>()

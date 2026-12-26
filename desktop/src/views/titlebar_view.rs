@@ -42,7 +42,7 @@ impl PassApp {
                     .when(!self.state.lock.locked(), |logo| {
                         logo.tab_index(0)
                             .role(gpui::Role::Button)
-                            .aria_label(i18n::text("your-entries"))
+                            .aria_label(i18n::label("your-entries"))
                             .focus_visible(|style| style.bg(rgb(self.state.theme.colors.nav_hover)))
                     })
                     .flex()
@@ -80,14 +80,14 @@ impl PassApp {
                         .text_size(px(10.))
                         .font_family(self.state.theme.mono_font)
                         .text_color(rgb(self.state.theme.colors.nav_muted))
-                        .child(i18n::text("demo")),
+                        .child(i18n::label("demo")),
                 )
             })
             .when(!self.state.demo && self.state.store.is_some(), |header| {
                 header.child(
                     self.state
                         .theme
-                        .nav_link("open-create-entry", i18n::text("new-entry"), false)
+                        .nav_link("open-create-entry", i18n::label("new-entry"), false)
                         .track_focus(&self.state.keyboard[FocusTarget::Create])
                         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(
@@ -103,7 +103,7 @@ impl PassApp {
                             .theme
                             .nav_link(
                                 "open-yubikey-status",
-                                i18n::text("card-status"),
+                                i18n::label("card-status"),
                                 self.state.navigation.page() == Page::CardDetails,
                             )
                             .track_focus(&self.state.keyboard[FocusTarget::Card])
@@ -119,7 +119,7 @@ impl PassApp {
             .child(
                 self.state
                     .theme
-                    .nav_link("refresh", i18n::text("refresh"), false)
+                    .nav_link("refresh", i18n::label("refresh"), false)
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
                         cx.stop_propagation();
                     })
@@ -129,7 +129,7 @@ impl PassApp {
                 links.child(
                     self.state
                         .theme
-                        .nav_link("lock", i18n::text("lock"), false)
+                        .nav_link("lock", i18n::label("lock"), false)
                         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(cx.listener(|app, _, _, cx| app.lock(cx))),
                 )
@@ -174,7 +174,7 @@ impl PassApp {
             .theme
             .control(id)
             .role(gpui::Role::Button)
-            .aria_label(i18n::text(id))
+            .aria_label(i18n::label(id))
             .size(px(30.))
             .border_1()
             .border_color(rgb(border))

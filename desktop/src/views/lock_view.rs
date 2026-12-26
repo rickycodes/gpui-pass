@@ -6,16 +6,16 @@ impl PassApp {
         let lock = &self.state.lock;
         let unavailable = !self.state.demo && !matches!(lock.policy, Some(Ok(_)));
         let (message, color) = match &lock.state {
-            _ if unavailable => (i18n::text("unlock-unavailable"), theme.colors.danger),
-            LockState::Failed(error) => (i18n::core_error(error), theme.colors.danger),
+            _ if unavailable => (i18n::label("unlock-unavailable"), theme.colors.danger),
+            LockState::Failed(error) => (i18n::core_error(error).into(), theme.colors.danger),
             LockState::Checking(_) => (
-                i18n::text("status-follow-prompt-to-unlock"),
+                i18n::label("status-follow-prompt-to-unlock"),
                 theme.colors.muted,
             ),
-            _ if self.state.demo => (i18n::text("unlock-demo"), theme.colors.muted),
-            _ => (i18n::text("unlock-help"), theme.colors.muted),
+            _ if self.state.demo => (i18n::label("unlock-demo"), theme.colors.muted),
+            _ => (i18n::label("unlock-help"), theme.colors.muted),
         };
-        let title = SharedString::from(i18n::text("store-locked"));
+        let title = i18n::label("store-locked");
         let content = div()
             .flex()
             .flex_col()
@@ -42,7 +42,7 @@ impl PassApp {
                 let label = if lock.checking() { "cancel" } else { "unlock" };
                 view.child(
                     theme
-                        .button("unlock", i18n::text(label), true)
+                        .button("unlock", i18n::label(label), true)
                         .w(px(120.))
                         .flex_shrink_0()
                         .on_click(cx.listener(|app, _, _, cx| {

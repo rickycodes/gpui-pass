@@ -65,7 +65,7 @@ impl PassApp {
             let selected = self.state.composer_mode == mode;
             self.state
                 .theme
-                .button(id, i18n::text(label), selected)
+                .button(id, i18n::label(label), selected)
                 .role(gpui::Role::RadioButton)
                 .aria_toggled(selected.into())
                 .on_click(cx.listener(move |app, _, _, cx| app.select_composer_mode(mode, cx)))
@@ -73,7 +73,7 @@ impl PassApp {
         div()
             .id("composer-mode")
             .role(gpui::Role::RadioGroup)
-            .aria_label(i18n::text("composer-mode"))
+            .aria_label(i18n::label("composer-mode"))
             .flex()
             .items_center()
             .gap(px(8.))
@@ -97,7 +97,7 @@ impl PassApp {
             .theme
             .control("composer-strength-slider")
             .role(gpui::Role::Slider)
-            .aria_label(i18n::text("memorable-strength"))
+            .aria_label(i18n::label("memorable-strength"))
             .aria_orientation(gpui::Orientation::Horizontal)
             .aria_min_numeric_value(MIN_MEMORABLE_WORDS as f64)
             .aria_max_numeric_value(MAX_MEMORABLE_WORDS as f64)
@@ -242,7 +242,7 @@ impl PassApp {
         label: &'static str,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        let label = SharedString::from(i18n::text(label));
+        let label = i18n::label(label);
         self.state
             .theme
             .control(id)
@@ -299,20 +299,20 @@ impl PassApp {
             footer = footer.child(
                 self.state
                     .theme
-                    .button("generate-into-contents", i18n::text("generate"), false)
+                    .button("generate-into-contents", i18n::label("generate"), false)
                     .on_click(cx.listener(|app, _, _, cx| app.generate_into_contents(cx))),
             );
         }
         let save_label = if let Some(save) = &self.state.saving {
             if save.kind.generates_password() {
-                i18n::text("custom-entry-generating")
+                i18n::label("custom-entry-generating")
             } else {
-                i18n::text("custom-entry-saving")
+                i18n::label("custom-entry-saving")
             }
         } else if self.state.composer_mode == ComposerMode::PassDefault {
-            i18n::text("custom-entry-generate-save")
+            i18n::label("custom-entry-generate-save")
         } else {
-            i18n::text("custom-entry-save")
+            i18n::label("custom-entry-save")
         };
         footer.child(
             self.state

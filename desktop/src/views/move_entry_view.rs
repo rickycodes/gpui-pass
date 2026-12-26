@@ -25,8 +25,8 @@ impl PassApp {
                 "duplicate-entry-title",
             ),
         };
-        let title = SharedString::from(i18n::text(title));
-        let help = SharedString::from(i18n::text(help));
+        let title = i18n::label(title);
+        let help = i18n::label(help);
         let mut panel = self
             .state
             .theme
@@ -47,7 +47,7 @@ impl PassApp {
                     .child(
                         self.state
                             .theme
-                            .status_badge(i18n::text("move-entry-policy-aware")),
+                            .status_badge(i18n::label("move-entry-policy-aware")),
                     ),
             )
             .child(
@@ -55,7 +55,7 @@ impl PassApp {
                     .flex()
                     .items_center()
                     .gap(px(12.))
-                    .child(self.move_path_card("move-entry-from", dialog.source.name().to_owned()))
+                    .child(self.move_path_card("move-entry-from", dialog.source.name().into()))
                     .child(
                         div()
                             .text_size(px(20.))
@@ -65,39 +65,39 @@ impl PassApp {
                     .child(self.move_path_card(
                         "move-entry-to",
                         if let Some(pending) = &dialog.pending {
-                            pending.destination.name().to_owned()
+                            pending.destination.name().into()
                         } else if input_path.is_empty() {
-                            i18n::text("move-entry-choose-path")
+                            i18n::label("move-entry-choose-path")
                         } else {
-                            input_path.to_owned()
+                            input_path.into()
                         },
                     )),
             )
             .child(self.state.theme.help_text(help.clone()));
         if let Some(pending) = &dialog.pending {
             let status = pending.worker.progress.snapshot();
-            let detail = SharedString::from(i18n::text(status.detail));
+            let detail = i18n::label(status.detail);
             panel = panel.child(
                 announcement("transfer-progress", detail.clone(), false)
                     .flex_1()
                     .flex()
                     .flex_col()
                     .gap(px(4.))
-                    .child(self.state.theme.label(i18n::text(status.title)))
+                    .child(self.state.theme.label(i18n::label(status.title)))
                     .child(self.state.theme.help_text(detail)),
             );
         } else {
-            let folders = SharedString::from(i18n::text("move-entry-existing-folders"));
+            let folders = i18n::label("move-entry-existing-folders");
             panel = panel
                 .child(
                     self.state
                         .theme
-                        .help_text(i18n::text("move-entry-path-help")),
+                        .help_text(i18n::label("move-entry-path-help")),
                 )
                 .child(
                     self.state
                         .theme
-                        .label(i18n::text("move-entry-destination-path")),
+                        .label(i18n::label("move-entry-destination-path")),
                 )
                 .child(
                     div()
@@ -148,7 +148,7 @@ impl PassApp {
                 let colors = &self.state.theme.colors;
                 let error = reason != "move-entry-same-path";
                 panel = panel.child(
-                    status_text("move-entry-path-status", i18n::text(reason), error)
+                    status_text("move-entry-path-status", i18n::label(reason), error)
                         .text_size(px(12.))
                         .text_color(rgb(if error { colors.danger } else { colors.muted })),
                 );
@@ -164,7 +164,7 @@ impl PassApp {
             actions = actions.child(
                 self.state
                     .theme
-                    .button("confirm-move-entry", i18n::text(confirm), true)
+                    .button("confirm-move-entry", i18n::label(confirm), true)
                     .debug_selector(|| "confirm-move-entry".to_owned())
                     .on_click(cx.listener(|app, _, window, cx| app.confirm_move_entry(window, cx))),
             );
@@ -174,7 +174,7 @@ impl PassApp {
                 .theme
                 .button(
                     "cancel-move-entry",
-                    i18n::text(if moving {
+                    i18n::label(if moving {
                         "move-entry-cancel-operation"
                     } else {
                         "cancel"
@@ -197,9 +197,8 @@ impl PassApp {
             .into_any_element()
     }
 
-    fn move_path_card(&self, key: &'static str, path: String) -> gpui::AnyElement {
-        let label = SharedString::from(i18n::text(key));
-        let path = SharedString::from(path);
+    fn move_path_card(&self, key: &'static str, path: SharedString) -> gpui::AnyElement {
+        let label = i18n::label(key);
         div()
             .id(key)
             .role(gpui::Role::Group)
@@ -241,18 +240,16 @@ impl PassApp {
         } else {
             path.matches('/').count() + 1
         };
-        let label = SharedString::from(if path.is_empty() {
-            i18n::text("root-folder")
+        let full_path = SharedString::from(path);
+        let label = if path.is_empty() {
+            i18n::label("root-folder")
+        } else if let Some((_, name)) = path.rsplit_once('/') {
+            name.into()
         } else {
-            path.rsplit('/').next().unwrap_or(path).to_owned()
-        });
-        let full_path = SharedString::from(path.to_owned());
-        let folder = full_path.clone();
-        let selector = if path.is_empty() {
-            "root".to_owned()
-        } else {
-            path.replace('/', "-")
+            full_path.clone()
         };
+        let folder = full_path.clone();
+        let selector = full_path.clone();
         div()
             .id(("move-folder", index))
             .role(gpui::Role::ListBoxOption)
@@ -265,7 +262,13 @@ impl PassApp {
             .aria_size_of_set(count)
             .aria_selected(selected)
             .when(selected, |row| row.aria_active_descendant())
-            .debug_selector(move || format!("move-folder-{selector}"))
+            .debug_selector(move || {
+                if selector.is_empty() {
+                    "move-folder-root".to_owned()
+                } else {
+                    format!("move-folder-{}", selector.replace('/', "-"))
+                }
+            })
             .w_full()
             .h(px(42.))
             .px(px(14.))

@@ -4,7 +4,7 @@ fn footer_shortcut(
     theme: &Theme,
     selector: &'static str,
     keys: &'static str,
-    label: String,
+    label: SharedString,
 ) -> Div {
     theme
         .shortcut(keys, label)
@@ -42,8 +42,8 @@ impl PassApp {
                 .state
                 .clipboard
                 .source()
-                .map(str::to_owned)
-                .unwrap_or_else(|| i18n::text("generic-entry"));
+                .map(Cow::Borrowed)
+                .unwrap_or_else(|| Cow::Owned(i18n::text("generic-entry")));
             footer_bar(&self.state.theme)
                 .justify_between()
                 .bg(rgb(self.state.theme.colors.surface))
@@ -56,7 +56,7 @@ impl PassApp {
                         .text_color(rgb(self.state.theme.colors.ink))
                         .child({
                             let mut args = FluentArgs::new();
-                            args.set("entry", entry_name.as_str());
+                            args.set("entry", entry_name.as_ref());
                             status_text(
                                 "copied-entry",
                                 i18n::text_with_args("copied-entry", &args),
@@ -72,7 +72,7 @@ impl PassApp {
                 .child(
                     self.state
                         .theme
-                        .button("restore-clipboard-now", i18n::text("restore-now"), false)
+                        .button("restore-clipboard-now", i18n::label("restore-now"), false)
                         .h(px(28.))
                         .on_click(cx.listener(|app, _, _, cx| app.restore_pass_clipboard(cx))),
                 )
@@ -107,7 +107,7 @@ impl PassApp {
                         &self.state.theme,
                         "footer-shortcut-search",
                         "Ctrl F",
-                        i18n::text("shortcut-search"),
+                        i18n::label("shortcut-search"),
                     ))
                 })
                 .when(show_browse, |footer| {
@@ -115,7 +115,7 @@ impl PassApp {
                         &self.state.theme,
                         "footer-shortcut-browse",
                         "↑ ↓",
-                        i18n::text("shortcut-browse"),
+                        i18n::label("shortcut-browse"),
                     ))
                 })
                 .when(show_reveal, |footer| {
@@ -123,7 +123,7 @@ impl PassApp {
                         &self.state.theme,
                         "footer-shortcut-reveal",
                         "Enter",
-                        i18n::text("shortcut-reveal"),
+                        i18n::label("shortcut-reveal"),
                     ))
                 })
                 .when(show_copy, |footer| {
@@ -131,7 +131,7 @@ impl PassApp {
                         &self.state.theme,
                         "footer-shortcut-copy",
                         "Ctrl Shift C",
-                        i18n::text("shortcut-copy"),
+                        i18n::label("shortcut-copy"),
                     ))
                 })
                 .when(show_refresh, |footer| {
@@ -139,7 +139,7 @@ impl PassApp {
                         &self.state.theme,
                         "footer-shortcut-refresh",
                         "Ctrl R",
-                        i18n::text("shortcut-refresh"),
+                        i18n::label("shortcut-refresh"),
                     ))
                 })
                 .when(show_new_entry, |footer| {
@@ -147,7 +147,7 @@ impl PassApp {
                         &self.state.theme,
                         "footer-shortcut-new-entry",
                         "Ctrl N",
-                        i18n::text("shortcut-new-entry"),
+                        i18n::label("shortcut-new-entry"),
                     ))
                 })
                 .when(show_hide, |footer| {
@@ -155,7 +155,7 @@ impl PassApp {
                         &self.state.theme,
                         "footer-shortcut-hide",
                         "Esc",
-                        i18n::text("shortcut-hide"),
+                        i18n::label("shortcut-hide"),
                     ))
                 })
                 .when(show_cancel, |footer| {
@@ -163,7 +163,7 @@ impl PassApp {
                         &self.state.theme,
                         "footer-shortcut-cancel",
                         "Esc",
-                        i18n::text("cancel"),
+                        i18n::label("cancel"),
                     ))
                 })
         }

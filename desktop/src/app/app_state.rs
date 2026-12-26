@@ -119,7 +119,7 @@ pub(super) enum NotificationKind {
 }
 
 pub(super) struct TransientNotification {
-    pub(super) message: String,
+    pub(super) message: SharedString,
     pub(super) kind: NotificationKind,
     pub(super) expires_at: Instant,
 }

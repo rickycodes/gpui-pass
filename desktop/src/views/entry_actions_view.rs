@@ -12,7 +12,7 @@ impl PassApp {
             "reveal-password"
         };
         let reveal = theme
-            .button("reveal", i18n::text(label), false)
+            .button("reveal", i18n::label(label), false)
             .on_click(cx.listener(|app, _, window, cx| {
                 if app.state.session.is_pending() {
                     app.hide(cx);
@@ -36,7 +36,7 @@ impl PassApp {
                     div()
                         .text_size(px(11.))
                         .text_color(rgb(theme.colors.muted))
-                        .child(i18n::text("esc-to-cancel")),
+                        .child(i18n::label("esc-to-cancel")),
                 )
             }))
             .when(!editing, |actions| actions.child(self.file_actions(cx)))
@@ -52,7 +52,7 @@ impl PassApp {
         row.when(!pending, |row| {
             row.child(
                 theme
-                    .button("show-entry-qr", i18n::text("show-qr-code"), false)
+                    .button("show-entry-qr", i18n::label("show-qr-code"), false)
                     .track_focus(&self.state.keyboard[FocusTarget::EntryQr])
                     .debug_selector(|| "show-entry-qr".to_owned())
                     .on_click(cx.listener(|app, _, window, cx| app.show_entry_qr(window, cx))),
@@ -60,13 +60,13 @@ impl PassApp {
         })
         .child(
             theme
-                .button("edit-entry", i18n::text("edit-entry"), false)
+                .button("edit-entry", i18n::label("edit-entry"), false)
                 .track_focus(&self.state.keyboard[FocusTarget::Edit])
                 .on_click(cx.listener(|app, _, window, cx| app.begin_edit(window, cx))),
         )
         .child(
             theme
-                .button("copy-password", i18n::text(copy_label), true)
+                .button("copy-password", i18n::label(copy_label), true)
                 .on_click(cx.listener(|app, _, _, cx| app.copy_selected(cx))),
         )
     }
@@ -86,13 +86,13 @@ impl PassApp {
             };
             row.child(
                 theme
-                    .button("save-entry-edit", i18n::text(label), true)
+                    .button("save-entry-edit", i18n::label(label), true)
                     .on_click(cx.listener(|app, _, _, cx| app.save_edit(cx))),
             )
         })
         .child(
             theme
-                .button("cancel-entry-edit", i18n::text("cancel"), false)
+                .button("cancel-entry-edit", i18n::label("cancel"), false)
                 .on_click(cx.listener(|app, _, _, cx| app.cancel_edit(cx))),
         )
     }
@@ -106,7 +106,7 @@ impl PassApp {
             .when(self.can_transfer_entry(), |row| {
                 let action = |id: &'static str, kind| {
                     theme
-                        .button(id, i18n::text(id), false)
+                        .button(id, i18n::label(id), false)
                         .track_focus(match kind {
                             EntryTransfer::Move => &self.state.keyboard[FocusTarget::MoveEntry],
                             EntryTransfer::Duplicate => {
@@ -123,7 +123,7 @@ impl PassApp {
             })
             .child(
                 theme
-                    .danger_button("delete-entry", i18n::text("delete"))
+                    .danger_button("delete-entry", i18n::label("delete"))
                     .track_focus(&self.state.keyboard[FocusTarget::Delete])
                     .on_click(cx.listener(|app, _, window, cx| app.request_delete(window, cx))),
             )
@@ -134,18 +134,18 @@ impl PassApp {
         let overwrite = theme
             .danger_button(
                 "overwrite-conflicted-edit",
-                i18n::text("edit-conflict-overwrite"),
+                i18n::label("edit-conflict-overwrite"),
             )
             .on_click(cx.listener(|app, _, _, cx| app.overwrite_conflicted_edit(cx)));
         let discard = theme
             .button(
                 "discard-conflicted-edit",
-                i18n::text("edit-conflict-discard"),
+                i18n::label("edit-conflict-discard"),
                 false,
             )
             .on_click(cx.listener(|app, _, _, cx| app.discard_conflicted_edit(cx)));
-        let title = SharedString::from(i18n::text("edit-conflict-title"));
-        let help = SharedString::from(i18n::text("edit-conflict-help"));
+        let title = i18n::label("edit-conflict-title");
+        let help = i18n::label("edit-conflict-help");
         div()
             .id("edit-conflict")
             .role(gpui::Role::AlertDialog)

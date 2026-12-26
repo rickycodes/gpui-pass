@@ -20,7 +20,7 @@ impl PassApp {
         offset: usize,
         matches: &[Range<usize>],
     ) -> gpui::StyledText {
-        let text = gpui::StyledText::new(label.to_owned());
+        let text = gpui::StyledText::new(label);
         if matches.is_empty() {
             return text;
         }

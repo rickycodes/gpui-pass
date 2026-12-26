@@ -22,7 +22,7 @@ impl PassApp {
             // The editor can hold a complete decrypted entry. Never expose its value.
             .role(gpui::Role::PasswordInput)
             .when(window.is_a11y_active(), |field| {
-                field.aria_label(i18n::text("custom-entry-contents"))
+                field.aria_label(i18n::label("custom-entry-contents"))
             })
             .track_focus(&self.state.composer_content_focus)
             .rounded(px(self.state.theme.radii.field))
@@ -145,8 +145,9 @@ impl PassApp {
         let start = selection.start.min(value.len());
         let end = selection.end.min(value.len());
         let empty = value.is_empty();
+        let value = gpui::SharedString::from(value.as_str());
         let mut text = StyledText::new(if empty {
-            i18n::text(placeholder)
+            i18n::label(placeholder)
         } else {
             value.clone()
         });
@@ -169,9 +170,7 @@ impl PassApp {
                 gpui::Role::TextInput
             })
             .when(window.is_a11y_active(), |field| {
-                field
-                    .aria_label(i18n::text(label))
-                    .aria_value(value.clone())
+                field.aria_label(i18n::label(label)).aria_value(value)
             })
             .debug_selector(move || id.to_owned())
             .track_focus(&focus)

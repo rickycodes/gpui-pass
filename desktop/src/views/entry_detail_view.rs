@@ -31,7 +31,7 @@ impl PassApp {
             .id("detail-scroll")
             .role(gpui::Role::Region)
             .when(window.is_a11y_active(), |detail| {
-                detail.aria_label(entry.name().to_owned())
+                detail.aria_label(entry.name())
             })
             .flex_1()
             .min_h_0()
@@ -53,7 +53,7 @@ impl PassApp {
                         div()
                             .text_size(px(11.))
                             .text_color(rgb(self.state.theme.colors.muted))
-                            .child(i18n::text("long-content-truncated")),
+                            .child(i18n::label("long-content-truncated")),
                     )
                 },
             );
@@ -66,9 +66,9 @@ impl PassApp {
     fn entry_header(&self, entry: &Entry) -> Div {
         let theme = &self.state.theme;
         let folder = if entry.folder().is_empty() {
-            i18n::text("root-folder")
+            i18n::label("root-folder")
         } else {
-            entry.folder().to_owned()
+            entry.folder().into()
         };
         div()
             .px(px(theme.spacing.content_horizontal))
@@ -88,12 +88,12 @@ impl PassApp {
                     .gap(px(theme.spacing.section_gap))
                     .child(
                         theme
-                            .page_title(entry.title().to_owned())
+                            .page_title(entry.title())
                             .flex_1()
                             .min_w_0()
                             .truncate(),
                     )
-                    .child(theme.status_badge(i18n::text("encrypted-on-disk"))),
+                    .child(theme.status_badge(i18n::label("encrypted-on-disk"))),
             )
             .child(
                 div()
@@ -102,7 +102,7 @@ impl PassApp {
                     .text_color(rgb(theme.colors.muted))
                     .overflow_hidden()
                     .text_ellipsis()
-                    .child(entry.name().to_owned()),
+                    .child(SharedString::from(entry.name())),
             )
     }
 
@@ -112,15 +112,14 @@ impl PassApp {
         let status: SharedString = if revealed {
             let mut args = FluentArgs::new();
             args.set("seconds", format!("{:02}", self.state.seconds));
-            i18n::text_with_args("entry-hides-in", &args)
+            i18n::text_with_args("entry-hides-in", &args).into()
         } else if self.state.session.is_pending() {
-            i18n::text("entry-unlocking")
+            i18n::label("entry-unlocking")
         } else {
-            i18n::text("entry-hidden")
-        }
-        .into();
+            i18n::label("entry-hidden")
+        };
         let label = if revealed {
-            i18n::text("entry-visible").into()
+            i18n::label("entry-visible")
         } else {
             status.clone()
         };
@@ -128,7 +127,7 @@ impl PassApp {
             .flex()
             .items_center()
             .justify_between()
-            .child(theme.label(i18n::text("password")))
+            .child(theme.label(i18n::label("password")))
             .child(
                 announcement("password-status", label, false)
                     .font_family(theme.mono_font)
@@ -163,7 +162,7 @@ impl PassApp {
                 self.state
                     .theme
                     .secret_text("password-text")
-                    .child(text.to_owned()),
+                    .child(SharedString::from(text)),
             )
         } else {
             password.child(
@@ -180,7 +179,7 @@ impl PassApp {
     fn empty_detail(&self, cx: &mut Context<Self>) -> Div {
         if self.store_is_loading() {
             return div().flex_1().flex().items_center().justify_center().child(
-                announcement("store-loading", i18n::text("loading-store"), false)
+                announcement("store-loading", i18n::label("loading-store"), false)
                     .child(loading_spinner(self.state.theme.colors.accent)),
             );
         }
@@ -196,7 +195,7 @@ impl PassApp {
             .child(
                 status_text(
                     "empty-results",
-                    i18n::text(if has_query {
+                    i18n::label(if has_query {
                         "no-search-results"
                     } else {
                         "empty-store-title"
@@ -212,9 +211,9 @@ impl PassApp {
                     .line_height(px(24.))
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(if has_query {
-                        i18n::text("no-search-results-help")
+                        i18n::label("no-search-results-help")
                     } else {
-                        i18n::text("empty-store-help")
+                        i18n::label("empty-store-help")
                     }),
             )
             .when(
@@ -223,7 +222,7 @@ impl PassApp {
                     view.child(
                         self.state
                             .theme
-                            .button("empty-new-entry", i18n::text("new-entry"), true)
+                            .button("empty-new-entry", i18n::label("new-entry"), true)
                             .track_focus(&self.state.keyboard[FocusTarget::EmptyCreate])
                             .w(px(208.))
                             .on_click(

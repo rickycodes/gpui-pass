@@ -28,16 +28,16 @@ impl PassApp {
                     .child(
                         self.state
                             .theme
-                            .panel_title(i18n::text("custom-entry-title")),
+                            .panel_title(i18n::label("custom-entry-title")),
                     )
                     .child(
                         self.state
                             .theme
-                            .button("close-composer", i18n::text("back"), false)
+                            .button("close-composer", i18n::label("back"), false)
                             .on_click(cx.listener(|app, _, _, cx| app.close_composer(cx))),
                     ),
             )
-            .child(self.state.theme.label(i18n::text("entry-name")))
+            .child(self.state.theme.label(i18n::label("entry-name")))
             .child(self.custom_entry_name_field(window, cx))
             .when(
                 self.state.composer_mode != ComposerMode::PassDefault,
@@ -47,7 +47,7 @@ impl PassApp {
                             .flex()
                             .items_center()
                             .justify_between()
-                            .child(self.state.theme.label(i18n::text("custom-entry-contents")))
+                            .child(self.state.theme.label(i18n::label("custom-entry-contents")))
                             .when(
                                 self.state.composer_mode == ComposerMode::Memorable
                                     && !self.state.composer_content.is_empty(),
@@ -57,7 +57,7 @@ impl PassApp {
                                             .theme
                                             .button(
                                                 "show-generated-qr",
-                                                i18n::text("show-qr-code"),
+                                                i18n::label("show-qr-code"),
                                                 false,
                                             )
                                             .track_focus(
@@ -101,7 +101,7 @@ impl PassApp {
                     .theme
                     .form_scroll("composer-content-scroll")
                     .role(gpui::Role::Form)
-                    .aria_label(i18n::text("custom-entry-title"))
+                    .aria_label(i18n::label("custom-entry-title"))
                     .child(panel),
             )
             .into_any_element()

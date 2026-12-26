@@ -56,7 +56,7 @@ impl PassApp {
                     .text_size(px(11.))
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(if entry.folder().is_empty() {
-                        gpui::StyledText::new(i18n::text("root-folder"))
+                        gpui::StyledText::new(i18n::label("root-folder"))
                     } else {
                         self.search_label(entry.folder(), 0, &matches)
                     }),
@@ -73,7 +73,7 @@ impl PassApp {
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<Div> {
         let expanded = self.state.folder_expanded(path);
-        let folder_path = SharedString::from(path.to_owned());
+        let folder_path = SharedString::from(path);
         let label = path.rsplit('/').next().unwrap_or(path);
         let matches = first_entry.match_ranges(&self.state.search_terms);
         div()
@@ -149,7 +149,7 @@ impl PassApp {
                 )
                 .when(window.is_a11y_active(), |row| {
                     // AccessKit's Linux adapter does not export the expanded state yet.
-                    row.aria_description(i18n::text(if self.state.folder_expanded(path) {
+                    row.aria_description(i18n::label(if self.state.folder_expanded(path) {
                         "folder-expanded"
                     } else {
                         "folder-collapsed"
@@ -158,7 +158,7 @@ impl PassApp {
             SidebarRow::Entry { index, depth } => self
                 .entry_row(*index, *depth, cx)
                 .when(window.is_a11y_active(), |row| {
-                    row.aria_label(self.state.entries[*index].name().to_owned())
+                    row.aria_label(self.state.entries[*index].name())
                 }),
         };
         row.role(gpui::Role::TreeItem)
@@ -189,8 +189,8 @@ impl PassApp {
     }
 
     pub(super) fn sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let entries = SharedString::from(i18n::text("your-entries"));
-        let open_store = SharedString::from(i18n::text("open-another-store"));
+        let entries = i18n::label("your-entries");
+        let open_store = i18n::label("open-another-store");
         div()
             .w(px(302.))
             .flex_shrink_0()
@@ -238,14 +238,13 @@ impl PassApp {
                             .child(self.entry_list(window, cx))
                     })
                     .when(self.state.filtered.is_empty(), |view| {
-                        let message =
-                            SharedString::from(i18n::text(if self.state.load.is_some() {
-                                "reading-entry-names"
-                            } else if self.state.query.is_empty() {
-                                "no-entries-to-show"
-                            } else {
-                                "no-matching-entries"
-                            }));
+                        let message = i18n::label(if self.state.load.is_some() {
+                            "reading-entry-names"
+                        } else if self.state.query.is_empty() {
+                            "no-entries-to-show"
+                        } else {
+                            "no-matching-entries"
+                        });
                         view.child(
                             div()
                                 .id("entry-list-status")
@@ -267,9 +266,9 @@ impl PassApp {
                     .flex_col()
                     .gap(px(8.))
                     .child(self.state.theme.label(if self.state.demo {
-                        i18n::text("demo-store")
+                        i18n::label("demo-store")
                     } else {
-                        i18n::text("current-store")
+                        i18n::label("current-store")
                     }))
                     .child(
                         div()
