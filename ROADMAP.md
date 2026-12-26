@@ -1,11 +1,31 @@
 # Roadmap
 
-The latest published release is [v1.2.0](https://github.com/rickycodes/gpui-pass/releases/tag/v1.2.0). See the [README](README.md) for setup and usage.
+The latest published release is [v1.3.0](https://github.com/rickycodes/gpui-pass/releases/tag/v1.3.0). See the [README](README.md) for setup and usage.
 
 ## Unreleased
 
 - Window titles, shortcut labels, accessibility announcements, CLI help
   and configuration errors use the English Fluent catalog.
+- The onboarding key picker now uses the singular form when only one
+  GPG key is available.
+
+## Next maintenance priorities
+
+- Review `unwrap()`, `expect()` and ignored errors in store, GnuPG and
+  background operations. Make failures actionable without exposing secrets.
+- Review overlapping state flags and transitions, especially when cancelling
+  an operation, switching stores or closing a dialog.
+- Audit enabled Cargo features in both crates. CI already checks for unused
+  dependencies with `cargo machete`.
+- Include separately loaded Rust test files in CI formatting checks. Keep
+  300 lines as a review guideline, not a hard limit.
+- [Verify YubiKey use alongside Git signing](#gnupg-smart-card-reliability-and-coexistence)
+  on real hardware.
+
+## v1.3.0 (released)
+
+- Upgraded to GPUI 0.3 and removed the vendored patches.
+- Rendering reuses plain Fluent labels instead of copying them on every frame.
 - The sidebar and onboarding GPG key menu use the same damped spring
   for wheel and trackpad scrolling.
   Keyboard navigation and search still jump directly to the selected row.
@@ -131,11 +151,6 @@ Remaining hardware validation:
 
 - Verify coexistence with Git signing, including repeated insert/remove and
   concurrent app/external GnuPG workflows.
-
-### Code quality and maintainability
-
-- Review unused dependencies, enabled features and avoidable allocations.
-- Treat 300 lines as a guideline. Keep small tests beside the implementation and group larger suites by behavior.
 
 ### YubiKey setup and store migration
 
