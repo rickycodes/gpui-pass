@@ -22,6 +22,8 @@ use navigation::{Navigation, Page};
 #[path = "tests/app_navigation/mod.rs"]
 mod app_navigation_tests;
 
+#[path = "system/cli.rs"]
+mod cli;
 #[path = "system/clipboard.rs"]
 mod clipboard;
 #[path = "system/pending.rs"]
@@ -70,7 +72,6 @@ mod composer_strength;
 mod composer_view;
 #[path = "views/confirmation_view.rs"]
 mod confirmation_view;
-#[path = "constants.rs"]
 mod constants;
 #[path = "input/editor_input.rs"]
 mod editor_input;
@@ -104,7 +105,6 @@ mod move_operations;
 mod onboarding_operations;
 #[path = "views/onboarding_view.rs"]
 mod onboarding_view;
-#[path = "qr_code.rs"]
 mod qr_code;
 #[path = "views/qr_code_view.rs"]
 mod qr_code_view;
@@ -139,6 +139,7 @@ use card_detection::{
     CardConnection, CardProbeState, CardStatusState, GpgCardWatcherState, YubiKeyStatusState,
     YubiKeyUsbWatcherState,
 };
+use cli::Options;
 use composer_mode::{ComposerMode, OverwriteConfirmation};
 use fluent_bundle::FluentArgs;
 use gpui::{
@@ -172,59 +173,6 @@ use std::{
 use theme::Theme;
 use window_control_glyph::window_control_glyph;
 use zeroize::{Zeroize, Zeroizing};
-
-struct Options {
-    store: Option<PathBuf>,
-    gpg: PathBuf,
-    demo: bool,
-    loading_demo: bool,
-    onboarding_demo: bool,
-}
-
-impl Options {
-    fn parse() -> Result<Option<Self>, String> {
-        let mut options = Self {
-            store: None,
-            gpg: PathBuf::from("/usr/bin/gpg"),
-            demo: false,
-            loading_demo: false,
-            onboarding_demo: false,
-        };
-        let mut args = std::env::args_os().skip(1);
-        while let Some(arg) = args.next() {
-            match arg.to_str() {
-                Some("--demo") => options.demo = true,
-                Some("--loading-demo") => options.loading_demo = true,
-                Some("--onboarding-demo") => options.onboarding_demo = true,
-                Some("--store") => {
-                    options.store = Some(args.next().ok_or("--store requires a directory")?.into())
-                }
-                Some("--gpg") => {
-                    options.gpg = args
-                        .next()
-                        .ok_or("--gpg requires an absolute executable path")?
-                        .into()
-                }
-                Some("--help" | "-h") => {
-                    println!(
-                        "gpui-pass [--store DIRECTORY] [--gpg /absolute/path/to/gpg] [--demo | --loading-demo | --onboarding-demo]\n\nBrowse and create encrypted entries in a pass store. Defaults to PASSWORD_STORE_DIR or ~/.password-store.\n--demo uses fictional entries in memory and never opens a password store.\n--loading-demo holds the UI on its loading spinner without opening a password store.\n--onboarding-demo previews setup with fictional selectable GPG keys; it does not write files or invoke GnuPG."
-                    );
-                    return Ok(None);
-                }
-                _ => return Err("Unknown argument. Use --help for usage.".into()),
-            }
-        }
-        if options.demo && (options.store.is_some() || options.onboarding_demo) {
-            return Err("Use --demo, --store, or --onboarding-demo separately.".into());
-        }
-        if options.loading_demo
-            && (options.demo || options.store.is_some() || options.onboarding_demo)
-        {
-            return Err("--loading-demo cannot be combined with another mode.".into());
-        }
-        Ok(Some(options))
-    }
-}
 
 type OnboardingResult = Result<(), Error>;
 
