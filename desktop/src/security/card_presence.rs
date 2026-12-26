@@ -115,18 +115,13 @@ impl PassApp {
                 self.apply_yubikey_usb_devices(connected_yubikey_usb_paths(), cx);
             }
         }
-        while let Some(event) = self
-            .state
-            .yubikey_usb_watcher
-            .watcher
-            .as_ref()
-            .and_then(|watcher| watcher.events.try_recv().ok())
-        {
-            match event {
-                UsbCardEvent::Devices(devices) => {
+        while let Some(watcher) = &self.state.yubikey_usb_watcher.watcher {
+            match watcher.events.try_recv() {
+                Err(mpsc::TryRecvError::Empty) => break,
+                Ok(UsbCardEvent::Devices(devices)) => {
                     self.apply_yubikey_usb_devices(devices, cx);
                 }
-                UsbCardEvent::Failed => {
+                Ok(UsbCardEvent::Failed) | Err(mpsc::TryRecvError::Disconnected) => {
                     trace!("watcher.failed kind=usb");
                     self.state.yubikey_usb_watcher.watcher = None;
                     self.state.yubikey_usb_watcher.retry_at =
@@ -137,21 +132,16 @@ impl PassApp {
     }
 
     fn poll_gpg_watcher(&mut self, cx: &mut Context<Self>) {
-        while let Some(event) = self
-            .state
-            .gpg_card_watcher
-            .watcher
-            .as_ref()
-            .and_then(|watcher| watcher.events.try_recv().ok())
-        {
-            match event {
-                CardWatchEvent::Ready => {
+        while let Some(watcher) = &self.state.gpg_card_watcher.watcher {
+            match watcher.events.try_recv() {
+                Err(mpsc::TryRecvError::Empty) => break,
+                Ok(CardWatchEvent::Ready) => {
                     if self.state.gpg_card_watcher.supported != Some(true) {
                         trace!("watcher.ready kind=gpg");
                     }
                     self.state.gpg_card_watcher.supported = Some(true);
                 }
-                CardWatchEvent::Status(present) => {
+                Ok(CardWatchEvent::Status(present)) => {
                     trace!(
                         "card.presence source=gpg present={present:?} usb_present={:?}",
                         self.state.yubikey_usb_watcher.present
@@ -159,7 +149,7 @@ impl PassApp {
                     self.state.gpg_card_watcher.supported = Some(true);
                     self.apply_gpg_presence_hint(present, cx);
                 }
-                CardWatchEvent::Failed => {
+                Ok(CardWatchEvent::Failed) | Err(mpsc::TryRecvError::Disconnected) => {
                     trace!("watcher.failed kind=gpg");
                     self.state.gpg_card_watcher.supported = Some(false);
                     self.state.gpg_card_watcher.watcher = None;

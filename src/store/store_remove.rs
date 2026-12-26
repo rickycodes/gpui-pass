@@ -57,8 +57,7 @@ impl Store {
                 return Err(Error::EntryConflict);
             }
             unlinkat(parent, file_name, AtFlags::empty()).map_err(entry_access_error)?;
-            let _ = parent.sync_all();
-            Ok(())
+            parent.sync_all().map_err(|_| Error::DeletionNotSynced)
         }
         #[cfg(not(unix))]
         {

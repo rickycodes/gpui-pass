@@ -146,29 +146,30 @@ impl PassApp {
     }
 
     pub(super) fn poll_onboarding(&mut self, cx: &mut Context<Self>) {
-        let Some(result) = self.state.onboarding.as_mut().and_then(|onboarding| {
-            let result = onboarding.pending.as_ref()?.try_recv().ok()?;
-            onboarding.pending = None;
-            Some(result)
-        }) else {
+        let Some(onboarding) = self.state.onboarding.as_mut() else {
             return;
         };
+        let Some(pending) = &onboarding.pending else {
+            return;
+        };
+        let result = match pending.try_recv() {
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => None,
+            Ok(result) => Some(result),
+        };
+        onboarding.pending = None;
         match result {
-            Ok(()) => {
-                let path = self
-                    .state
-                    .onboarding
-                    .take()
-                    .map(|onboarding| onboarding.path);
+            Some(Ok(())) => {
+                let path = std::mem::take(&mut onboarding.path);
+                self.state.onboarding = None;
                 self.state.custom_entry_name.clear();
                 self.state.custom_entry_name_input.reset();
-                self.state.path = path.clone();
+                self.state.path = Some(path.clone());
                 self.refresh(cx);
-                if let Some(path) = path {
-                    self.persist_store_path(&path, "initialized-store-location-save-failed");
-                }
+                self.persist_store_path(&path, "initialized-store-location-save-failed");
             }
-            Err(error) => self.set_error(i18n::core_error(&error)),
+            Some(Err(error)) => self.set_error(i18n::core_error(&error)),
+            None => self.set_error(i18n::text("error-initialization-interrupted")),
         }
         cx.notify();
     }

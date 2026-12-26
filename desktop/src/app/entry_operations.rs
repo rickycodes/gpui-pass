@@ -165,15 +165,17 @@ impl PassApp {
             .as_ref()
             .ok_or(Error::InvalidEntry)
             .and_then(|store| store.remove_entry(&entry));
-        match result {
-            Ok(()) => {
-                self.clear_qr();
-                self.state.session.hide();
-                self.state.reveal = None;
-                self.state.entries.retain(|existing| existing != &entry);
-                self.filter(cx);
-            }
-            Err(error) => self.set_error(i18n::core_error(&error)),
+        // A failed directory sync happens after unlink, so the entry is already gone.
+        if matches!(result, Ok(()) | Err(Error::DeletionNotSynced)) {
+            self.clear_qr();
+            self.state.session.hide();
+            self.state.reveal = None;
+            self.state.revealed_revision = None;
+            self.state.entries.retain(|existing| existing != &entry);
+            self.filter(cx);
+        }
+        if let Err(error) = result {
+            self.set_error(i18n::core_error(&error));
         }
         cx.notify();
     }

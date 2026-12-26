@@ -104,15 +104,17 @@ impl PassApp {
                 progress: OperationProgress::new(status),
                 cancellation: Cancellation::default(),
             }
-        } else if let (Ok(gpg), Some(store)) = (Gpg::new(&self.state.gpg), self.state.store.clone())
-        {
+        } else {
+            let Some(store) = self.state.store.clone() else {
+                return self.show_error(i18n::text("copy-entry-store-required"), cx);
+            };
+            let Some(gpg) = self.operation_gpg(cx) else {
+                return;
+            };
             let worker_entry = entry.clone();
             Worker::start(status, move |cancel, progress| {
                 gpg.decrypt_with_progress(&store, &worker_entry, cancel, progress)
             })
-        } else {
-            self.set_error(i18n::text("copy-entry-store-required"));
-            return;
         };
         self.state.copy_pending = Some(PendingCopy { entry, worker });
         cx.notify();

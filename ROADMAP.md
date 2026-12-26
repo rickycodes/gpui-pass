@@ -8,11 +8,14 @@ The latest published release is [v1.3.0](https://github.com/rickycodes/gpui-pass
   and configuration errors use the English Fluent catalog.
 - The onboarding key picker now uses the singular form when only one
   GPG key is available.
+- Interrupted setup leaves the recipient field editable. Opening an empty
+  store reports unsafe `.gpg-id` files, and copying a hidden entry reports
+  a missing GnuPG executable separately from a missing store.
+- Deleting an entry warns if the filesystem cannot confirm the directory
+  change. Card monitoring retries if a watcher disconnects unexpectedly.
 
 ## Next maintenance priorities
 
-- Review `unwrap()`, `expect()` and ignored errors in store, GnuPG and
-  background operations. Make failures actionable without exposing secrets.
 - Review overlapping state flags and transitions, especially when cancelling
   an operation, switching stores or closing a dialog.
 - Audit enabled Cargo features in both crates. CI already checks for unused

@@ -139,6 +139,21 @@ fn qr_decryption_never_enters_visible_reveal_state(cx: &mut gpui::TestAppContext
 }
 
 #[gpui::test]
+fn copying_with_missing_gpg_reports_the_executable_not_the_store(cx: &mut gpui::TestAppContext) {
+    let (window, _directory) = open_test_store(cx);
+    window
+        .update(cx, |app, _, cx| {
+            app.copy_selected(cx);
+            let notice = app.state.notification.as_ref().unwrap();
+            assert!(notice.kind == NotificationKind::Error);
+            assert_eq!(notice.message, i18n::label("error-invalid-gpg-executable"));
+            assert!(app.state.copy_pending.is_none());
+            assert!(!app.state.clipboard.active());
+        })
+        .unwrap();
+}
+
+#[gpui::test]
 fn disconnected_decryption_releases_the_session_and_allows_retry(cx: &mut gpui::TestAppContext) {
     let window = open_demo_shortcut_view(cx, Screen::Entries, false);
     window

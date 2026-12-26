@@ -16,7 +16,7 @@ fn load_store(path: &std::path::Path) -> StoreLoadResult {
         Err(error) => return Err(error),
     };
     let entries = store.entries()?;
-    let needs_setup = entries.is_empty() && !store.has_root_recipient_policy().unwrap_or(true);
+    let needs_setup = entries.is_empty() && !store.has_root_recipient_policy()?;
     Ok(Some(LoadedStore {
         entries,
         needs_setup,
@@ -239,6 +239,17 @@ impl PassApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn empty_store_with_a_linked_policy_reports_unsafe_recipients() {
+        let root = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink("missing", root.path().join(".gpg-id")).unwrap();
+        assert!(matches!(
+            load_store(root.path()),
+            Err(Error::InvalidRecipients)
+        ));
+    }
 
     #[gpui::test]
     fn interrupted_load_releases_spinner_and_preserves_preview(cx: &mut gpui::TestAppContext) {

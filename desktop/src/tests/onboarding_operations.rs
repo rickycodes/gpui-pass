@@ -7,6 +7,37 @@ const FAKE_GPG: &str = concat!(
 );
 
 #[gpui::test]
+fn interrupted_setup_releases_the_form_without_losing_recipients(cx: &mut gpui::TestAppContext) {
+    let options = Options {
+        store: None,
+        gpg: FAKE_GPG.into(),
+        demo: false,
+        loading_demo: false,
+        onboarding_demo: true,
+    };
+    let window = cx.add_window(|window, cx| PassApp::new(options, window, cx));
+    window
+        .update(cx, |app, _, cx| {
+            let (sender, receiver) = mpsc::sync_channel(1);
+            app.state.custom_entry_name = "alice@example.com".into();
+            app.state.onboarding.as_mut().unwrap().pending = Some(receiver);
+            app.poll_onboarding(cx);
+            assert!(app.state.onboarding.as_ref().unwrap().pending.is_some());
+            drop(sender);
+            app.poll_onboarding(cx);
+            assert!(app.state.onboarding.as_ref().unwrap().pending.is_none());
+            assert_eq!(app.state.custom_entry_name, "alice@example.com");
+            let notice = app.state.notification.as_ref().unwrap();
+            assert!(notice.kind == NotificationKind::Error);
+            assert_eq!(
+                notice.message,
+                i18n::label("error-initialization-interrupted")
+            );
+        })
+        .unwrap();
+}
+
+#[gpui::test]
 fn discovery_respects_edits_and_setup_restarts(cx: &mut gpui::TestAppContext) {
     let options = Options {
         store: None,
