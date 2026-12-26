@@ -1,10 +1,5 @@
 use super::*;
 use crate::composer_mode::CREATE_CONTENT_HEIGHT;
-fn memorable_word_count(count: usize) -> String {
-    let mut args = FluentArgs::new();
-    args.set("count", count as i64);
-    i18n::text_with_args("memorable-word-count", &args)
-}
 
 impl PassApp {
     pub(super) fn composer_content_area(
@@ -81,137 +76,11 @@ impl PassApp {
     }
 
     pub(super) fn composer_memorable_options(&self, cx: &mut Context<Self>) -> Div {
-        let options = self.composer_options();
-        let strength_summary: SharedString = {
-            let mut args = FluentArgs::new();
-            args.set("words", options.words as i64);
-            args.set("bits", format!("{:.0}", options.entropy_bits()));
-            i18n::text_with_args("memorable-strength-summary", &args).into()
-        };
-        let slider_left = ((options.words - MIN_MEMORABLE_WORDS) as f32
-            / (MAX_MEMORABLE_WORDS - MIN_MEMORABLE_WORDS) as f32)
-            * 360.;
-        let entity = cx.entity();
-        let mut slider_track = self
-            .state
-            .theme
-            .control("composer-strength-slider")
-            .role(gpui::Role::Slider)
-            .aria_label(i18n::label("memorable-strength"))
-            .aria_orientation(gpui::Orientation::Horizontal)
-            .aria_min_numeric_value(MIN_MEMORABLE_WORDS as f64)
-            .aria_max_numeric_value(MAX_MEMORABLE_WORDS as f64)
-            .aria_numeric_value_step(1.)
-            .aria_numeric_value(options.words as f64)
-            .aria_value(strength_summary.clone())
-            .track_focus(&self.state.keyboard[FocusTarget::Strength])
-            .relative()
-            .w(px(360.))
-            .h(px(26.))
-            .cursor_pointer()
-            .on_mouse_down(
-                gpui::MouseButton::Left,
-                cx.listener(|app, event: &gpui::MouseDownEvent, _, cx| {
-                    app.set_composer_strength_from_x(event.position.x, cx);
-                }),
-            )
-            .on_mouse_move(cx.listener(|app, event: &gpui::MouseMoveEvent, _, cx| {
-                if event.dragging() {
-                    app.set_composer_strength_from_x(event.position.x, cx);
-                }
-            }))
-            .child(
-                div()
-                    .absolute()
-                    .left_0()
-                    .right_0()
-                    .top(px(11.))
-                    .h(px(3.))
-                    .bg(rgb(self.state.theme.colors.border)),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .left_0()
-                    .top(px(11.))
-                    .w(px(slider_left))
-                    .h(px(3.))
-                    .bg(rgb(self.state.theme.colors.accent)),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .left(px(slider_left - 7.))
-                    .top(px(5.))
-                    .size(px(15.))
-                    .border_1()
-                    .border_color(rgb(self.state.theme.colors.accent))
-                    .bg(rgb(self.state.theme.colors.surface)),
-            )
-            .child(
-                canvas(
-                    |_, _, _| (),
-                    move |bounds, (), _, cx| {
-                        entity.update(cx, |app, _| app.state.composer_slider_bounds = Some(bounds));
-                    },
-                )
-                .absolute()
-                .size_full(),
-            );
-        let entity = cx.entity();
-        slider_track =
-            slider_track.on_a11y_action(gpui::AccessibleAction::SetValue, move |data, _, cx| {
-                if let Some(accesskit::ActionData::NumericValue(value)) = data {
-                    entity.update(cx, |app, cx| {
-                        app.set_composer_strength(value.round() as usize, cx)
-                    });
-                }
-            });
-        for (action, delta) in [
-            (gpui::AccessibleAction::Increment, 1),
-            (gpui::AccessibleAction::Decrement, -1),
-        ] {
-            let entity = cx.entity();
-            slider_track = slider_track.on_a11y_action(action, move |_, _, cx| {
-                entity.update(cx, |app, cx| app.adjust_composer_strength(delta, cx));
-            });
-        }
-        let slider = div()
-            .w(px(360.))
-            .flex()
-            .flex_col()
-            .gap(px(2.))
-            .child(slider_track)
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .font_family(self.state.theme.mono_font)
-                    .text_size(px(9.))
-                    .text_color(rgb(self.state.theme.colors.muted))
-                    .child(memorable_word_count(MIN_MEMORABLE_WORDS))
-                    .child(memorable_word_count(MAX_MEMORABLE_WORDS)),
-            );
         div()
             .flex()
             .flex_col()
             .gap(px(self.state.theme.spacing.section_gap))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(self.state.theme.spacing.section_gap))
-                    .child(slider)
-                    .child(
-                        div()
-                            .min_w(px(126.))
-                            .font_family(self.state.theme.mono_font)
-                            .text_size(px(11.))
-                            .text_color(rgb(self.state.theme.colors.accent))
-                            .child(strength_summary),
-                    ),
-            )
+            .child(self.composer_strength(cx))
             .child(
                 div()
                     .flex()
@@ -234,7 +103,7 @@ impl PassApp {
             )
     }
 
-    pub(super) fn composer_toggle(
+    fn composer_toggle(
         &self,
         id: &'static str,
         checked: bool,

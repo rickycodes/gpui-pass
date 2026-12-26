@@ -52,6 +52,8 @@ mod lock_view;
 use centered_screen::centered_screen;
 #[path = "ui/brand.rs"]
 mod brand;
+#[path = "ui/card_details.rs"]
+mod card_details;
 #[path = "security/card_detection.rs"]
 mod card_detection;
 #[path = "views/card_status_view.rs"]
@@ -62,6 +64,8 @@ mod composer_controls_view;
 mod composer_mode;
 #[path = "app/composer_operations.rs"]
 mod composer_operations;
+#[path = "ui/composer_strength.rs"]
+mod composer_strength;
 #[path = "views/composer_view.rs"]
 mod composer_view;
 #[path = "views/confirmation_view.rs"]
@@ -92,6 +96,8 @@ mod keyboard;
 mod loading_spinner;
 #[path = "views/move_entry_view.rs"]
 mod move_entry_view;
+#[path = "ui/move_folder_list.rs"]
+mod move_folder_list;
 #[path = "app/move_operations.rs"]
 mod move_operations;
 #[path = "app/onboarding_operations.rs"]
