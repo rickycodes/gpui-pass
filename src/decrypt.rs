@@ -62,6 +62,7 @@ impl Drop for ChildGuard {
     }
 }
 
+mod child_io;
 mod encrypt;
 mod operations;
 mod plaintext;

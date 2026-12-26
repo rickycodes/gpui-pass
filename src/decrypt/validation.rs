@@ -1,13 +1,33 @@
+use super::child_io::{collect_gpg_output, wait_for_child};
 use super::*;
 
+#[cfg(unix)]
 const SIGNATURE_VERIFY_TIMEOUT: Duration = Duration::from_secs(15);
-struct TemporaryFiles(Vec<PathBuf>);
 
-impl Drop for TemporaryFiles {
+#[cfg(unix)]
+struct VerificationFile(PathBuf);
+
+#[cfg(unix)]
+impl VerificationFile {
+    fn create(path: PathBuf, contents: &[u8]) -> io::Result<Self> {
+        use std::os::unix::fs::OpenOptionsExt;
+
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&path)?;
+        let temporary = Self(path);
+        file.write_all(contents)?;
+        file.sync_all()?;
+        Ok(temporary)
+    }
+}
+
+#[cfg(unix)]
+impl Drop for VerificationFile {
     fn drop(&mut self) {
-        for path in &self.0 {
-            let _ = std::fs::remove_file(path);
-        }
+        let _ = std::fs::remove_file(&self.0);
     }
 }
 
@@ -113,41 +133,18 @@ impl Gpg {
         signature: &[u8],
         trusted_keys: &[String],
     ) -> Result<(), Error> {
-        use std::os::unix::fs::OpenOptionsExt;
-
         let mut random = [0u8; 16];
         getrandom::fill(&mut random).map_err(|_| Error::RandomUnavailable)?;
-        let name = random
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>();
-        let signature_path = std::env::temp_dir().join(format!("gpui-pass-{name}.sig"));
-        let contents_path = std::env::temp_dir().join(format!("gpui-pass-{name}.data"));
-        let mut temporary = TemporaryFiles(Vec::new());
-        let mut signature_file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&signature_path)?;
-        temporary.0.push(signature_path.clone());
-        signature_file.write_all(signature)?;
-        signature_file.sync_all()?;
-        drop(signature_file);
-        let mut contents_file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&contents_path)?;
-        temporary.0.push(contents_path.clone());
-        contents_file.write_all(contents)?;
-        contents_file.sync_all()?;
-        drop(contents_file);
+        let name = format!("gpui-pass-{:032x}", u128::from_be_bytes(random));
+        let base = std::env::temp_dir().join(name);
+        let signature = VerificationFile::create(base.with_extension("sig"), signature)?;
+        let contents = VerificationFile::create(base.with_extension("data"), contents)?;
 
         let child = Command::new(&self.executable)
             .args(GPG_BASE_ARGS)
             .args(["--status-fd=1", "--verify"])
-            .arg(&signature_path)
-            .arg(&contents_path)
+            .arg(&signature.0)
+            .arg(&contents.0)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -181,120 +178,6 @@ impl Gpg {
     fn verify_recipient_signature(&self, _: &[u8], _: &[u8], _: &[String]) -> Result<(), Error> {
         Err(Error::UnsupportedPlatform)
     }
-}
-fn wait_for_child(child: Child, timeout: Duration) -> io::Result<std::process::ExitStatus> {
-    let mut child = ChildGuard(child);
-    let started = Instant::now();
-    loop {
-        if started.elapsed() >= timeout {
-            return Err(io::ErrorKind::TimedOut.into());
-        }
-        if let Some(status) = child.0.try_wait()? {
-            return Ok(status);
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
-}
-
-#[cfg(unix)]
-fn collect_gpg_output(
-    child: Child,
-    input: &[u8],
-    timeout: Duration,
-    output_limit: usize,
-) -> io::Result<std::process::Output> {
-    use rustix::fs::{OFlags, fcntl_setfl};
-
-    let mut child = ChildGuard(child);
-    let mut stdin = Some(
-        child
-            .0
-            .stdin
-            .take()
-            .ok_or_else(|| io::Error::other("missing GnuPG stdin"))?,
-    );
-    let mut stdout = child
-        .0
-        .stdout
-        .take()
-        .ok_or_else(|| io::Error::other("missing GnuPG stdout"))?;
-    fcntl_setfl(stdin.as_ref().expect("stdin exists"), OFlags::NONBLOCK)
-        .map_err(io::Error::from)?;
-    fcntl_setfl(&stdout, OFlags::NONBLOCK).map_err(io::Error::from)?;
-
-    let started = Instant::now();
-    let mut written = 0;
-    let mut output = Vec::new();
-    let mut eof = false;
-    loop {
-        if started.elapsed() >= timeout {
-            return Err(io::ErrorKind::TimedOut.into());
-        }
-        let mut progress = false;
-        if let Some(pipe) = stdin.as_mut() {
-            if written < input.len() {
-                let end = input.len().min(written + 8192);
-                match pipe.write(&input[written..end]) {
-                    Ok(0) => return Err(io::Error::new(io::ErrorKind::WriteZero, "GnuPG stdin")),
-                    Ok(count) => {
-                        written += count;
-                        progress = true;
-                    }
-                    Err(error)
-                        if matches!(
-                            error.kind(),
-                            io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                        ) => {}
-                    Err(error) => return Err(error),
-                }
-            }
-            if written == input.len() {
-                stdin = None;
-            }
-        }
-        if !eof {
-            let mut chunk = [0; 8192];
-            match stdout.read(&mut chunk) {
-                Ok(0) => eof = true,
-                Ok(count) => {
-                    if output.len().saturating_add(count) > output_limit {
-                        return Err(io::ErrorKind::InvalidData.into());
-                    }
-                    output.extend_from_slice(&chunk[..count]);
-                    progress = true;
-                }
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                    ) => {}
-                Err(error) => return Err(error),
-            }
-        }
-        if let Some(status) = child.0.try_wait()? {
-            if eof && stdin.is_none() {
-                return Ok(std::process::Output {
-                    status,
-                    stdout: output,
-                    stderr: Vec::new(),
-                });
-            }
-        }
-        if !progress {
-            thread::sleep(Duration::from_millis(10));
-        }
-    }
-}
-
-#[cfg(not(unix))]
-fn collect_gpg_output(
-    child: Child,
-    _: &[u8],
-    _: Duration,
-    _: usize,
-) -> io::Result<std::process::Output> {
-    let _child = ChildGuard(child);
-    Err(io::ErrorKind::Unsupported.into())
 }
 
 #[cfg(all(test, unix))]
