@@ -124,11 +124,7 @@ impl PassApp {
         .on_action(cx.listener(|app, _: &ActivateRow, window, cx| {
             app.activate_row(window, cx);
         }))
-        .on_action(cx.listener(|app, _: &Refresh, _, cx| {
-            if app.can_refresh_shortcut() {
-                app.refresh(cx);
-            }
-        }))
+        .on_action(cx.listener(|app, _: &Refresh, _, cx| app.refresh(cx)))
         .on_action(cx.listener(|app, _: &FocusSearch, window, cx| {
             if matches!(
                 app.active_screen(),

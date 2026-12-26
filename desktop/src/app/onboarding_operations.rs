@@ -116,7 +116,7 @@ impl PassApp {
         let Some(onboarding) = self.state.onboarding.as_mut() else {
             return;
         };
-        if self.state.store_picker_open || onboarding.pending.is_some() {
+        if self.state.store_picker.is_some() || onboarding.pending.is_some() {
             return;
         }
         let mut recipients = self.state.custom_entry_name.split_whitespace().peekable();

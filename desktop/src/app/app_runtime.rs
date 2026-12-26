@@ -124,33 +124,18 @@ impl PassApp {
     }
 
     pub(crate) fn refresh(&mut self, cx: &mut Context<Self>) {
+        if !self.can_refresh_shortcut() {
+            return;
+        }
+        self.state.store_picker = None;
         self.refresh_store(false, cx);
     }
 
     pub(crate) fn refresh_store(&mut self, remember_path: bool, cx: &mut Context<Self>) {
         self.clear_qr();
-        if self.state.saving.is_some() || self.state.pending_move().is_some() {
-            return;
-        }
-        if self.state.onboarding.is_some() {
-            return;
-        }
-        self.state.store_changes.reset();
-        self.cancel_edit(cx);
-        self.state.clear_delete_confirmation();
-        if self.state.load.is_some() {
-            return;
-        }
-        self.state.session.select(None);
-        self.state.copy_pending = None;
-        self.state.reveal = None;
-        self.clear_message();
+        self.clear_loaded_entries();
+        self.state.lock.policy = None;
         self.state.store = None;
-        self.state.entries.clear();
-        self.state.filtered.clear();
-        self.state.sidebar_rows.clear();
-        self.state.sidebar_cursor = 0;
-        self.state.expanded_folders.clear();
         if self.state.loading_demo {
             cx.notify();
             return;

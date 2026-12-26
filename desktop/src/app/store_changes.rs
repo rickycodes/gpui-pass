@@ -45,7 +45,7 @@ impl PassApp {
     fn store_checks_paused(&self) -> bool {
         self.state.foreground_crypto_active()
             || self.state.load.is_some()
-            || self.state.store_picker_open
+            || self.state.store_picker.is_some()
             || self.state.pending_confirmation.is_some()
             || self.state.move_dialog.is_some()
             || self.state.onboarding.is_some()

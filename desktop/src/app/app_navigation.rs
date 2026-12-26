@@ -95,6 +95,8 @@ impl PassApp {
     pub(crate) fn can_refresh_shortcut(&self) -> bool {
         matches!(self.active_screen(), Screen::Entries | Screen::CardStatus)
             && !self.state.entry_edit.editing
+            && self.state.saving.is_none()
+            && self.state.load.is_none()
     }
 
     pub(crate) fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {

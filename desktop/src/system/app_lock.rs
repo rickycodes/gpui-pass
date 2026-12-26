@@ -30,7 +30,6 @@ pub(super) struct AppLock {
     pub policy: Option<Result<Arc<UnlockPolicy>, Error>>,
     pub idle_timeout: Option<Duration>,
     pub last_input: Instant,
-    pub generation: u64,
 }
 
 impl AppLock {
@@ -45,7 +44,6 @@ impl AppLock {
             policy: None,
             idle_timeout,
             last_input: now,
-            generation: 0,
         }
     }
 
@@ -86,32 +84,8 @@ impl PassApp {
             return;
         }
         self.state.lock.state = LockState::Locked;
-        self.state.lock.generation = self.state.lock.generation.wrapping_add(1);
-        self.state.session.select(None);
-        self.state.reveal = None;
-        self.state.revealed_revision = None;
-        self.state.copy_pending = None;
-        self.state.saving = None;
-        self.state.move_dialog = None;
-        self.state.pending_confirmation = None;
-        self.state.entry_edit = Default::default();
-        self.state.device_verification.invalidate();
-        self.state.verification_notification_until = None;
-        self.state.last_operation_status = None;
-        self.state.navigation = Navigation::default();
-        self.clear_create_entry();
-        self.clear_message();
-        self.state.query.zeroize();
-        self.state.selection = 0..0;
-        self.state.marked = None;
-        self.state.search_layout = None;
-        self.state.search_terms.clear();
-        self.state.search_collapsed.clear();
-        self.state.sidebar_rows.clear();
-        self.state.filtered.clear();
-        self.state.entries.clear();
-        self.state.expanded_folders.clear();
-        self.state.store_changes.reset();
+        self.clear_store_context();
+        self.clear_loaded_entries();
         self.state.clipboard_seconds = None;
         if self.state.active && self.state.clipboard.active() {
             self.restore_pass_clipboard(cx);

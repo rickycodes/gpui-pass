@@ -68,6 +68,8 @@ The app saves the absolute store path after successful initialization or when yo
 
 On launch, `--store` takes precedence over `PASSWORD_STORE_DIR`, then the saved path, then `~/.password-store`. If the saved store is missing, the app returns to setup at that path rather than switching stores.
 
+Save or cancel an edit before opening another store. Switching stores clears the search and cancels pending reveals and copies. Refreshing the current store keeps the search.
+
 On Linux the folder picker tries the desktop portal and falls back to `zenity`. If neither works, pass `--store /path/to/password-store`. GnuPG defaults to `/usr/bin/gpg`; `--gpg` accepts an absolute executable path.
 
 </details>

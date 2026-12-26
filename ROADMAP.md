@@ -13,11 +13,12 @@ The latest published release is [v1.3.0](https://github.com/rickycodes/gpui-pass
   a missing GnuPG executable separately from a missing store.
 - Deleting an entry warns if the filesystem cannot confirm the directory
   change. Card monitoring retries if a watcher disconnects unexpectedly.
+- Switching stores clears the previous search and cancels pending entry
+  requests. Refresh keeps the search. Neither action discards an active edit.
 
 ## Next maintenance priorities
 
-- Review overlapping state flags and transitions, especially when cancelling
-  an operation, switching stores or closing a dialog.
+- Review overlapping state flags when closing dialogs and cancelling writes.
 - Audit enabled Cargo features in both crates. CI already checks for unused
   dependencies with `cargo machete`.
 - Include separately loaded Rust test files in CI formatting checks. Keep

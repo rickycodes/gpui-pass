@@ -113,6 +113,7 @@ store-location = STORE LOCATION
 choose-store-location = Choose location…
 store-location-help = Choose an empty folder or create a folder in the picker.
 store-folder-picker-error = Unable to open the folder picker.
+finish-edit-before-switching = Save or cancel your edits before opening another store.
 gpg-recipients = GPG RECIPIENTS
 gpg-recipient-choices = { $count ->
     [one] Choose from { $count } GPG key
