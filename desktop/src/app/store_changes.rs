@@ -1,4 +1,5 @@
 use super::*;
+use crate::store_change_state::{StoreChangeSnapshot, StoreChangeWatcher};
 use notify::{RecursiveMode, Watcher};
 use std::path::Path;
 use std::sync::atomic::Ordering;

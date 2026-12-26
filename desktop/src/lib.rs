@@ -7,6 +7,8 @@ use device_verification::{DeviceVerification, State as VerificationState};
 #[path = "system/diagnostics.rs"]
 mod diagnostics;
 use diagnostics::trace;
+#[path = "system/store_change_state.rs"]
+mod store_change_state;
 #[path = "system/store_config.rs"]
 mod store_config;
 
@@ -133,7 +135,7 @@ mod titlebar_view;
 mod window_control_glyph;
 use app_state::{
     AppState, MoveDialogState, NotificationKind, PendingConfirmation, SidebarRow,
-    StoreChangeSnapshot, StoreChangeWatcher, TransientNotification,
+    TransientNotification,
 };
 use card_detection::{
     CardConnection, CardProbeState, CardStatusState, GpgCardWatcherState, YubiKeyStatusState,
