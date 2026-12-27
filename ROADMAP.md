@@ -21,12 +21,27 @@ The latest published release is [v1.3.0](https://github.com/rickycodes/gpui-pass
 
 ## Next maintenance priorities
 
-- Audit enabled Cargo features in both crates. CI already checks for unused
-  dependencies with `cargo machete`.
 - Include separately loaded Rust test files in CI formatting checks. Keep
   300 lines as a review guideline, not a hard limit.
 - [Verify YubiKey use alongside Git signing](#gnupg-smart-card-reliability-and-coexistence)
   on real hardware.
+
+## Cargo feature audit (Linux, GPUI 0.3.0)
+
+No direct feature could be removed to shrink the Linux build without losing
+functionality. The core uses `rustix` for filesystem and process operations
+and `zeroize`'s `alloc` feature for secret buffers. The desktop reads and
+writes TOML, so it needs both `parse` and `display`.
+
+Keep Wayland and X11 enabled on both `gpui` and `gpui_platform`. GPUI selects
+the display server; the platform crate supplies the backends. The Linux
+backend forwards `gpui/wayland` but not `gpui/x11`. Only the desktop
+dev-dependency enables GPUI's `test-support`.
+
+On the next GPUI upgrade, check whether its `image` codecs have become
+optional. GPUI currently requests them directly, so disabling defaults in
+this app cannot remove them. Trace their source with
+`cargo tree --locked --manifest-path desktop/Cargo.toml -e features,no-dev -i image`.
 
 ## v1.3.0 (released)
 
