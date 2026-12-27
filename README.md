@@ -265,6 +265,7 @@ bash scripts/check-rust-warnings.sh --manifest-path desktop/Cargo.toml
 cargo clippy --locked --all-targets -- -D warnings
 cargo fmt --all --check
 cargo fmt --manifest-path desktop/Cargo.toml --all --check
+rustfmt --edition 2024 --check desktop/src/tests/*.rs  # Tests loaded via include!
 cargo build --manifest-path desktop/Cargo.toml
 cargo clippy --manifest-path desktop/Cargo.toml --all-targets -- -D warnings
 

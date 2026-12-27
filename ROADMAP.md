@@ -21,8 +21,7 @@ The latest published release is [v1.3.0](https://github.com/rickycodes/gpui-pass
 
 ## Next maintenance priorities
 
-- Include separately loaded Rust test files in CI formatting checks. Keep
-  300 lines as a review guideline, not a hard limit.
+- Keep 300 lines as a review guideline, not a hard limit.
 - [Verify YubiKey use alongside Git signing](#gnupg-smart-card-reliability-and-coexistence)
   on real hardware.
 

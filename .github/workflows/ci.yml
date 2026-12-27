@@ -80,6 +80,8 @@ jobs:
         run: |
           cargo fmt --all --check
           cargo fmt --manifest-path desktop/Cargo.toml --all --check
+          # cargo fmt doesn't follow include! calls.
+          rustfmt --edition 2024 --check desktop/src/tests/*.rs
       - name: Lint core
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Reject compiler and dependency warnings
