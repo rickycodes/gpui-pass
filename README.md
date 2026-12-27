@@ -70,6 +70,8 @@ On launch, `--store` takes precedence over `PASSWORD_STORE_DIR`, then the saved 
 
 Save or cancel an edit before opening another store. Switching stores clears the search and cancels pending reveals and copies. Refreshing the current store keeps the search.
 
+During a save, move or duplicate, `Esc` requests cancellation. Wait for the result: a write that already finished stays on disk. If you cancel a generated password save, the app won't copy the password when the result arrives.
+
 On Linux the folder picker tries the desktop portal and falls back to `zenity`. If neither works, pass `--store /path/to/password-store`. GnuPG defaults to `/usr/bin/gpg`; `--gpg` accepts an absolute executable path.
 
 </details>

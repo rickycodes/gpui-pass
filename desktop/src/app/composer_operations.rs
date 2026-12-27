@@ -24,6 +24,9 @@ impl PassApp {
         }
     }
     pub(super) fn select_composer_mode(&mut self, mode: ComposerMode, cx: &mut Context<Self>) {
+        if self.state.saving.is_some() {
+            return;
+        }
         self.clear_qr();
         self.state.composer_mode = mode;
         cx.notify();
@@ -52,10 +55,10 @@ impl PassApp {
     }
 
     pub(super) fn generate_into_contents(&mut self, cx: &mut Context<Self>) {
-        self.clear_qr();
-        if self.state.composer_mode != ComposerMode::Memorable {
+        if self.state.saving.is_some() || self.state.composer_mode != ComposerMode::Memorable {
             return;
         }
+        self.clear_qr();
         match generate_memorable_password(self.composer_options()) {
             Ok(secret) => {
                 self.state.composer_content = Zeroizing::new(secret.expose().to_owned());
@@ -67,16 +70,6 @@ impl PassApp {
     }
 
     pub(super) fn close_composer(&mut self, cx: &mut Context<Self>) {
-        self.clear_qr();
-        if let Some(save) = &mut self.state.saving {
-            if save.kind != SaveKind::Edit {
-                save.worker.cancellation.cancel();
-                save.close_composer = true;
-                self.set_message(i18n::text("canceling-entry-creation"));
-                cx.notify();
-            }
-            return;
-        }
         self.state.navigation.close_composer();
         self.clear_create_entry();
         cx.notify();

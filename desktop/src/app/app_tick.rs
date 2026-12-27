@@ -173,9 +173,16 @@ impl PassApp {
             Err(mpsc::TryRecvError::Disconnected) => None,
         };
         let save = self.state.saving.take().expect("save was pending");
+        let cancelled = save.worker.cancellation.is_cancelled();
+        if save.kind == SaveKind::Edit {
+            if cancelled || matches!(result, Some(Ok(_))) {
+                self.cancel_edit(cx);
+            }
+        } else if cancelled {
+            self.close_composer(cx);
+        }
         match result.transpose() {
             Ok(Some((entry, _))) if save.kind == SaveKind::Edit => {
-                self.cancel_edit(cx);
                 self.state.session.select(Some(entry));
                 self.set_message(i18n::text("entry-updated"));
             }
@@ -188,13 +195,18 @@ impl PassApp {
                 self.state
                     .session
                     .select(Some(self.state.entries[index].clone()));
-                if let Some(secret) = generated {
-                    let name = self.state.entries[index].name().to_owned();
-                    self.copy_to_clipboard(secret.expose().to_owned(), name, cx);
+                if cancelled {
+                    self.set_message(i18n::text("entry-saved-before-cancellation"));
+                } else {
+                    if let Some(secret) = generated {
+                        let name = self.state.entries[index].name().to_owned();
+                        self.copy_to_clipboard(secret.expose().to_owned(), name, cx);
+                    }
+                    self.clear_create_entry();
+                    self.set_message(i18n::text("custom-entry-saved"));
                 }
-                self.clear_create_entry();
-                self.set_message(i18n::text("custom-entry-saved"));
             }
+            Err(Error::Cancelled) if cancelled => self.set_message(i18n::text("error-cancelled")),
             Err(error) => {
                 let conflict = matches!(error, Error::EntryConflict);
                 self.state.entry_edit.conflict =
@@ -212,9 +224,6 @@ impl PassApp {
                 self.state.entry_edit.conflict = false;
                 self.set_error(i18n::text("entry-save-interrupted"));
             }
-        }
-        if save.close_composer {
-            self.close_composer(cx);
         }
         cx.notify();
     }

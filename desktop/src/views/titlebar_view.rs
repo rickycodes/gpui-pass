@@ -7,7 +7,6 @@ impl PassApp {
         center: Option<gpui::AnyElement>,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        let composer_open = self.state.navigation.composer_open();
         let right = match center {
             Some(center) => div()
                 .flex()
@@ -50,19 +49,7 @@ impl PassApp {
                     .ml(px(17.))
                     .cursor_pointer()
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(cx.listener(move |app, _, window, cx| {
-                        if app.state.lock.locked() {
-                            return;
-                        }
-                        app.state.device_verification.cancel();
-                        app.state.navigation.go_to(Page::Entries);
-                        if composer_open {
-                            app.close_composer(cx);
-                        } else {
-                            cx.notify();
-                        }
-                        app.state.search_focus.focus(window, cx);
-                    }))
+                    .on_click(cx.listener(|app, _, window, cx| app.focus_search(window, cx)))
                     .child(self.brand_logotype()),
             )
             .child(right)

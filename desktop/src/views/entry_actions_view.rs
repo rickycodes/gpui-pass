@@ -93,7 +93,8 @@ impl PassApp {
         .child(
             theme
                 .button("cancel-entry-edit", i18n::label("cancel"), false)
-                .on_click(cx.listener(|app, _, _, cx| app.cancel_edit(cx))),
+                .debug_selector(|| "cancel-entry-edit".to_owned())
+                .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
         )
     }
 

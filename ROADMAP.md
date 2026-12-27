@@ -15,10 +15,12 @@ The latest published release is [v1.3.0](https://github.com/rickycodes/gpui-pass
   change. Card monitoring retries if a watcher disconnects unexpectedly.
 - Switching stores clears the previous search and cancels pending entry
   requests. Refresh keeps the search. Neither action discards an active edit.
+- Cancel and Escape wait for pending writes to report their outcome. A
+  completed save still appears in the store, but a cancellation request
+  prevents automatic copying of the generated password.
 
 ## Next maintenance priorities
 
-- Review overlapping state flags when closing dialogs and cancelling writes.
 - Audit enabled Cargo features in both crates. CI already checks for unused
   dependencies with `cargo machete`.
 - Include separately loaded Rust test files in CI formatting checks. Keep

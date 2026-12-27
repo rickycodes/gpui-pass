@@ -180,6 +180,10 @@ impl PassApp {
                     (EntryTransfer::Duplicate, true) => "duplicate-entry-reencrypted",
                 }));
             }
+            Err(Error::Cancelled) if pending.worker.cancellation.is_cancelled() => {
+                self.close_move_dialog();
+                self.set_message(i18n::text("error-cancelled"));
+            }
             Err(error) => {
                 self.close_move_dialog();
                 let incomplete = matches!(&error, Error::MoveIncomplete);

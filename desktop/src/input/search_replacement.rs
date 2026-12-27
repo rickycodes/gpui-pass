@@ -7,7 +7,7 @@ impl PassApp {
         text: &str,
         cx: &mut Context<Self>,
     ) -> Range<usize> {
-        if self.state.pending_move().is_some() {
+        if self.state.saving.is_some() || self.state.pending_move().is_some() {
             let cursor = self.state.custom_entry_name_input.cursor;
             return cursor..cursor;
         }
@@ -76,6 +76,10 @@ impl PassApp {
         text: &str,
         cx: &mut Context<Self>,
     ) -> Range<usize> {
+        if self.state.saving.is_some() {
+            let cursor = self.state.composer_input.cursor;
+            return cursor..cursor;
+        }
         if self.state.qr.is_composer() {
             self.clear_qr();
         }
@@ -110,6 +114,10 @@ impl PassApp {
         text: &str,
         cx: &mut Context<Self>,
     ) -> Range<usize> {
+        if self.state.saving.is_some() {
+            let cursor = self.state.selection.end;
+            return cursor..cursor;
+        }
         let range = range
             .map(|range| {
                 byte_at_utf16(self.state.query.as_str(), range.start)

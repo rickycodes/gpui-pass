@@ -5,6 +5,7 @@ mod confirmations;
 mod secrets;
 mod shortcuts;
 mod transfers;
+mod writes;
 
 fn reveal_demo_entry(app: &mut PassApp, now: Instant) {
     let request = app.state.session.begin_reveal().unwrap();

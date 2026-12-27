@@ -2,15 +2,10 @@ use super::*;
 
 impl PassApp {
     pub(super) fn cancel_edit(&mut self, cx: &mut Context<Self>) {
-        if !self.state.entry_edit.editing {
+        if !self.state.entry_edit.editing || self.state.saving.is_some() {
             return;
         }
         let had_conflict = self.state.entry_edit.conflict;
-        if let Some(save) = &self.state.saving
-            && save.kind == SaveKind::Edit
-        {
-            save.worker.cancellation.cancel();
-        }
         self.state.entry_edit = Default::default();
         if had_conflict {
             self.state.session.hide();

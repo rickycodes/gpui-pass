@@ -55,7 +55,6 @@ impl SaveKind {
 
 pub(super) struct PendingSave {
     pub kind: SaveKind,
-    pub close_composer: bool,
     pub worker: Worker<SaveResult>,
 }
 
@@ -67,7 +66,6 @@ impl PendingSave {
     ) -> Self {
         Self {
             kind,
-            close_composer: false,
             worker: Worker::start(status, work),
         }
     }

@@ -137,18 +137,23 @@ impl PassApp {
                 .theme
                 .button(
                     "cancel-move-entry",
-                    i18n::label(if moving {
-                        "move-entry-cancel-operation"
-                    } else {
-                        "cancel"
-                    }),
+                    i18n::label(
+                        if dialog
+                            .pending
+                            .as_ref()
+                            .is_some_and(|pending| pending.worker.cancellation.is_cancelled())
+                        {
+                            "cancelling-write"
+                        } else if moving {
+                            "cancel-operation"
+                        } else {
+                            "cancel"
+                        },
+                    ),
                     false,
                 )
                 .debug_selector(|| "cancel-move-entry".to_owned())
-                .on_click(cx.listener(|app, _, window, cx| {
-                    app.cancel_move_entry(cx);
-                    app.state.focus.focus(window, cx);
-                })),
+                .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
         );
         panel = panel.child(actions);
 

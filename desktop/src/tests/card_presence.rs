@@ -89,7 +89,7 @@ fn move_defers_card_probes_but_not_usb_removal(cx: &mut gpui::TestAppContext) {
             assert!(!app.state.card_probe_state.running());
             assert!(app.state.card_probe_state.gpg.refresh_pending);
 
-            app.cancel_move_entry(cx);
+            app.hide(cx);
             assert!(
                 app.state
                     .pending_move()
@@ -114,6 +114,7 @@ fn move_defers_card_probes_but_not_usb_removal(cx: &mut gpui::TestAppContext) {
             sender.send(Err(Error::Cancelled)).unwrap();
             app.poll_move_entry(cx);
             assert!(app.state.move_dialog.is_none());
+            assert!(app.state.notification.as_ref().unwrap().kind == NotificationKind::Info);
             assert!(app.state.custom_entry_name.is_empty());
             app.poll_card_connection(cx);
             assert!(app.state.card_probe_state.gpg.check.is_some());

@@ -16,7 +16,8 @@ fn poll_decryption<T>(receiver: &Receiver<Result<T, Error>>) -> Option<Result<T,
 impl PassApp {
     pub(super) fn reveal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.state.focus.focus(window, cx);
-        if self.state.copy_pending.is_some()
+        if self.state.saving.is_some()
+            || self.state.copy_pending.is_some()
             || self.state.device_verification.running()
             || self.state.session.is_pending()
             || !window.is_window_active()

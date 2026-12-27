@@ -100,14 +100,16 @@ impl PassApp {
     }
 
     pub(crate) fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.state.move_dialog.is_some() || self.state.onboarding.is_some() {
+        if self.state.saving.is_some()
+            || !matches!(
+                self.active_screen(),
+                Screen::Entries | Screen::CardStatus | Screen::Composer
+            )
+        {
             return;
         }
         if self.state.navigation.composer_open() {
             self.close_composer(cx);
-            if self.state.navigation.composer_open() {
-                return;
-            }
         }
         if self.state.navigation.page() == Page::CardDetails {
             self.leave_card_status(cx);
@@ -125,9 +127,14 @@ impl PassApp {
             Screen::MoveEntry => return self.cancel_move_entry(cx),
             Screen::QrCode => self.clear_qr(),
             Screen::Confirmation => self.state.pending_confirmation = None,
+            Screen::Composer | Screen::Entries if let Some(save) = &self.state.saving => {
+                // Keep polling: cancellation can race with publication on disk.
+                save.worker.cancellation.cancel();
+                self.set_message(i18n::text("cancelling-write"));
+            }
             Screen::Composer => return self.close_composer(cx),
             Screen::CardStatus => return self.leave_card_status(cx),
-            Screen::Entries if self.state.entry_edit.editing => self.cancel_edit(cx),
+            Screen::Entries if self.state.entry_edit.editing => return self.cancel_edit(cx),
             Screen::Entries | Screen::Onboarding => {
                 self.state.session.hide();
                 self.state.copy_pending = None;

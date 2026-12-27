@@ -94,7 +94,8 @@ impl PassApp {
     }
 
     pub(crate) fn cut_edit_selection(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.text_editor_active()
+        if self.state.saving.is_none()
+            && self.text_editor_active()
             && self.state.composer_content_focus.is_focused(window)
             && !self.state.composer_input.selection.is_empty()
         {

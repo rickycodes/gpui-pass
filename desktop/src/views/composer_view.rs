@@ -33,8 +33,17 @@ impl PassApp {
                     .child(
                         self.state
                             .theme
-                            .button("close-composer", i18n::label("back"), false)
-                            .on_click(cx.listener(|app, _, _, cx| app.close_composer(cx))),
+                            .button(
+                                "close-composer",
+                                i18n::label(if self.state.saving.is_some() {
+                                    "cancel-operation"
+                                } else {
+                                    "back"
+                                }),
+                                false,
+                            )
+                            .debug_selector(|| "close-composer".to_owned())
+                            .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
                     ),
             )
             .child(self.state.theme.label(i18n::label("entry-name")))
