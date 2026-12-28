@@ -2,7 +2,7 @@ use super::*;
 
 // Reserve room for the widest state label as the theme's text size changes.
 const REVEAL_LABEL_EM: f32 = 4.;
-const COPY_LABEL_EM: f32 = 6.25;
+const COPY_LABEL_EM: f32 = 5.25;
 
 impl PassApp {
     pub(super) fn entry_actions(&self, revealed: bool, cx: &mut Context<Self>) -> Div {
@@ -79,7 +79,7 @@ impl PassApp {
             theme.disabled_button("copy-password", i18n::label(copy_label))
         } else {
             theme
-                .button("copy-password", i18n::label(copy_label), true)
+                .button("copy-password", i18n::label(copy_label), false)
                 .on_click(cx.listener(|app, _, _, cx| app.copy_selected(cx)))
         };
         let available = !pending && self.state.copy_pending.is_none();

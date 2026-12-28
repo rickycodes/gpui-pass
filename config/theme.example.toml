@@ -50,6 +50,6 @@ footer_horizontal = 24.0
 section_gap = 16.0
 
 [radii]
-control = 0.0
+control = 4.0
 panel = 0.0
 field = 0.0

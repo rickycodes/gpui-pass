@@ -112,7 +112,7 @@ impl Default for Theme {
                 section_gap: 16.,
             },
             radii: Radii {
-                control: 0.,
+                control: 4.,
                 panel: 0.,
                 field: 0.,
             },
