@@ -52,6 +52,7 @@ pub struct Gpg {
     executable: PathBuf,
     timeout: Duration,
     helper_delay: Duration,
+    card_preflight: bool,
 }
 
 struct ChildGuard(Child);
@@ -62,6 +63,8 @@ impl Drop for ChildGuard {
     }
 }
 
+#[cfg(unix)]
+mod card_preflight;
 mod child_io;
 mod encrypt;
 mod operations;
@@ -71,6 +74,14 @@ mod validation;
 pub use unlock::UnlockPolicy;
 
 impl Gpg {
+    /// Refresh readers before decryption when USB sees a token but GnuPG has
+    /// repeatedly failed to enumerate it. This is not a requirement to use a card.
+    #[must_use]
+    pub fn with_card_preflight(mut self, delayed: bool) -> Self {
+        self.card_preflight = delayed;
+        self
+    }
+
     pub fn new(executable: impl AsRef<Path>) -> Result<Self, Error> {
         let executable = executable.as_ref();
         if !executable.is_absolute() || !executable.is_file() {
@@ -80,6 +91,7 @@ impl Gpg {
             executable: executable.to_owned(),
             timeout: Duration::from_secs(120),
             helper_delay: Duration::from_secs(2),
+            card_preflight: false,
         })
     }
 }

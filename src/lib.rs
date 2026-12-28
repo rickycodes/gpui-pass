@@ -35,6 +35,7 @@ pub enum Error {
     InvalidExecutable,
     DecryptionFailed,
     MissingSecretKey,
+    CardNotReady,
     Cancelled,
     TimedOut,
     SecretTooLarge,
@@ -81,6 +82,7 @@ impl fmt::Display for Error {
                 "GnuPG could not decrypt this entry. Check your key or YubiKey, and your system PIN prompt."
             }
             Self::MissingSecretKey => "GnuPG has no usable private key for this entry. Check the nearest .gpg-id and make sure its recipient key is in your keyring, or connect the smartcard that holds it.",
+            Self::CardNotReady => "GnuPG can't see the required smartcard. Reconnect it and check gpg --card-status before retrying.",
             Self::Cancelled => "Operation cancelled.",
             Self::TimedOut => "The operation timed out. Check the PIN prompt or YubiKey touch request, then try again.",
             Self::SecretTooLarge => "This entry exceeds the 1 MiB reveal limit.",

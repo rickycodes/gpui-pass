@@ -154,6 +154,31 @@ fn copying_with_missing_gpg_reports_the_executable_not_the_store(cx: &mut gpui::
 }
 
 #[gpui::test]
+fn card_not_ready_closes_preparing_qr_and_allows_retry(cx: &mut gpui::TestAppContext) {
+    let window = open_demo_shortcut_view(cx, Screen::Entries, false);
+    window
+        .update(cx, |app, _, cx| {
+            app.set_window_active(true);
+            let request = app.state.session.begin_reveal().unwrap();
+            let (sender, receiver) = mpsc::sync_channel(1);
+            app.state.reveal = Some((request, receiver));
+            app.state.qr = QrState::PreparingEntry;
+            sender.send(Err(Error::CardNotReady)).unwrap();
+            app.tick(cx);
+            assert!(!app.state.qr.is_open());
+            assert!(!app.state.session.is_pending());
+            assert!(!app.state.foreground_card_active());
+            let notice = app.state.notification.as_ref().unwrap();
+            assert!(notice.kind == NotificationKind::Error);
+            assert_eq!(notice.message, i18n::label("error-card-not-ready"));
+            app.copy_selected(cx);
+            app.tick(cx);
+            assert!(app.state.clipboard.active());
+        })
+        .unwrap();
+}
+
+#[gpui::test]
 fn disconnected_decryption_releases_the_session_and_allows_retry(cx: &mut gpui::TestAppContext) {
     let window = open_demo_shortcut_view(cx, Screen::Entries, false);
     window

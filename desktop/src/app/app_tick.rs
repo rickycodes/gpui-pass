@@ -243,7 +243,7 @@ impl PassApp {
 
     pub(crate) fn operation_gpg(&mut self, cx: &mut Context<Self>) -> Option<Gpg> {
         match Gpg::new(&self.state.gpg) {
-            Ok(gpg) => Some(gpg),
+            Ok(gpg) => Some(gpg.with_card_preflight(self.state.needs_card_preflight())),
             Err(error) => {
                 self.show_error(i18n::core_error(&error), cx);
                 None

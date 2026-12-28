@@ -56,6 +56,7 @@ pub(crate) struct StatusReader {
     discard_line: bool,
     scratch: Zeroizing<[u8; 4096]>,
     failure: Option<GpgFailure>,
+    insertion_requests: u8,
 }
 
 impl StatusReader {
@@ -66,7 +67,12 @@ impl StatusReader {
             discard_line: false,
             scratch: Zeroizing::new([0; 4096]),
             failure: None,
+            insertion_requests: 0,
         }
+    }
+
+    pub(crate) fn repeated_insertion(&self) -> bool {
+        self.insertion_requests >= 2
     }
 
     pub(crate) fn failure(&self) -> Option<GpgFailure> {
@@ -104,6 +110,15 @@ impl StatusReader {
                         progress.update(status);
                     }
                     if let Some(event) = card_event {
+                        match event {
+                            CardEvent::InsertionRequested => {
+                                self.insertion_requests = self.insertion_requests.saturating_add(1);
+                            }
+                            CardEvent::CardDetected if !self.repeated_insertion() => {
+                                self.insertion_requests = 0;
+                            }
+                            _ => {}
+                        }
                         progress.observe_card(event);
                     }
                     if let Some(failure) = failure {

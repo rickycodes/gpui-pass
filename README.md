@@ -176,7 +176,9 @@ All three defaults are bundled. If a family is unavailable, only that setting fa
 
 Use your existing GnuPG keyring and agent with `scdaemon` and graphical pinentry. Complete PIN entry in the system prompt and touch the key if it blinks. The app doesn't handle PINs or change your agent's policy. Unplugging a card doesn't hide already revealed content; the normal hide rules still apply.
 
-If USB detects your YubiKey but GnuPG repeatedly returns no card details, **Card status** shows a warning and keeps retrying. Run `gpg --card-status` in a terminal to check whether GnuPG can read the card. Seeing a model name or a successful **Verify Device** result does not mean GnuPG can use the key.
+If USB detects your YubiKey but GnuPG repeatedly returns no card details, **Card status** shows a warning and keeps retrying. The app checks again before decryption. Seeing a model name or a successful **Verify Device** result does not mean GnuPG can use the key.
+
+If GnuPG still can't see the required card, cancel any repeating insertion prompt, reconnect the key and run `gpg --card-status` before retrying. The app never restarts your GnuPG agent.
 
 <details>
 <summary><strong>Smartcard dependencies and optional YubiKey features</strong></summary>

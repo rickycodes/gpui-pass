@@ -4,11 +4,17 @@ impl Gpg {
     #[cfg(unix)]
     pub(crate) fn decrypt_file(
         &self,
-        encrypted: File,
+        mut encrypted: File,
         cancel: &Cancellation,
         progress: &OperationProgress,
     ) -> Result<Secret, Error> {
         use rustix::fs::{OFlags, fcntl_setfl};
+        if self.card_preflight {
+            self.check_card_before_decrypt(&mut encrypted, cancel, progress)?;
+        }
+        if cancel.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
         // No shell, entry arguments, plaintext files, inherited stdin, or raw diagnostics.
         // Ignore gpg.conf (which could redirect plaintext); agent/scdaemon configuration
         // and GNUPGHOME remain in effect, including existing YubiKey key stubs and PIN/touch policy.
@@ -55,6 +61,10 @@ impl Gpg {
             statuses
                 .drain(&mut stderr, progress)
                 .map_err(|_| Error::DecryptionFailed)?;
+            // PINENTRY_LAUNCHED alone could be a PIN or passphrase retry.
+            if statuses.repeated_insertion() {
+                return Err(Error::CardNotReady);
+            }
             // Some GnuPG/card backends do not forward busy/touch progress during decryption.
             // This is an explicitly conditional helper, never a claim that touch is required.
             if started.elapsed() >= self.helper_delay

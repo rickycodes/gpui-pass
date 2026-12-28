@@ -106,13 +106,16 @@ impl PassApp {
         };
         let policy = Arc::clone(policy);
         let executable = self.state.gpg.clone();
+        let preflight = self.state.needs_card_preflight();
         let cancel = Cancellation::default();
         let worker_cancel = cancel.clone();
         let (sender, result) = mpsc::sync_channel(1);
         self.state.lock.state = LockState::Checking(UnlockRequest { cancel, result });
         std::thread::spawn(move || {
-            let verified =
-                Gpg::new(executable).and_then(|gpg| gpg.verify_access(&policy, &worker_cancel));
+            let verified = Gpg::new(executable).and_then(|gpg| {
+                gpg.with_card_preflight(preflight)
+                    .verify_access(&policy, &worker_cancel)
+            });
             let _ = sender.send(verified.map(|()| Instant::now()));
         });
         cx.notify();

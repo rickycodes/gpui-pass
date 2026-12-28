@@ -174,6 +174,11 @@ continue until recovery or removal. Optional HID metadata does not require
 a successful GnuPG probe. Diagnostics distinguish empty responses, failures,
 and timeouts without recording raw output or device identifiers.
 
+After repeated USB/GnuPG mismatches, decryption now rescans readers and
+checks for card-only recipients before prompting. Repeated explicit insertion
+requests stop the operation. Some agents handle prompts internally without
+reporting insertion requests; normal PIN retries are not treated as card errors.
+
 Remaining hardware validation:
 
 - Verify coexistence with Git signing, including repeated insert/remove and

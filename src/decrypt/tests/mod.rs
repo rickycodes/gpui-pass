@@ -1,5 +1,6 @@
 use super::*;
 
+mod card_preflight;
 mod duplicate;
 mod moves;
 mod plaintext;

@@ -23,29 +23,32 @@ pub(super) fn collect_gpg_output(
     input: &[u8],
     timeout: Duration,
     output_limit: usize,
+    cancel: Option<&Cancellation>,
 ) -> io::Result<std::process::Output> {
     use rustix::fs::{OFlags, fcntl_setfl};
 
     let mut child = ChildGuard(child);
-    let stdin = child
-        .0
-        .stdin
-        .take()
-        .ok_or_else(|| io::Error::other("missing GnuPG stdin"))?;
+    let mut stdin = child.0.stdin.take();
+    if let Some(pipe) = &stdin {
+        fcntl_setfl(pipe, OFlags::NONBLOCK).map_err(io::Error::from)?;
+    } else if !input.is_empty() {
+        return Err(io::Error::other("missing GnuPG stdin"));
+    }
     let mut stdout = child
         .0
         .stdout
         .take()
         .ok_or_else(|| io::Error::other("missing GnuPG stdout"))?;
-    fcntl_setfl(&stdin, OFlags::NONBLOCK).map_err(io::Error::from)?;
     fcntl_setfl(&stdout, OFlags::NONBLOCK).map_err(io::Error::from)?;
-    let mut stdin = Some(stdin);
 
     let started = Instant::now();
     let mut written = 0;
     let mut output = Vec::new();
     let mut eof = false;
     loop {
+        if cancel.is_some_and(Cancellation::is_cancelled) {
+            return Err(io::ErrorKind::Interrupted.into());
+        }
         if started.elapsed() >= timeout {
             return Err(io::ErrorKind::TimedOut.into());
         }
@@ -111,6 +114,7 @@ pub(super) fn collect_gpg_output(
     _: &[u8],
     _: Duration,
     _: usize,
+    _: Option<&Cancellation>,
 ) -> io::Result<std::process::Output> {
     let _child = ChildGuard(child);
     Err(io::ErrorKind::Unsupported.into())

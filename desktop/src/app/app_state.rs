@@ -183,6 +183,12 @@ impl AppState {
         self.move_dialog.as_ref()?.pending.as_ref()
     }
 
+    pub(super) fn needs_card_preflight(&self) -> bool {
+        self.yubikey_usb_watcher.present == Some(true)
+            && self.card_status.details.is_none()
+            && self.card_refresh.details_delayed()
+    }
+
     pub(super) fn foreground_crypto_active(&self) -> bool {
         self.lock.checking()
             || self.reveal.is_some()

@@ -90,7 +90,7 @@ impl Gpg {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|_| Error::SigningFailed)?;
-        let output = collect_gpg_output(child, contents, self.timeout, MAX_RECIPIENTS_BYTES)
+        let output = collect_gpg_output(child, contents, self.timeout, MAX_RECIPIENTS_BYTES, None)
             .map_err(|error| {
                 if error.kind() == io::ErrorKind::TimedOut {
                     Error::TimedOut
@@ -150,12 +150,18 @@ impl Gpg {
             .stderr(Stdio::null())
             .spawn()
             .map_err(Error::Io)?;
-        let output = collect_gpg_output(child, &[], SIGNATURE_VERIFY_TIMEOUT, MAX_RECIPIENTS_BYTES)
-            .map_err(|error| match error.kind() {
-                io::ErrorKind::TimedOut => Error::TimedOut,
-                io::ErrorKind::InvalidData => Error::InvalidRecipientSignature,
-                _ => Error::Io(error),
-            })?;
+        let output = collect_gpg_output(
+            child,
+            &[],
+            SIGNATURE_VERIFY_TIMEOUT,
+            MAX_RECIPIENTS_BYTES,
+            None,
+        )
+        .map_err(|error| match error.kind() {
+            io::ErrorKind::TimedOut => Error::TimedOut,
+            io::ErrorKind::InvalidData => Error::InvalidRecipientSignature,
+            _ => Error::Io(error),
+        })?;
         if !output.status.success() {
             return Err(Error::InvalidRecipientSignature);
         }

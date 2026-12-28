@@ -229,6 +229,7 @@ fn missing_details_recover_or_clear_on_removal(cx: &mut gpui::TestAppContext) {
             for attempt in 1..=5 {
                 complete(app, miss());
                 assert_eq!(app.state.card_refresh.details_delayed(), attempt >= 4);
+                assert_eq!(app.state.needs_card_preflight(), attempt >= 4);
                 assert_eq!(app.state.card_status.connection, CardConnection::Connected);
                 assert!(app.state.card_probe_state.gpg.detail_retry_at.is_some());
             }
@@ -245,6 +246,7 @@ fn missing_details_recover_or_clear_on_removal(cx: &mut gpui::TestAppContext) {
                 },
             );
             assert!(!app.state.card_refresh.details_delayed());
+            assert!(!app.state.needs_card_preflight());
             assert!(app.state.card_probe_state.gpg.detail_retry_at.is_none());
             complete(app, miss());
             assert!(app.state.card_status.details.is_some());
@@ -256,6 +258,7 @@ fn missing_details_recover_or_clear_on_removal(cx: &mut gpui::TestAppContext) {
             assert!(app.state.card_refresh.details_delayed());
             app.apply_yubikey_usb_devices(HashSet::new(), cx);
             assert!(!app.state.card_refresh.details_delayed());
+            assert!(!app.state.needs_card_preflight());
             assert!(app.state.card_probe_state.gpg.detail_retry_at.is_none());
             assert_eq!(
                 app.state.card_status.connection,

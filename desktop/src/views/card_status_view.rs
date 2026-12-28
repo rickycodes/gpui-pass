@@ -48,8 +48,7 @@ impl PassApp {
             let loading = probe.check.is_some()
                 || probe.detail_retry_at.is_some()
                 || probe.retry_at.is_some();
-            let delayed = self.state.yubikey_usb_watcher.present == Some(true)
-                && self.state.card_refresh.details_delayed();
+            let delayed = self.state.needs_card_preflight();
             let (key, color) = if delayed {
                 ("smartcard-gnupg-delayed", theme.colors.danger)
             } else if loading {
