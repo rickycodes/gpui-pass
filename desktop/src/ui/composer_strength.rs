@@ -112,6 +112,7 @@ impl PassApp {
                     .left(px(slider_left - 7.))
                     .top(px(5.))
                     .size(px(15.))
+                    .rounded(px(self.state.theme.radii.control))
                     .border_1()
                     .border_color(rgb(self.state.theme.colors.accent))
                     .bg(rgb(self.state.theme.colors.surface)),

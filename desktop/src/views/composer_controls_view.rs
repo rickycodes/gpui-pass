@@ -135,6 +135,7 @@ impl PassApp {
             .child(
                 div()
                     .size(px(22.))
+                    .rounded(px(self.state.theme.radii.control))
                     .flex()
                     .items_center()
                     .justify_center()

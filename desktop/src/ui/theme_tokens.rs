@@ -113,8 +113,8 @@ impl Default for Theme {
             },
             radii: Radii {
                 control: 4.,
-                panel: 0.,
-                field: 0.,
+                panel: 4.,
+                field: 4.,
             },
             ui_font: "Space Grotesk".into(),
             title_font: "Sofia Sans Extra Condensed".into(),

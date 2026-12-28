@@ -4,6 +4,7 @@ impl PassApp {
     pub(super) fn brand_mark(&self, size: f32, color: u32) -> Div {
         div()
             .size(px(size))
+            .rounded(px(self.state.theme.radii.control))
             .border_1()
             .border_color(rgb(color))
             .flex()

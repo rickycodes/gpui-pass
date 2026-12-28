@@ -51,5 +51,5 @@ section_gap = 16.0
 
 [radii]
 control = 4.0
-panel = 0.0
-field = 0.0
+panel = 4.0
+field = 4.0

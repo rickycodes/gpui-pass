@@ -163,6 +163,7 @@ impl PassApp {
             .role(gpui::Role::Button)
             .aria_label(i18n::label(id))
             .size(px(30.))
+            .rounded(px(self.state.theme.radii.control))
             .border_1()
             .border_color(rgb(border))
             .bg(rgb(background))
