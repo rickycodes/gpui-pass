@@ -100,7 +100,7 @@ def exercise(bus, app):
     wait_for(Role.STATUS_BAR, "Password hidden")
     click("Reveal")
     wait_for(Role.STATUS_BAR, "Password visible")
-    click("Show QR code")
+    click("QR code")
     wait_for(Role.IMAGE, "Password QR code")
     click("Cancel")
     click("Delete")
