@@ -97,6 +97,7 @@ def exercise(bus, app):
     entry = "Development/gitlab.com"
     click(entry, Role.TREE_ITEM)
     wait_for(Role.LANDMARK, entry)
+    wait_for(Role.STATUS_BAR, "Password hidden")
     click("Reveal password")
     wait_for(Role.STATUS_BAR, "Password visible")
     click("Show QR code")

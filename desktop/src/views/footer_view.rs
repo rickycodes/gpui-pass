@@ -52,8 +52,8 @@ impl PassApp {
                     div()
                         .flex()
                         .items_center()
+                        .min_w_0()
                         .gap(px(10.))
-                        .text_size(px(11.))
                         .text_color(rgb(self.state.theme.colors.ink))
                         .child({
                             let mut args = FluentArgs::new();
@@ -63,18 +63,27 @@ impl PassApp {
                                 i18n::text_with_args("copied-entry", &args),
                                 false,
                             )
+                            .min_w_0()
+                            .truncate()
                         })
-                        .child(div().text_color(rgb(self.state.theme.colors.muted)).child({
-                            let mut args = FluentArgs::new();
-                            args.set("seconds", seconds.min(i64::MAX as u64) as i64);
-                            i18n::text_with_args("clipboard-restores-in", &args)
-                        })),
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .text_color(rgb(self.state.theme.colors.muted))
+                                .child({
+                                    let mut args = FluentArgs::new();
+                                    args.set("seconds", seconds.min(i64::MAX as u64) as i64);
+                                    i18n::text_with_args("clipboard-restores-in", &args)
+                                }),
+                        ),
                 )
                 .child(
                     self.state
                         .theme
                         .button("restore-clipboard-now", i18n::label("restore-now"), false)
-                        .h(px(28.))
+                        .flex_shrink_0()
+                        .text_size(px(14.))
+                        .h(px(self.state.theme.spacing.chrome_height.min(30.)))
                         .on_click(cx.listener(|app, _, _, cx| app.restore_pass_clipboard(cx))),
                 )
         } else {
@@ -100,8 +109,13 @@ impl PassApp {
                 screen,
                 Screen::CardStatus | Screen::Composer | Screen::QrCode
             ) || (screen == Screen::Entries && self.state.entry_edit.editing);
+            let available =
+                window.viewport_size().width - px(2. * self.state.theme.spacing.footer_horizontal);
             footer_bar(&self.state.theme)
                 .gap(px(18.))
+                .when(available < px(900.), |bar| {
+                    bar.text_size(px(13.)).gap(px(12.))
+                })
                 .overflow_hidden()
                 .when(show_search, |footer| {
                     footer.child(footer_shortcut(
@@ -176,6 +190,8 @@ fn footer_bar(theme: &Theme) -> Div {
         .h(px(theme.spacing.chrome_height))
         .flex_shrink_0()
         .px(px(theme.spacing.footer_horizontal))
+        .text_size(px(14.))
+        .line_height(px(20.))
         .flex()
         .items_center()
         .border_t_1()
@@ -210,8 +226,6 @@ pub(super) fn notification_bar(
             status_text("notification", message, is_error)
                 .flex_1()
                 .min_w_0()
-                .text_size(px(13.))
-                .line_height(px(18.))
                 .text_color(rgb(text)),
         )
 }

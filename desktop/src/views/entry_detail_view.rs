@@ -40,7 +40,7 @@ impl PassApp {
             .flex()
             .flex_col()
             .gap(px(24.))
-            .child(self.password_status(revealed.is_some()))
+            .child(self.password_heading(revealed.is_some(), window))
             .child(self.password_panel(preview.map(|(text, _)| text), window, cx))
             .when(editing && self.state.entry_edit.conflict, |body| {
                 body.child(self.edit_conflict_panel(cx))
@@ -80,65 +80,48 @@ impl PassApp {
             .flex_col()
             .gap(px(12.))
             .child(theme.label(folder))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(theme.spacing.section_gap))
-                    .child(
-                        theme
-                            .page_title(entry.title())
-                            .flex_1()
-                            .min_w_0()
-                            .truncate(),
-                    )
-                    .child(theme.status_badge(i18n::label("encrypted-on-disk"))),
-            )
-            .child(
-                div()
-                    .font_family(theme.mono_font)
-                    .text_size(px(11.))
-                    .text_color(rgb(theme.colors.muted))
-                    .overflow_hidden()
-                    .text_ellipsis()
-                    .child(SharedString::from(entry.name())),
-            )
+            .child(theme.page_title(entry.title()).truncate())
+            .when(!entry.folder().is_empty(), |header| {
+                header.child(
+                    div()
+                        .font_family(theme.mono_font)
+                        .text_size(px(11.))
+                        .text_color(rgb(theme.colors.muted))
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .child(SharedString::from(entry.name())),
+                )
+            })
     }
 
-    fn password_status(&self, revealed: bool) -> Div {
+    fn password_heading(&self, revealed: bool, window: &Window) -> Div {
         let theme = &self.state.theme;
-        // Announce visibility changes, not every tick of the countdown.
-        let status: SharedString = if revealed {
-            let mut args = FluentArgs::new();
-            args.set("seconds", format!("{:02}", self.state.seconds));
-            i18n::text_with_args("entry-hides-in", &args).into()
-        } else if self.state.session.is_pending() {
-            i18n::label("entry-unlocking")
-        } else {
-            i18n::label("entry-hidden")
-        };
-        let label = if revealed {
-            i18n::label("entry-visible")
-        } else {
-            status.clone()
-        };
         div()
             .flex()
             .items_center()
             .justify_between()
             .child(theme.label(i18n::label("password")))
-            .child(
-                announcement("password-status", label, false)
-                    .font_family(theme.mono_font)
-                    .text_size(px(10.))
-                    .text_color(rgb(if revealed {
-                        theme.colors.accent
-                    } else {
-                        theme.colors.muted
-                    }))
-                    .child(status),
-            )
+            .when(window.is_a11y_active(), |row| {
+                let label = if revealed {
+                    "entry-visible"
+                } else if self.state.session.is_pending() {
+                    "entry-unlocking"
+                } else {
+                    "entry-hidden"
+                };
+                row.child(announcement("password-status", i18n::label(label), false))
+            })
+            .when(revealed, |row| {
+                let mut args = FluentArgs::new();
+                args.set("seconds", format!("{:02}", self.state.seconds));
+                row.child(
+                    div()
+                        .font_family(theme.mono_font)
+                        .text_size(px(10.))
+                        .text_color(rgb(theme.colors.accent))
+                        .child(i18n::text_with_args("entry-hides-in", &args)),
+                )
+            })
     }
 
     fn password_panel(
