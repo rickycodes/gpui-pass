@@ -191,6 +191,7 @@ impl PassApp {
     pub(super) fn sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
         let entries = i18n::label("your-entries");
         let open_store = i18n::label("open-another-store");
+        let section = || div().flex().flex_col().px(px(22.)).py(px(10.)).gap(px(4.));
         div()
             .w(px(302.))
             .flex_shrink_0()
@@ -201,26 +202,21 @@ impl PassApp {
             .border_color(rgb(self.state.theme.colors.border))
             .bg(rgb(self.state.theme.colors.background))
             .child(
-                div()
-                    .px(px(22.))
-                    .pt(px(26.))
-                    .pb(px(18.))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(self.state.theme.label(entries.clone()))
+                section()
                     .child(
                         div()
-                            .font_family(self.state.theme.mono_font.clone())
-                            .text_size(self.state.theme.font_size(11.))
-                            .text_color(rgb(self.state.theme.colors.muted))
-                            .child(format!("{:02}", self.state.filtered.len())),
-                    ),
-            )
-            .child(
-                div()
-                    .px(px(18.))
-                    .pb(px(20.))
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(self.state.theme.label(entries.clone()))
+                            .child(
+                                div()
+                                    .font_family(self.state.theme.mono_font.clone())
+                                    .text_size(self.state.theme.font_size(11.))
+                                    .text_color(rgb(self.state.theme.colors.muted))
+                                    .child(format!("{:02}", self.state.filtered.len())),
+                            ),
+                    )
                     .child(self.search_field(window, cx)),
             )
             .child(
@@ -258,13 +254,9 @@ impl PassApp {
                     }),
             )
             .child(
-                div()
-                    .p(px(22.))
+                section()
                     .border_t_1()
                     .border_color(rgb(self.state.theme.colors.border))
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.))
                     .child(self.state.theme.label(if self.state.demo {
                         i18n::label("demo-store")
                     } else {
@@ -284,7 +276,6 @@ impl PassApp {
                             .control("open-store")
                             .role(gpui::Role::Button)
                             .aria_label(open_store.clone())
-                            .mt(px(8.))
                             .text_size(self.state.theme.font_size(12.))
                             .text_color(rgb(self.state.theme.colors.accent))
                             .cursor_pointer()
