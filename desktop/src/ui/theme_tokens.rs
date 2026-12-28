@@ -5,11 +5,20 @@ pub struct Theme {
     pub colors: Colors,
     pub spacing: Spacing,
     pub radii: Radii,
-    pub mono_font: &'static str,
+    pub ui_font: gpui::SharedString,
+    pub title_font: gpui::SharedString,
+    pub mono_font: gpui::SharedString,
+    pub font_size_offset: f32,
 }
 
 impl Theme {
-    pub const SINGLE_LINE_FONT_SIZE: f32 = 13.;
+    pub fn font_size(&self, base: f32) -> gpui::Pixels {
+        gpui::px(base + self.font_size_offset)
+    }
+
+    pub fn button_min_width(&self, label_em: f32) -> gpui::Pixels {
+        self.font_size(13.) * label_em + gpui::px(2. * self.spacing.control_horizontal + 2.)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -41,7 +50,7 @@ pub struct Colors {
 
 #[derive(Clone, Debug)]
 pub struct Spacing {
-    pub control_height: f32,
+    pub control_vertical: f32,
     pub control_horizontal: f32,
     pub panel_padding: f32,
     pub field_padding: f32,
@@ -90,8 +99,8 @@ impl Default for Theme {
                 selection: 0x82c7a566,
             },
             spacing: Spacing {
-                control_height: 40.,
-                control_horizontal: 18.,
+                control_vertical: 10.,
+                control_horizontal: 22.,
                 panel_padding: 22.,
                 field_padding: 12.,
                 chrome_height: 48.,
@@ -107,7 +116,10 @@ impl Default for Theme {
                 panel: 0.,
                 field: 0.,
             },
-            mono_font: "DejaVu Sans Mono",
+            ui_font: "Space Grotesk".into(),
+            title_font: "Sofia Sans Extra Condensed".into(),
+            mono_font: "JetBrains Mono".into(),
+            font_size_offset: 1.,
         }
     }
 }

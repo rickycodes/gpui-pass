@@ -4,6 +4,13 @@ The latest published release is [v1.3.0](https://github.com/rickycodes/gpui-pass
 
 ## Unreleased
 
+- The interface uses Space Grotesk, headings use Sofia Sans Extra Condensed,
+  and fixed-width text uses JetBrains Mono. All three are bundled.
+  Override them with `ui_font`, `title_font` and `mono_font` under
+  `[typography]`. Passwords display without standard ligatures or contextual alternates.
+- Text is 1px larger and buttons have more horizontal padding. Themes can
+  adjust `typography.font_size_offset`, `spacing.control_vertical` and
+  `spacing.control_horizontal` independently.
 - Window titles, shortcut labels, accessibility announcements, CLI help
   and configuration errors use the English Fluent catalog.
 - The onboarding key picker now uses the singular form when only one

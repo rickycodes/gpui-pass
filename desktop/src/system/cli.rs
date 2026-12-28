@@ -37,6 +37,15 @@ impl Options {
                         .ok_or_else(|| i18n::text("cli-gpg-required"))?
                         .into()
                 }
+                Some("--font-licenses") => {
+                    println!(
+                        "{}\n{}\n{}",
+                        include_str!("../../../assets/fonts/SpaceGrotesk-OFL.txt"),
+                        include_str!("../../../assets/fonts/SofiaSansExtraCondensed-OFL.txt"),
+                        include_str!("../../../assets/fonts/JetBrainsMono-OFL.txt")
+                    );
+                    return Ok(None);
+                }
                 Some("--help" | "-h") => {
                     println!("{}", i18n::label("cli-help"));
                     return Ok(None);

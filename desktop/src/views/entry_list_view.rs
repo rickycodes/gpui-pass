@@ -41,7 +41,7 @@ impl PassApp {
                 div()
                     .w_full()
                     .truncate()
-                    .text_size(px(14.))
+                    .text_size(self.state.theme.font_size(14.))
                     .font_weight(FontWeight::MEDIUM)
                     .child(self.search_label(
                         entry.title(),
@@ -53,7 +53,7 @@ impl PassApp {
                 div()
                     .w_full()
                     .truncate()
-                    .text_size(px(11.))
+                    .text_size(self.state.theme.font_size(11.))
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(if entry.folder().is_empty() {
                         gpui::StyledText::new(i18n::label("root-folder"))
@@ -112,14 +112,14 @@ impl PassApp {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(13.))
+                    .text_size(self.state.theme.font_size(13.))
                     .font_weight(FontWeight::MEDIUM)
                     .child(self.search_label(label, path.len() - label.len(), &matches)),
             )
             .child(
                 div()
-                    .font_family(self.state.theme.mono_font)
-                    .text_size(px(11.))
+                    .font_family(self.state.theme.mono_font.clone())
+                    .text_size(self.state.theme.font_size(11.))
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(format!("{count:02}")),
             )
@@ -211,8 +211,8 @@ impl PassApp {
                     .child(self.state.theme.label(entries.clone()))
                     .child(
                         div()
-                            .font_family(self.state.theme.mono_font)
-                            .text_size(px(11.))
+                            .font_family(self.state.theme.mono_font.clone())
+                            .text_size(self.state.theme.font_size(11.))
                             .text_color(rgb(self.state.theme.colors.muted))
                             .child(format!("{:02}", self.state.filtered.len())),
                     ),
@@ -251,7 +251,7 @@ impl PassApp {
                                 .role(gpui::Role::Status)
                                 .aria_label(message.clone())
                                 .p(px(24.))
-                                .text_size(px(13.))
+                                .text_size(self.state.theme.font_size(13.))
                                 .text_color(rgb(self.state.theme.colors.muted))
                                 .child(message),
                         )
@@ -272,8 +272,8 @@ impl PassApp {
                     }))
                     .child(
                         div()
-                            .text_size(px(11.))
-                            .font_family(self.state.theme.mono_font)
+                            .text_size(self.state.theme.font_size(11.))
+                            .font_family(self.state.theme.mono_font.clone())
                             .text_color(rgb(self.state.theme.colors.muted))
                             .overflow_hidden()
                             .child(self.path_label()),
@@ -285,7 +285,7 @@ impl PassApp {
                             .role(gpui::Role::Button)
                             .aria_label(open_store.clone())
                             .mt(px(8.))
-                            .text_size(px(12.))
+                            .text_size(self.state.theme.font_size(12.))
                             .text_color(rgb(self.state.theme.colors.accent))
                             .cursor_pointer()
                             .on_click(cx.listener(|app, _, window, cx| app.open_store(window, cx)))

@@ -98,7 +98,7 @@ def exercise(bus, app):
     click(entry, Role.TREE_ITEM)
     wait_for(Role.LANDMARK, entry)
     wait_for(Role.STATUS_BAR, "Password hidden")
-    click("Reveal password")
+    click("Reveal")
     wait_for(Role.STATUS_BAR, "Password visible")
     click("Show QR code")
     wait_for(Role.IMAGE, "Password QR code")

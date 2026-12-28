@@ -7,6 +7,16 @@ struct ThemeOverrides {
     colors: ColorOverrides,
     spacing: SpacingOverrides,
     radii: RadiusOverrides,
+    typography: TypographyOverrides,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct TypographyOverrides {
+    ui_font: Option<String>,
+    title_font: Option<String>,
+    mono_font: Option<String>,
+    font_size_offset: Option<f32>,
 }
 
 #[derive(Default, Deserialize)]
@@ -41,6 +51,7 @@ struct ColorOverrides {
 #[serde(default, deny_unknown_fields)]
 struct SpacingOverrides {
     control_height: Option<f32>,
+    control_vertical: Option<f32>,
     control_horizontal: Option<f32>,
     panel_padding: Option<f32>,
     field_padding: Option<f32>,
@@ -71,7 +82,7 @@ fn report_theme_error(id: &str, path: &std::path::Path, error: String) {
 impl Theme {
     /// Load the optional user theme over the built-in defaults. Invalid files
     /// are ignored as a whole so partial parsing cannot leave a mixed theme.
-    pub fn load_user() -> Self {
+    pub fn load_user(cx: &gpui::App) -> Self {
         let Some(path) = theme_config_path() else {
             return Self::default();
         };
@@ -85,7 +96,9 @@ impl Theme {
         };
         let result = toml::from_str::<ThemeOverrides>(&source)
             .map_err(|error| error.to_string())
-            .and_then(Theme::try_from);
+            .and_then(|overrides| {
+                Self::from_overrides(overrides, || cx.text_system().all_font_names())
+            });
         match result {
             Ok(theme) => theme,
             Err(error) => {
@@ -94,12 +107,11 @@ impl Theme {
             }
         }
     }
-}
 
-impl TryFrom<ThemeOverrides> for Theme {
-    type Error = String;
-
-    fn try_from(overrides: ThemeOverrides) -> Result<Self, Self::Error> {
+    fn from_overrides(
+        overrides: ThemeOverrides,
+        font_names: impl FnOnce() -> Vec<String>,
+    ) -> Result<Self, String> {
         let mut theme = Self::default();
         macro_rules! color {
             ($field:ident) => {
@@ -143,7 +155,12 @@ impl TryFrom<ThemeOverrides> for Theme {
                 )?;
             };
         }
-        apply_metric!(spacing.control_height, 24.0, 80.0);
+        // Older themes specify the whole height, including the line and borders.
+        if let Some(height) = overrides.spacing.control_height {
+            let height = checked_metric(height, "spacing.control_height", 24., 80.)?;
+            theme.spacing.control_vertical = (height - Theme::BUTTON_LINE_HEIGHT - 2.) / 2.;
+        }
+        apply_metric!(spacing.control_vertical, 0.0, 30.0);
         apply_metric!(spacing.control_horizontal, 0.0, 48.0);
         apply_metric!(spacing.panel_padding, 0.0, 64.0);
         apply_metric!(spacing.field_padding, 0.0, 32.0);
@@ -157,6 +174,41 @@ impl TryFrom<ThemeOverrides> for Theme {
         apply_metric!(radii.control, 0.0, 32.0);
         apply_metric!(radii.panel, 0.0, 32.0);
         apply_metric!(radii.field, 0.0, 32.0);
+
+        let TypographyOverrides {
+            ui_font,
+            title_font,
+            mono_font,
+            font_size_offset,
+        } = overrides.typography;
+        metric(
+            &mut theme.font_size_offset,
+            font_size_offset,
+            "typography.font_size_offset",
+            0.,
+            3.,
+        )?;
+        if ui_font.is_some() || title_font.is_some() || mono_font.is_some() {
+            let families = font_names();
+            for (name, value, target) in [
+                ("ui_font", ui_font, &mut theme.ui_font),
+                ("title_font", title_font, &mut theme.title_font),
+                ("mono_font", mono_font, &mut theme.mono_font),
+            ] {
+                let Some(value) = value else { continue };
+                if value.trim().is_empty() || value.contains(char::is_control) {
+                    let mut args = FluentArgs::new();
+                    args.set("name", name);
+                    return Err(i18n::text_with_args("theme-font-invalid", &args));
+                }
+                if let Some(family) = families
+                    .iter()
+                    .find(|f| f.eq_ignore_ascii_case(value.trim()))
+                {
+                    *target = SharedString::from(family);
+                }
+            }
+        }
         Ok(theme)
     }
 }
@@ -189,16 +241,20 @@ fn metric(
     max: f32,
 ) -> Result<(), String> {
     if let Some(value) = value {
-        if !value.is_finite() || !(min..=max).contains(&value) {
-            let mut args = FluentArgs::new();
-            args.set("name", name);
-            args.set("min", min);
-            args.set("max", max);
-            return Err(i18n::text_with_args("theme-metric-range", &args));
-        }
-        *target = value;
+        *target = checked_metric(value, name, min, max)?;
     }
     Ok(())
+}
+
+fn checked_metric(value: f32, name: &str, min: f32, max: f32) -> Result<f32, String> {
+    if (min..=max).contains(&value) {
+        return Ok(value);
+    }
+    let mut args = FluentArgs::new();
+    args.set("name", name);
+    args.set("min", min);
+    args.set("max", max);
+    Err(i18n::text_with_args("theme-metric-range", &args))
 }
 
 fn theme_config_path() -> Option<PathBuf> {
@@ -207,4 +263,59 @@ fn theme_config_path() -> Option<PathBuf> {
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
         .map(|directory| directory.join("gpui-pass").join("theme.toml"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(source: &str) -> Result<Theme, String> {
+        let overrides = toml::from_str(source).map_err(|e| e.to_string())?;
+        Theme::from_overrides(overrides, || vec!["Fira Sans".into(), "Fira Mono".into()])
+    }
+
+    #[test]
+    fn typography_uses_available_families_and_falls_back_independently() {
+        let theme =
+            parse("[typography]\nui_font = ' Fira Sans '\nmono_font = 'fira mono'").unwrap();
+        assert_eq!(theme.ui_font.as_str(), "Fira Sans");
+        assert_eq!(theme.mono_font.as_str(), "Fira Mono");
+
+        let theme = parse(
+            "[colors]\nink = '#123456'\n[typography]\nui_font = 'Missing'\nmono_font = 'Fira Mono'",
+        )
+        .unwrap();
+        assert_eq!(theme.ui_font, Theme::default().ui_font);
+        assert_eq!(theme.mono_font.as_str(), "Fira Mono");
+        assert_eq!(theme.colors.ink, 0x123456);
+
+        let theme = parse("[typography]\ntitle_font = 'fira sans'").unwrap();
+        assert_eq!(theme.title_font.as_str(), "Fira Sans");
+        assert_eq!(theme.ui_font, Theme::default().ui_font);
+        assert_eq!(theme.mono_font, Theme::default().mono_font);
+    }
+
+    #[test]
+    fn padding_overrides_legacy_height_and_text_scales_independently() {
+        let theme = parse("[spacing]\ncontrol_height = 48").unwrap();
+        assert_eq!(theme.spacing.control_vertical, 14.);
+        let theme = parse("[spacing]\ncontrol_height = 48\ncontrol_vertical = 8\ncontrol_horizontal = 24\n[typography]\nfont_size_offset = 2").unwrap();
+        assert_eq!(theme.spacing.control_vertical, 8.);
+        assert_eq!(theme.spacing.control_horizontal, 24.);
+        assert_eq!(theme.font_size(13.), px(15.));
+        assert!(parse("[spacing]\ncontrol_vertical = -1").is_err());
+        assert!(parse("[typography]\nfont_size_offset = nan").is_err());
+    }
+
+    #[test]
+    fn malformed_typography_rejects_the_theme() {
+        for invalid in [
+            "ui_font = '  '",
+            "title_font = ''",
+            "mono_font = \"line\\nbreak\"",
+            "font = 'Unknown'",
+        ] {
+            assert!(parse(&format!("[typography]\n{invalid}")).is_err());
+        }
+    }
 }

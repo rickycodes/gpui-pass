@@ -3,16 +3,17 @@ use super::*;
 impl Theme {
     pub fn page_title(&self, text: impl Into<SharedString>) -> Div {
         div()
-            .text_size(px(32.))
+            .font_family(self.title_font.clone())
+            .text_size(self.font_size(36.))
             .line_height(px(40.))
-            .font_weight(FontWeight::MEDIUM)
+            .font_weight(FontWeight::BOLD)
             .text_color(rgb(self.colors.ink))
             .child(text.into())
     }
 
     pub fn panel_title(&self, text: impl Into<SharedString>) -> Div {
         self.page_title(text)
-            .text_size(px(24.))
+            .text_size(self.font_size(28.))
             .line_height(px(32.))
     }
 
@@ -26,7 +27,7 @@ impl Theme {
             .px(px(10.))
             .rounded(px(self.radii.control))
             .bg(rgb(self.colors.accent_surface))
-            .text_size(px(11.))
+            .text_size(self.font_size(11.))
             .font_weight(FontWeight::MEDIUM)
             .text_color(rgb(self.colors.accent))
             .child(
@@ -80,7 +81,7 @@ impl Theme {
             .flex()
             .items_center()
             .rounded(px(self.radii.control))
-            .text_size(px(12.))
+            .text_size(self.font_size(12.))
             .font_weight(FontWeight::MEDIUM)
             .text_color(rgb(if active {
                 colors.nav_selected
@@ -112,8 +113,8 @@ impl Theme {
                     .rounded(px(self.radii.control.min(4.)))
                     .border_1()
                     .border_color(rgb(self.colors.border))
-                    .font_family(self.mono_font)
-                    .text_size(px(13.))
+                    .font_family(self.mono_font.clone())
+                    .text_size(self.font_size(13.))
                     .child(keys),
             )
             .child(label.into())
@@ -121,7 +122,7 @@ impl Theme {
 
     pub fn label(&self, text: impl Into<SharedString>) -> Div {
         div()
-            .text_size(px(11.))
+            .text_size(self.font_size(11.))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(rgb(self.colors.muted))
             .child(text.into())
@@ -129,26 +130,38 @@ impl Theme {
 
     pub fn help_text(&self, text: impl Into<SharedString>) -> Div {
         div()
-            .text_size(px(12.))
+            .text_size(self.font_size(12.))
             .line_height(px(18.))
             .text_color(rgb(self.colors.muted))
             .child(text.into())
     }
 
     pub fn secret_text(&self, id: &'static str) -> Stateful<Div> {
+        // Keep password punctuation distinct even with programming fonts.
+        static FEATURES: std::sync::LazyLock<gpui::FontFeatures> = std::sync::LazyLock::new(|| {
+            gpui::FontFeatures(std::sync::Arc::new(vec![
+                ("calt".into(), 0),
+                ("liga".into(), 0),
+            ]))
+        });
         div()
             .id(id)
-            .font_family(self.mono_font)
-            .text_size(px(18.))
+            .font_family(self.mono_font.clone())
+            .font_features(FEATURES.clone())
+            .text_size(self.font_size(18.))
             .line_height(px(26.))
     }
+
+    pub(super) const BUTTON_LINE_HEIGHT: f32 = 18.;
 
     fn button_frame(&self, button: Stateful<Div>) -> Stateful<Div> {
         button
             .flex()
             .items_center()
             .justify_center()
-            .h(px(self.spacing.control_height))
+            .whitespace_nowrap()
+            .line_height(px(Self::BUTTON_LINE_HEIGHT))
+            .py(px(self.spacing.control_vertical))
             .px(px(self.spacing.control_horizontal))
             .rounded(px(self.radii.control))
             .border_1()
@@ -172,7 +185,7 @@ impl Theme {
         .border_color(rgb(self.colors.border))
         .bg(rgb(self.colors.surface))
         .text_color(rgb(self.colors.muted))
-        .text_size(px(13.))
+        .text_size(self.font_size(13.))
     }
 
     pub fn button(
@@ -199,7 +212,7 @@ impl Theme {
                 colors.surface
             }))
             .text_color(rgb(if primary { colors.surface } else { colors.ink }))
-            .text_size(px(13.))
+            .text_size(self.font_size(13.))
             .hover(move |style| style.bg(rgb(hover)))
     }
 
@@ -210,7 +223,7 @@ impl Theme {
             .border_color(rgb(colors.danger_border))
             .bg(rgb(colors.danger_surface))
             .text_color(rgb(colors.danger))
-            .text_size(px(12.))
+            .text_size(self.font_size(12.))
             .hover(move |style| style.bg(rgb(hover)))
     }
 
@@ -225,7 +238,7 @@ impl Theme {
             .border_color(rgb(colors.danger))
             .bg(rgb(colors.danger))
             .text_color(rgb(colors.surface))
-            .text_size(px(12.))
+            .text_size(self.font_size(12.))
             .hover(move |style| style.bg(rgb(hover)))
     }
 

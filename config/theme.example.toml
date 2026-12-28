@@ -2,6 +2,14 @@
 # (or ~/.config/gpui-pass/theme.toml when XDG_CONFIG_HOME is unset).
 # Any omitted values keep the built-in defaults.
 
+# Font family names, without sizes. All three defaults are bundled.
+[typography]
+ui_font = "Space Grotesk"
+title_font = "Sofia Sans Extra Condensed"
+mono_font = "JetBrains Mono"
+# Added to text sizes throughout the app (0–3 logical pixels).
+font_size_offset = 1.0
+
 [colors]
 background = "#20242b"
 surface = "#292f38"
@@ -28,8 +36,9 @@ nav_foreground = "#e5e9f0"
 selection = "#334c88a0"
 
 [spacing]
-control_height = 42.0
-control_horizontal = 20.0
+# Standard button padding: top/bottom, then left/right.
+control_vertical = 10.0
+control_horizontal = 22.0
 panel_padding = 24.0
 field_padding = 12.0
 chrome_height = 48.0

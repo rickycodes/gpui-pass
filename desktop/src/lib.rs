@@ -230,14 +230,14 @@ pub fn run() {
     diagnostics::init();
     gpui_platform::application().run(move |cx: &mut App| {
         cx.text_system()
-            .add_fonts(vec![Cow::Borrowed(
-                include_bytes!(concat!(
-                    env!("CARGO_MANIFEST_DIR"),
-                    "/../assets/fonts/InterVariable.ttf"
-                ))
-                .as_slice(),
-            )])
-            .expect("load bundled Inter font");
+            .add_fonts(vec![
+                Cow::Borrowed(include_bytes!("../../assets/fonts/SpaceGrotesk.ttf")),
+                Cow::Borrowed(include_bytes!(
+                    "../../assets/fonts/SofiaSansExtraCondensed.ttf"
+                )),
+                Cow::Borrowed(include_bytes!("../../assets/fonts/JetBrainsMono.ttf")),
+            ])
+            .expect("load bundled fonts");
         app_actions::bind_keys(cx);
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {

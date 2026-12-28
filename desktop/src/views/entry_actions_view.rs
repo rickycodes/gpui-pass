@@ -1,15 +1,15 @@
 use super::*;
 
-// Reserve space for the longest label in each state, plus themed button padding.
-const REVEAL_LABEL_WIDTH: f32 = 120.;
-const COPY_LABEL_WIDTH: f32 = 80.;
+// Reserve room for the widest state label as the theme's text size changes.
+const REVEAL_LABEL_EM: f32 = 4.;
+const COPY_LABEL_EM: f32 = 6.25;
 
 impl PassApp {
     pub(super) fn entry_actions(&self, revealed: bool, cx: &mut Context<Self>) -> Div {
         let theme = &self.state.theme;
         let pending = self.state.session.is_pending();
         let label = if pending {
-            "cancel-reveal"
+            "cancel"
         } else if revealed {
             "hide-password"
         } else {
@@ -28,11 +28,9 @@ impl PassApp {
                     }
                 }))
         };
-        let row = div().flex().items_center().gap(px(10.)).child(
+        let row = div().flex().flex_wrap().items_center().gap(px(10.)).child(
             reveal
-                .min_w(px(
-                    REVEAL_LABEL_WIDTH + 2. * theme.spacing.control_horizontal
-                ))
+                .min_w(theme.button_min_width(REVEAL_LABEL_EM))
                 .debug_selector(|| "reveal".to_owned()),
         );
         let editing = self.state.entry_edit.editing;
@@ -102,7 +100,7 @@ impl PassApp {
             cx,
         ))
         .child(
-            copy.min_w(px(COPY_LABEL_WIDTH + 2. * theme.spacing.control_horizontal))
+            copy.min_w(theme.button_min_width(COPY_LABEL_EM))
                 .debug_selector(|| "copy-password".to_owned()),
         )
     }
@@ -145,10 +143,11 @@ impl PassApp {
         } else {
             theme
                 .disabled_button("delete-entry", i18n::label("delete"))
-                .text_size(px(12.))
+                .text_size(theme.font_size(12.))
         };
         div()
             .flex()
+            .flex_wrap()
             .items_center()
             .gap(px(8.))
             .when(!self.state.demo && self.state.store.is_some(), |row| {
@@ -213,7 +212,7 @@ impl PassApp {
             .gap(px(12.))
             .child(
                 status_text("edit-conflict-title", title, true)
-                    .text_size(px(15.))
+                    .text_size(theme.font_size(15.))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(theme.colors.ink)),
             )

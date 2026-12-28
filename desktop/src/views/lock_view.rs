@@ -43,7 +43,7 @@ impl PassApp {
                 view.child(
                     theme
                         .button("unlock", i18n::label(label), true)
-                        .w(px(120.))
+                        .min_w(px(120.))
                         .flex_shrink_0()
                         .on_click(cx.listener(|app, _, _, cx| {
                             if app.state.lock.checking() {

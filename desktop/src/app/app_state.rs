@@ -222,7 +222,7 @@ impl AppState {
 
     pub(super) fn new(options: Options, window: &Window, cx: &App) -> Self {
         Self {
-            theme: Theme::load_user(),
+            theme: Theme::load_user(cx),
             session: Session::default(),
             entries: Vec::new(),
             filtered: Vec::new(),

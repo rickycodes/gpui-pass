@@ -82,7 +82,8 @@ impl PassApp {
                         .theme
                         .button("restore-clipboard-now", i18n::label("restore-now"), false)
                         .flex_shrink_0()
-                        .text_size(px(14.))
+                        .text_size(self.state.theme.font_size(14.))
+                        .py_0()
                         .h(px(self.state.theme.spacing.chrome_height.min(30.)))
                         .on_click(cx.listener(|app, _, _, cx| app.restore_pass_clipboard(cx))),
                 )
@@ -114,7 +115,7 @@ impl PassApp {
             footer_bar(&self.state.theme)
                 .gap(px(18.))
                 .when(available < px(900.), |bar| {
-                    bar.text_size(px(13.)).gap(px(12.))
+                    bar.text_size(self.state.theme.font_size(13.)).gap(px(12.))
                 })
                 .overflow_hidden()
                 .when(show_search, |footer| {
@@ -190,7 +191,7 @@ fn footer_bar(theme: &Theme) -> Div {
         .h(px(theme.spacing.chrome_height))
         .flex_shrink_0()
         .px(px(theme.spacing.footer_horizontal))
-        .text_size(px(14.))
+        .text_size(theme.font_size(14.))
         .line_height(px(20.))
         .flex()
         .items_center()

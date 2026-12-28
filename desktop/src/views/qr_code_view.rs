@@ -36,7 +36,7 @@ impl PassApp {
                         .id("qr-code-countdown")
                         .debug_selector(|| "qr-code-countdown".to_owned())
                         .w_full()
-                        .text_size(px(12.))
+                        .text_size(self.state.theme.font_size(12.))
                         .text_color(rgb(self.state.theme.colors.muted))
                         .child(i18n::text_with_args("qr-code-countdown", &args)),
                 );
@@ -50,7 +50,7 @@ impl PassApp {
                     .items_center()
                     .justify_center()
                     .p(px(24.))
-                    .text_size(px(13.))
+                    .text_size(self.state.theme.font_size(13.))
                     .line_height(px(20.))
                     .text_color(rgb(self.state.theme.colors.danger))
                     .into_any_element()
@@ -63,7 +63,7 @@ impl PassApp {
                 .items_center()
                 .justify_center()
                 .gap(px(12.))
-                .text_size(px(13.))
+                .text_size(self.state.theme.font_size(13.))
                 .text_color(rgb(self.state.theme.colors.muted))
                 .child(loading_spinner(self.state.theme.colors.accent))
                 .child(i18n::label("qr-code-preparing"))

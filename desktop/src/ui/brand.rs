@@ -11,7 +11,7 @@ impl PassApp {
             .justify_center()
             .text_size(px(size / 2.))
             .text_color(rgb(color))
-            .font_family(self.state.theme.mono_font)
+            .font_family(self.state.theme.mono_font.clone())
             .child("/")
     }
 
@@ -23,7 +23,7 @@ impl PassApp {
             .child(self.brand_mark(32., self.state.theme.colors.nav_foreground))
             .child(
                 div()
-                    .text_size(px(22.))
+                    .text_size(self.state.theme.font_size(22.))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(self.state.theme.colors.nav_foreground))
                     .child("pass"),

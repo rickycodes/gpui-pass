@@ -6,6 +6,7 @@ startup-window-failed = Could not open a GPUI window. Check your display and gra
 cli-help = gpui-pass [--store DIRECTORY] [--gpg /absolute/path/to/gpg] [--demo | --loading-demo | --onboarding-demo]
 
     Browse and create encrypted entries in a pass store. Defaults to PASSWORD_STORE_DIR or ~/.password-store.
+    --font-licenses prints the licenses for the bundled fonts.
     --demo uses fictional entries in memory and never opens a password store.
     --loading-demo holds the UI on its loading spinner without opening a password store.
     --onboarding-demo previews setup with fictional selectable GPG keys; it does not write files or invoke GnuPG.
@@ -21,6 +22,7 @@ config-relative-xdg = XDG_CONFIG_HOME must be absolute
 theme-read-failed = Could not read theme config { $path }: { $error }
 theme-invalid = Ignoring invalid theme config { $path }: { $error }
 theme-color-format = colors.{ $name } must be { $format }
+theme-font-invalid = typography.{ $name } must be a nonempty font family name without control characters
 theme-metric-range = { $name } must be between { $min } and { $max }
 
 empty-store-title = Your passwords, at home.
@@ -95,9 +97,8 @@ copying-entry = Copying…
 restore-now = Restore now
 open-password-store = Open password store
 open-password-store-link = Open password store  ↗
-reveal-password = Reveal password
-hide-password = Hide password
-cancel-reveal = Cancel reveal
+reveal-password = Reveal
+hide-password = Hide
 verify = Verify
 verifying = Verifying…
 reveal-entry = Reveal entry

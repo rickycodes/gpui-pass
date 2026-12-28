@@ -152,6 +152,24 @@ On Linux, screen readers can use AT-SPI to read controls, folder states, and sta
 
 Start with [config/theme.example.toml](config/theme.example.toml) and save it to `$XDG_CONFIG_HOME/gpui-pass/theme.toml`, or `~/.config/gpui-pass/theme.toml` when `XDG_CONFIG_HOME` is unset. Missing values inherit the built-in theme; invalid or unknown values cause the app to use the built-in theme instead. Use `#RRGGBB` for colors and `#RRGGBBAA` for translucent `selection`. Spacing and radii are range-checked GPUI logical pixels. Restart the app to apply changes.
 
+Set font families by name, without a size or file path. `ui_font` applies to the interface, including sidebar names. `title_font` applies to page and panel headings, including the selected entry’s title. `mono_font` applies to passwords, input fields, paths, counts and shortcut keys. Choose a fixed-width font for `mono_font`. Password text disables standard ligatures and contextual alternates.
+
+```toml
+[typography]
+ui_font = "Space Grotesk"
+title_font = "Sofia Sans Extra Condensed"
+mono_font = "JetBrains Mono"
+font_size_offset = 1.0
+
+[spacing]
+control_vertical = 10.0
+control_horizontal = 22.0
+```
+
+`font_size_offset` adds 0–3 logical pixels to text throughout the app. Use `0` for the previous sizes. Standard buttons use `control_vertical` (0–30) above and below the label and `control_horizontal` (0–48) on each side. The defaults give a 40px button: an 18px line, 10px above and below, and two 1px borders. Older themes can still set `control_height`; `control_vertical` takes precedence.
+
+All three defaults are bundled. If a family is unavailable, only that setting falls back to its bundled default. Run `fc-list : family` to find installed names or `gpui-pass --font-licenses` to read the bundled licenses.
+
 </details>
 
 ## YubiKey and OpenPGP smartcards

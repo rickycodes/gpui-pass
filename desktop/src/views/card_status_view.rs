@@ -60,7 +60,7 @@ impl PassApp {
             page = page.child(
                 status_text("card-details-status", i18n::label(key), delayed)
                     .max_w(px(CARD_WIDTH))
-                    .text_size(px(12.))
+                    .text_size(theme.font_size(12.))
                     .text_color(rgb(color)),
             );
         }
@@ -77,7 +77,7 @@ impl PassApp {
                     false,
                 )
                 .max_w(px(CARD_WIDTH))
-                .text_size(px(11.))
+                .text_size(theme.font_size(11.))
                 .text_color(rgb(theme.colors.muted)),
             );
         }

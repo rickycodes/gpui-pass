@@ -58,7 +58,7 @@ impl PassApp {
                     .child(self.move_path_card("move-entry-from", dialog.source.name().into()))
                     .child(
                         div()
-                            .text_size(px(20.))
+                            .text_size(self.state.theme.font_size(20.))
                             .text_color(rgb(self.state.theme.colors.accent))
                             .child("→"),
                     )
@@ -112,7 +112,7 @@ impl PassApp {
                 let error = reason != "move-entry-same-path";
                 panel = panel.child(
                     status_text("move-entry-path-status", i18n::label(reason), error)
-                        .text_size(px(12.))
+                        .text_size(self.state.theme.font_size(12.))
                         .text_color(rgb(if error { colors.danger } else { colors.muted })),
                 );
             }
@@ -184,8 +184,8 @@ impl PassApp {
             .child(self.state.theme.label(label))
             .child(
                 div()
-                    .font_family(self.state.theme.mono_font)
-                    .text_size(px(12.))
+                    .font_family(self.state.theme.mono_font.clone())
+                    .text_size(self.state.theme.font_size(12.))
                     .overflow_hidden()
                     .text_ellipsis()
                     .child(path),

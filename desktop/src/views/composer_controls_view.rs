@@ -26,7 +26,7 @@ impl PassApp {
                     .border_color(rgb(self.state.theme.colors.accent))
                     .bg(rgb(self.state.theme.colors.accent_surface))
                     .p(px(self.state.theme.spacing.field_padding))
-                    .text_size(px(13.))
+                    .text_size(self.state.theme.font_size(13.))
                     .line_height(px(18.))
                     .text_color(rgb(self.state.theme.colors.ink)),
                 )
@@ -121,7 +121,7 @@ impl PassApp {
             .flex()
             .items_center()
             .gap(px(8.))
-            .text_size(px(12.))
+            .text_size(self.state.theme.font_size(12.))
             .text_color(rgb(self.state.theme.colors.muted))
             .cursor_pointer()
             .on_click(cx.listener(move |app, _, _, cx| {

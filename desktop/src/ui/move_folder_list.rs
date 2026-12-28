@@ -118,12 +118,12 @@ impl PassApp {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(13.))
+                    .text_size(self.state.theme.font_size(13.))
                     .child(label),
             )
             .child(
                 div()
-                    .text_size(px(11.))
+                    .text_size(self.state.theme.font_size(11.))
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(full_path),
             )

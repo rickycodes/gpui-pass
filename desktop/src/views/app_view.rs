@@ -54,8 +54,8 @@ impl Render for PassApp {
                 .flex_col()
                 .bg(rgb(self.state.theme.colors.background))
                 .text_color(rgb(self.state.theme.colors.ink))
-                .font_family("Inter")
-                .text_size(px(15.))
+                .font_family(self.state.theme.ui_font.clone())
+                .text_size(self.state.theme.font_size(15.))
                 .when(screen == Screen::Entries, |view| {
                     view.key_context("Entries")
                 })

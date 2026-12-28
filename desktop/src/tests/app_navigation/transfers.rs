@@ -50,7 +50,7 @@ fn file_buttons_stay_put_and_ignore_clicks_during_entry_access(cx: &mut gpui::Te
                 .unwrap();
         } else {
             assert!(!button_clickable(&mut visual, "copy-entry"));
-            assert!(button_clickable(&mut visual, "cancel-reveal"));
+            assert!(button_clickable(&mut visual, "cancel"));
         }
         for (id, bounds) in buttons.into_iter().zip(original) {
             assert_eq!(visual.debug_bounds(id), Some(bounds));

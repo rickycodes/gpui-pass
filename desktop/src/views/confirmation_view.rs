@@ -49,21 +49,15 @@ impl PassApp {
                     .child(if deleting {
                         theme.label(title)
                     } else {
-                        div()
-                            .text_size(px(18.))
+                        theme
+                            .page_title(title)
+                            .text_size(theme.font_size(20.))
                             .line_height(px(24.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(title)
                     })
-                    .child(
-                        div()
-                            .text_size(px(24.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(SharedString::from(entry.name())),
-                    )
+                    .child(theme.panel_title(SharedString::from(entry.name())))
                     .child(
                         status_text("confirmation-warning", warning, true)
-                            .text_size(px(13.))
+                            .text_size(theme.font_size(13.))
                             .text_color(rgb(theme.colors.muted))
                             .line_height(px(if deleting { 21. } else { 18. })),
                     )

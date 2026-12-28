@@ -109,7 +109,6 @@ impl PassApp {
                     let surface_color = self.state.theme.colors.surface;
                     let border_color = self.state.theme.colors.border;
                     let muted_color = self.state.theme.colors.muted;
-                    let mono_font = self.state.theme.mono_font;
                     let row = div()
                         .id(("onboarding-recipient-choice", index))
                         .role(gpui::Role::MenuItem)
@@ -130,8 +129,8 @@ impl PassApp {
                         .child(
                             div().flex().flex_col().gap(px(2.)).child(label).child(
                                 div()
-                                    .font_family(mono_font)
-                                    .text_size(px(10.))
+                                    .font_family(self.state.theme.mono_font.clone())
+                                    .text_size(self.state.theme.font_size(10.))
                                     .text_color(rgb(muted_color))
                                     .child(fingerprint),
                             ),
@@ -172,7 +171,7 @@ impl PassApp {
             )
             .child(
                 div()
-                    .text_size(px(14.))
+                    .text_size(self.state.theme.font_size(14.))
                     .line_height(px(22.))
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(i18n::label("onboarding-store-description")),
@@ -208,13 +207,13 @@ impl PassApp {
                 .border_1()
                 .border_color(rgb(self.state.theme.colors.border))
                 .bg(rgb(self.state.theme.colors.background))
-                .font_family(self.state.theme.mono_font)
-                .text_size(px(12.))
+                .font_family(self.state.theme.mono_font.clone())
+                .text_size(self.state.theme.font_size(12.))
                 .text_color(rgb(self.state.theme.colors.ink)),
             )
             .child(
                 div()
-                    .text_size(px(12.))
+                    .text_size(self.state.theme.font_size(12.))
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(i18n::label("store-location-help")),
             )
