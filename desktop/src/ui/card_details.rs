@@ -17,19 +17,17 @@ fn info_row(theme: &Theme, key: &'static str, detail: &str) -> gpui::Stateful<Di
         .border_b_1()
         .border_color(rgb(theme.colors.border))
         .py(px(13.))
+        .line_height(px(22.))
         .child(
             div()
                 .w(px(140.))
                 .flex_shrink_0()
-                .text_size(theme.font_size(12.))
                 .font_weight(FontWeight::MEDIUM)
                 .child(label),
         )
         .child(
             div()
                 .max_w(px(560.))
-                .text_size(theme.font_size(12.))
-                .line_height(px(19.))
                 .text_color(rgb(theme.colors.muted))
                 .child(detail),
         )
@@ -82,12 +80,7 @@ impl PassApp {
                         .gap(px(10.))
                         .child(theme.status_badge(i18n::label("device-connected")))
                         .child(theme.panel_title(SharedString::from(device_type)))
-                        .child(
-                            div()
-                                .text_size(theme.font_size(12.))
-                                .text_color(rgb(theme.colors.muted))
-                                .child(firmware),
-                        ),
+                        .child(div().text_color(rgb(theme.colors.muted)).child(firmware)),
                 ),
         )
     }

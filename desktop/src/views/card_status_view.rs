@@ -40,6 +40,7 @@ impl PassApp {
             .flex_col()
             .gap(px(26.))
             .bg(rgb(theme.colors.surface))
+            .text_size(theme.font_size(14.))
             .child(self.card_header(cx))
             .children(self.device_summary())
             .children(self.card_details());
@@ -59,7 +60,6 @@ impl PassApp {
             page = page.child(
                 status_text("card-details-status", i18n::label(key), delayed)
                     .max_w(px(CARD_WIDTH))
-                    .text_size(theme.font_size(12.))
                     .text_color(rgb(color)),
             );
         }
@@ -76,7 +76,6 @@ impl PassApp {
                     false,
                 )
                 .max_w(px(CARD_WIDTH))
-                .text_size(theme.font_size(11.))
                 .text_color(rgb(theme.colors.muted)),
             );
         }
