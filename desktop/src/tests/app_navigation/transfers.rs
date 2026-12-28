@@ -1,4 +1,81 @@
+use super::accessibility::button_clickable;
 use super::*;
+
+#[gpui::test]
+fn file_buttons_stay_put_and_ignore_clicks_during_entry_access(cx: &mut gpui::TestAppContext) {
+    let (window, _directory) = open_test_store(cx);
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    visual.run_until_parked();
+    let buttons = ["move-entry", "duplicate-entry", "delete-entry"];
+    let original = buttons.map(|id| visual.debug_bounds(id).unwrap());
+    let access = ["reveal", "show-entry-qr", "edit-entry", "copy-password"];
+    let initial = access.map(|id| visual.debug_bounds(id).unwrap());
+    visual.simulate_accessibility_activation();
+    assert!(button_clickable(&mut visual, "reveal-password"));
+    assert!(button_clickable(&mut visual, "copy-entry"));
+
+    for (copying, retry) in [(true, original[0]), (false, original[1])] {
+        let (_sender, receiver) = mpsc::sync_channel(1);
+        window
+            .update(cx, |app, _, cx| {
+                if copying {
+                    app.state.copy_pending = Some(PendingCopy {
+                        entry: app.state.session.selected().unwrap().clone(),
+                        worker: Worker {
+                            receiver,
+                            cancellation: Cancellation::default(),
+                            progress: OperationProgress::new(OperationStatus::working(
+                                "status-copying-entry",
+                                "status-follow-prompt-for-copy",
+                            )),
+                        },
+                    });
+                } else {
+                    app.state.session.begin_reveal().unwrap();
+                }
+                cx.notify();
+            })
+            .unwrap();
+        visual.run_until_parked();
+        assert_eq!(access.map(|id| visual.debug_bounds(id).unwrap()), initial);
+        if copying {
+            assert!(!button_clickable(&mut visual, "reveal-password"));
+            visual.simulate_click(initial[0].center(), gpui::Modifiers::default());
+            visual.run_until_parked();
+            window
+                .update(cx, |app, _, _| {
+                    assert!(app.state.copy_pending.is_some());
+                    assert!(!app.state.session.is_pending());
+                })
+                .unwrap();
+        } else {
+            assert!(!button_clickable(&mut visual, "copy-entry"));
+            assert!(button_clickable(&mut visual, "cancel-reveal"));
+        }
+        for (id, bounds) in buttons.into_iter().zip(original) {
+            assert_eq!(visual.debug_bounds(id), Some(bounds));
+            visual.simulate_click(bounds.center(), gpui::Modifiers::default());
+            visual.run_until_parked();
+            assert!(visual.debug_bounds("move-entry-dialog").is_none());
+            assert!(visual.debug_bounds("delete-confirmation").is_none());
+        }
+        visual.simulate_keystrokes("escape");
+        visual.run_until_parked();
+        assert_eq!(access.map(|id| visual.debug_bounds(id).unwrap()), initial);
+        assert!(button_clickable(&mut visual, "reveal-password"));
+        assert!(button_clickable(&mut visual, "copy-entry"));
+        visual.simulate_click(original[2].center(), gpui::Modifiers::default());
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("delete-confirmation").is_some());
+        visual.simulate_keystrokes("escape");
+        visual.run_until_parked();
+        visual.simulate_click(retry.center(), gpui::Modifiers::default());
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("move-entry-dialog").is_some());
+        visual.simulate_keystrokes("escape");
+        visual.run_until_parked();
+    }
+}
 
 #[gpui::test]
 fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::TestAppContext) {

@@ -2,14 +2,7 @@ use super::*;
 
 impl PassApp {
     pub(super) fn can_transfer_entry(&self) -> bool {
-        !self.state.demo
-            && self.state.store.is_some()
-            && self.state.saving.is_none()
-            && self.state.pending_confirmation.is_none()
-            && self.state.move_dialog.is_none()
-            && !self.state.entry_edit.editing
-            && !self.state.session.is_pending()
-            && self.state.copy_pending.is_none()
+        !self.state.demo && self.state.store.is_some() && self.can_modify_entry()
     }
 
     pub(super) fn request_transfer(

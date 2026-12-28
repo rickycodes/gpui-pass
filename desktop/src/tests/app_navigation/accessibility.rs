@@ -21,6 +21,13 @@ fn named<'a>(tree: &'a Value, role: &str, label: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("missing {role}: {label}"))
 }
 
+pub(super) fn button_clickable(visual: &mut gpui::VisualTestContext, label: &str) -> bool {
+    let tree = snapshot(visual);
+    named(&tree, "Button", &i18n::text(label))["on_action"]
+        .as_array()
+        .is_some_and(|actions| actions.iter().any(|action| action == "Click"))
+}
+
 #[gpui::test]
 fn tree_tracks_folders_selection_and_confirmation(cx: &mut gpui::TestAppContext) {
     let (window, _directory) = open_test_store(cx);

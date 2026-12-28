@@ -1,5 +1,9 @@
 use super::*;
 
+// Reserve space for the longest label in each state, plus themed button padding.
+const REVEAL_LABEL_WIDTH: f32 = 120.;
+const COPY_LABEL_WIDTH: f32 = 80.;
+
 impl PassApp {
     pub(super) fn entry_actions(&self, revealed: bool, cx: &mut Context<Self>) -> Div {
         let theme = &self.state.theme;
@@ -11,16 +15,26 @@ impl PassApp {
         } else {
             "reveal-password"
         };
-        let reveal = theme
-            .button("reveal", i18n::label(label), false)
-            .on_click(cx.listener(|app, _, window, cx| {
-                if app.state.session.is_pending() {
-                    app.hide(cx);
-                } else {
-                    app.reveal(window, cx);
-                }
-            }));
-        let row = div().flex().items_center().gap(px(10.)).child(reveal);
+        let reveal = if self.state.copy_pending.is_some() {
+            theme.disabled_button("reveal", i18n::label(label))
+        } else {
+            theme
+                .button("reveal", i18n::label(label), false)
+                .on_click(cx.listener(|app, _, window, cx| {
+                    if app.state.session.is_pending() {
+                        app.hide(cx);
+                    } else {
+                        app.reveal(window, cx);
+                    }
+                }))
+        };
+        let row = div().flex().items_center().gap(px(10.)).child(
+            reveal
+                .min_w(px(
+                    REVEAL_LABEL_WIDTH + 2. * theme.spacing.control_horizontal
+                ))
+                .debug_selector(|| "reveal".to_owned()),
+        );
         let editing = self.state.entry_edit.editing;
         let row = if editing {
             self.edit_actions(row, cx)
@@ -31,15 +45,29 @@ impl PassApp {
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(row.when(pending, |row| {
-                row.child(
-                    div()
-                        .text_size(px(11.))
-                        .text_color(rgb(theme.colors.muted))
-                        .child(i18n::label("esc-to-cancel")),
-                )
-            }))
+            .child(row)
             .when(!editing, |actions| actions.child(self.file_actions(cx)))
+    }
+
+    fn entry_action(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        focus: FocusTarget,
+        enabled: bool,
+        on_click: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<Div> {
+        let theme = &self.state.theme;
+        let button = if enabled {
+            theme
+                .button(id, i18n::label(label), false)
+                .track_focus(&self.state.keyboard[focus])
+                .on_click(cx.listener(move |app, _, window, cx| on_click(app, window, cx)))
+        } else {
+            theme.disabled_button(id, i18n::label(label))
+        };
+        button.debug_selector(move || id.to_owned())
     }
 
     fn access_actions(&self, row: Div, pending: bool, cx: &mut Context<Self>) -> Div {
@@ -49,25 +77,33 @@ impl PassApp {
         } else {
             "copy-entry"
         };
-        row.when(!pending, |row| {
-            row.child(
-                theme
-                    .button("show-entry-qr", i18n::label("show-qr-code"), false)
-                    .track_focus(&self.state.keyboard[FocusTarget::EntryQr])
-                    .debug_selector(|| "show-entry-qr".to_owned())
-                    .on_click(cx.listener(|app, _, window, cx| app.show_entry_qr(window, cx))),
-            )
-        })
-        .child(
-            theme
-                .button("edit-entry", i18n::label("edit-entry"), false)
-                .track_focus(&self.state.keyboard[FocusTarget::Edit])
-                .on_click(cx.listener(|app, _, window, cx| app.begin_edit(window, cx))),
-        )
-        .child(
+        let copy = if pending {
+            theme.disabled_button("copy-password", i18n::label(copy_label))
+        } else {
             theme
                 .button("copy-password", i18n::label(copy_label), true)
-                .on_click(cx.listener(|app, _, _, cx| app.copy_selected(cx))),
+                .on_click(cx.listener(|app, _, _, cx| app.copy_selected(cx)))
+        };
+        let available = !pending && self.state.copy_pending.is_none();
+        row.child(self.entry_action(
+            "show-entry-qr",
+            "show-qr-code",
+            FocusTarget::EntryQr,
+            available,
+            Self::show_entry_qr,
+            cx,
+        ))
+        .child(self.entry_action(
+            "edit-entry",
+            "edit-entry",
+            FocusTarget::Edit,
+            available,
+            Self::begin_edit,
+            cx,
+        ))
+        .child(
+            copy.min_w(px(COPY_LABEL_WIDTH + 2. * theme.spacing.control_horizontal))
+                .debug_selector(|| "copy-password".to_owned()),
         )
     }
 
@@ -100,33 +136,47 @@ impl PassApp {
 
     fn file_actions(&self, cx: &mut Context<Self>) -> Div {
         let theme = &self.state.theme;
+        let enabled = self.can_modify_entry();
+        let delete = if enabled {
+            theme
+                .danger_button("delete-entry", i18n::label("delete"))
+                .track_focus(&self.state.keyboard[FocusTarget::Delete])
+                .on_click(cx.listener(|app, _, window, cx| app.request_delete(window, cx)))
+        } else {
+            theme
+                .disabled_button("delete-entry", i18n::label("delete"))
+                .text_size(px(12.))
+        };
         div()
             .flex()
             .items_center()
             .gap(px(8.))
-            .when(self.can_transfer_entry(), |row| {
-                let action = |id: &'static str, kind| {
-                    theme
-                        .button(id, i18n::label(id), false)
-                        .track_focus(match kind {
-                            EntryTransfer::Move => &self.state.keyboard[FocusTarget::MoveEntry],
-                            EntryTransfer::Duplicate => {
-                                &self.state.keyboard[FocusTarget::Duplicate]
-                            }
-                        })
-                        .debug_selector(move || id.to_owned())
-                        .on_click(cx.listener(move |app, _, window, cx| {
-                            app.request_transfer(kind, window, cx)
-                        }))
+            .when(!self.state.demo && self.state.store.is_some(), |row| {
+                let mut action = |id, kind, focus| {
+                    self.entry_action(
+                        id,
+                        id,
+                        focus,
+                        enabled,
+                        move |app, window, cx| app.request_transfer(kind, window, cx),
+                        cx,
+                    )
                 };
-                row.child(action("move-entry", EntryTransfer::Move))
-                    .child(action("duplicate-entry", EntryTransfer::Duplicate))
+                row.child(action(
+                    "move-entry",
+                    EntryTransfer::Move,
+                    FocusTarget::MoveEntry,
+                ))
+                .child(action(
+                    "duplicate-entry",
+                    EntryTransfer::Duplicate,
+                    FocusTarget::Duplicate,
+                ))
             })
-            .child(
-                theme
-                    .danger_button("delete-entry", i18n::label("delete"))
-                    .track_focus(&self.state.keyboard[FocusTarget::Delete])
-                    .on_click(cx.listener(|app, _, window, cx| app.request_delete(window, cx))),
+            .child(delete.debug_selector(|| "delete-entry".to_owned()))
+            .when(
+                self.state.session.is_pending() || self.state.copy_pending.is_some(),
+                |row| row.child(theme.help_text(i18n::label("esc-to-cancel"))),
             )
     }
 

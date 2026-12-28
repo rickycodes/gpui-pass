@@ -41,11 +41,17 @@ impl PassApp {
         cx.notify();
     }
 
+    pub(super) fn can_modify_entry(&self) -> bool {
+        self.state.saving.is_none()
+            && self.state.pending_confirmation.is_none()
+            && self.state.move_dialog.is_none()
+            && !self.state.entry_edit.editing
+            && !self.state.session.is_pending()
+            && self.state.copy_pending.is_none()
+    }
+
     pub(super) fn request_delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.state.saving.is_some()
-            || self.state.pending_confirmation.is_some()
-            || self.state.move_dialog.is_some()
-        {
+        if !self.can_modify_entry() {
             return;
         }
         if let Some(entry) = self.state.session.selected().cloned() {

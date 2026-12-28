@@ -143,8 +143,8 @@ impl Theme {
             .line_height(px(26.))
     }
 
-    fn button_base(&self, id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
-        self.labeled_button(id, text)
+    fn button_frame(&self, button: Stateful<Div>) -> Stateful<Div> {
+        button
             .flex()
             .items_center()
             .justify_center()
@@ -153,7 +153,26 @@ impl Theme {
             .rounded(px(self.radii.control))
             .border_1()
             .font_weight(FontWeight::MEDIUM)
+    }
+
+    fn button_base(&self, id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
+        self.button_frame(self.labeled_button(id, text))
             .cursor_pointer()
+    }
+
+    pub fn disabled_button(&self, id: &'static str, text: SharedString) -> Stateful<Div> {
+        self.button_frame(
+            div()
+                .id(id)
+                .role(gpui::Role::Button)
+                .aria_label(text.clone())
+                .a11y_synthetic_children(|tree| tree.parent_node().set_disabled())
+                .child(text),
+        )
+        .border_color(rgb(self.colors.border))
+        .bg(rgb(self.colors.surface))
+        .text_color(rgb(self.colors.muted))
+        .text_size(px(13.))
     }
 
     pub fn button(
