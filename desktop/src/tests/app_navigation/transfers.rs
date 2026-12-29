@@ -87,7 +87,10 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
     visual.simulate_click(move_button.center(), gpui::Modifiers::default());
     visual.run_until_parked();
     assert!(visual.debug_bounds("move-entry-dialog").is_some());
-    assert!(visual.debug_bounds("confirm-move-entry").is_none());
+    visual.simulate_accessibility_activation();
+    let confirm = visual.debug_bounds("confirm-move-entry").unwrap();
+    let cancel = visual.debug_bounds("cancel-move-entry").unwrap();
+    assert!(!button_clickable(&mut visual, "move-entry-confirm"));
     visual.simulate_click(search, gpui::Modifiers::default());
     window
         .update(cx, |app, window, _| {
@@ -106,8 +109,9 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
             })
             .unwrap();
         visual.run_until_parked();
+        assert_eq!(visual.debug_bounds("confirm-move-entry"), Some(confirm));
         assert!(
-            visual.debug_bounds("confirm-move-entry").is_none(),
+            !button_clickable(&mut visual, "move-entry-confirm"),
             "unexpected confirmation for {invalid:?}"
         );
     }
@@ -138,8 +142,9 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
             assert_eq!(app.state.custom_entry_name, "new-folder/renamed");
         })
         .unwrap();
-    assert!(visual.debug_bounds("cancel-move-entry").is_some());
-    assert!(visual.debug_bounds("confirm-move-entry").is_some());
+    assert_eq!(visual.debug_bounds("cancel-move-entry"), Some(cancel));
+    assert_eq!(visual.debug_bounds("confirm-move-entry"), Some(confirm));
+    assert!(button_clickable(&mut visual, "move-entry-confirm"));
     visual.simulate_click(destination.center(), gpui::Modifiers::default());
     visual.run_until_parked();
     window
@@ -222,7 +227,8 @@ fn duplicate_preserves_source_and_selects_the_copy(cx: &mut gpui::TestAppContext
     let button = visual.debug_bounds("duplicate-entry").unwrap();
     visual.simulate_click(button.center(), gpui::Modifiers::default());
     visual.run_until_parked();
-    assert!(visual.debug_bounds("confirm-move-entry").is_none());
+    visual.simulate_accessibility_activation();
+    assert!(!button_clickable(&mut visual, "duplicate-entry-title"));
     let folder = visual.debug_bounds("move-folder-personal").unwrap();
     visual.simulate_click(folder.center(), gpui::Modifiers::default());
     visual.run_until_parked();

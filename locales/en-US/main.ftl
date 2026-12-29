@@ -121,7 +121,7 @@ gpg-recipient-choices = { $count ->
    *[other] Choose from { $count } GPG keys
 }
 gpg-recipient-hide-choices = Hide GPG key choices
-remove-password-entry = REMOVE PASSWORD ENTRY
+remove-password-entry = Delete entry?
 confirmation-label = { $title } { $entry }
 operation-summary = { $title } · { $detail }
 demo-store = DEMO STORE

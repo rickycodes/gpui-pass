@@ -76,16 +76,11 @@ impl PassApp {
             .child(
                 self.state
                     .theme
-                    .panel()
+                    .form_panel(408.)
                     .id("qr-code-panel")
                     .debug_selector(|| "qr-code-panel".to_owned())
-                    .w(px(408.))
-                    .max_w(px(408.))
                     .p(px(space::XL))
-                    .flex()
-                    .flex_col()
                     .items_center()
-                    .gap(px(space::LG))
                     .child(self.state.theme.panel_title(title))
                     .child(self.state.theme.help_text(warning).w_full())
                     .children(countdown)

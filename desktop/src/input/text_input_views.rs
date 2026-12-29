@@ -17,27 +17,17 @@ impl PassApp {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let focused = self.state.composer_content_focus.is_focused(window);
-        div()
-            .id("entry-editor-field")
+        self.state
+            .theme
+            .input_field("entry-editor-field", focused)
             // The editor can hold a complete decrypted entry. Never expose its value.
             .role(gpui::Role::PasswordInput)
             .when(window.is_a11y_active(), |field| {
                 field.aria_label(i18n::label("custom-entry-contents"))
             })
             .track_focus(&self.state.composer_content_focus)
-            .rounded(px(self.state.theme.radii.field))
-            .w_full()
-            .min_w_0()
-            .flex()
             .items_start()
-            .border_1()
-            .border_color(rgb(if focused {
-                self.state.theme.colors.accent
-            } else {
-                self.state.theme.colors.border
-            }))
-            .bg(rgb(self.state.theme.colors.background))
-            .cursor_text()
+            .py(px(self.state.theme.spacing.field_padding))
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(|app, event: &gpui::MouseDownEvent, window, cx| {
@@ -162,8 +152,8 @@ impl PassApp {
         }
         let layout = text.layout().clone();
         let caret = (focused && start == end).then_some(rgb(theme.colors.accent));
-        div()
-            .id(id)
+        theme
+            .input_field(id, focused)
             .role(if search {
                 gpui::Role::SearchInput
             } else {
@@ -174,21 +164,9 @@ impl PassApp {
             })
             .debug_selector(move || id.to_owned())
             .track_focus(&focus)
-            .rounded(px(theme.radii.field))
-            .h(px(if search { 42. } else { 44. }))
-            .w_full()
-            .min_w_0()
-            .flex()
+            .h(px(44.))
             .items_center()
-            .px(px(theme.spacing.field_padding))
-            .border_1()
-            .border_color(rgb(if focused {
-                theme.colors.accent
-            } else {
-                theme.colors.border
-            }))
-            .bg(rgb(theme.colors.surface))
-            .cursor_text()
+            .when(search, |field| field.bg(rgb(theme.colors.surface)))
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(move |app, event: &gpui::MouseDownEvent, window, cx| {

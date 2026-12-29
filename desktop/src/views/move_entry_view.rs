@@ -27,28 +27,16 @@ impl PassApp {
         };
         let title = i18n::label(title);
         let help = i18n::label(help);
-        let mut panel = self
-            .state
-            .theme
-            .panel()
-            .w(px(720.))
-            .max_w(px(720.))
+        let theme = &self.state.theme;
+        let mut panel = theme
+            .form_panel(720.)
             .h(px(620.))
-            .p(px(space::XXL))
-            .flex()
-            .flex_col()
-            .gap(px(self.state.theme.spacing.section_gap))
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(self.state.theme.panel_title(title.clone()))
-                    .child(
-                        self.state
-                            .theme
-                            .status_badge(i18n::label("move-entry-policy-aware")),
-                    ),
+                theme.panel_header(title.clone()).child(
+                    self.state
+                        .theme
+                        .status_badge(i18n::label("move-entry-policy-aware")),
+                ),
             )
             .child(
                 div()
@@ -118,44 +106,31 @@ impl PassApp {
             }
         }
 
-        let mut actions = div()
-            .flex()
-            .justify_end()
-            .gap(px(space::SM))
-            .debug_selector(|| "move-entry-actions".to_owned());
-        if matches!(destination, Some(Ok(_))) {
-            actions = actions.child(
-                self.state
-                    .theme
-                    .button("confirm-move-entry", i18n::label(confirm), true)
-                    .debug_selector(|| "confirm-move-entry".to_owned())
-                    .on_click(cx.listener(|app, _, window, cx| app.confirm_move_entry(window, cx))),
-            );
-        }
-        actions = actions.child(
-            self.state
-                .theme
-                .button(
-                    "cancel-move-entry",
-                    i18n::label(
-                        if dialog
-                            .pending
-                            .as_ref()
-                            .is_some_and(|pending| pending.worker.cancellation.is_cancelled())
-                        {
-                            "cancelling-write"
-                        } else if moving {
-                            "cancel-operation"
-                        } else {
-                            "cancel"
-                        },
-                    ),
-                    false,
+        let confirm = i18n::label(confirm);
+        let confirm = if matches!(destination, Some(Ok(_))) {
+            theme
+                .button("confirm-move-entry", confirm, true)
+                .on_click(cx.listener(|app, _, window, cx| app.confirm_move_entry(window, cx)))
+        } else {
+            theme.disabled_button("confirm-move-entry", confirm)
+        };
+        let cancel = match &dialog.pending {
+            Some(pending) if pending.worker.cancellation.is_cancelled() => "cancelling-write",
+            Some(_) => "cancel-operation",
+            None => "cancel",
+        };
+        panel = panel.child(
+            theme
+                .action_row()
+                .debug_selector(|| "move-entry-actions".to_owned())
+                .child(
+                    theme
+                        .button("cancel-move-entry", i18n::label(cancel), false)
+                        .debug_selector(|| "cancel-move-entry".to_owned())
+                        .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
                 )
-                .debug_selector(|| "cancel-move-entry".to_owned())
-                .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
+                .child(confirm.debug_selector(|| "confirm-move-entry".to_owned())),
         );
-        panel = panel.child(actions);
 
         centered_screen("move-entry-dialog")
             .role(gpui::Role::Dialog)

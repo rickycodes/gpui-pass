@@ -199,16 +199,14 @@ impl PassApp {
             .on_click(cx.listener(|app, _, _, cx| app.discard_conflicted_edit(cx)));
         let title = i18n::label("edit-conflict-title");
         let help = i18n::label("edit-conflict-help");
-        div()
+        theme
+            .panel()
             .id("edit-conflict")
             .role(gpui::Role::AlertDialog)
             .aria_label(title.clone())
             .aria_description(help.clone())
             .w_full()
-            .rounded(px(theme.radii.panel))
-            .border_1()
             .border_color(rgb(theme.colors.danger))
-            .bg(rgb(theme.colors.surface))
             .p(px(space::LG))
             .flex()
             .flex_col()
@@ -220,12 +218,11 @@ impl PassApp {
             )
             .child(theme.help_text(help))
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(space::SM))
-                    .child(overwrite)
-                    .child(discard),
+                theme
+                    .action_row()
+                    .flex_wrap()
+                    .child(discard)
+                    .child(overwrite),
             )
     }
 }

@@ -158,14 +158,19 @@ impl PassApp {
     }
 
     pub(super) fn composer_footer(&self, cx: &mut Context<Self>) -> Div {
-        let mut footer = div()
-            .mt_auto()
-            .flex()
-            .items_center()
-            .justify_end()
-            .gap(px(self.state.theme.spacing.section_gap));
+        let theme = &self.state.theme;
+        let mut footer = theme.action_row().mt_auto();
         if self.state.composer_mode == ComposerMode::Memorable {
-            footer = footer.child(
+            let label = i18n::label("show-qr-code");
+            let qr = if self.state.composer_content.is_empty() {
+                theme.disabled_button("show-generated-qr", label)
+            } else {
+                theme
+                    .button("show-generated-qr", label, false)
+                    .track_focus(&self.state.keyboard[FocusTarget::GeneratedQr])
+                    .on_click(cx.listener(|app, _, window, cx| app.show_composer_qr(window, cx)))
+            };
+            footer = footer.child(qr).child(
                 self.state
                     .theme
                     .button("generate-into-contents", i18n::label("generate"), false)
@@ -187,6 +192,8 @@ impl PassApp {
             self.state
                 .theme
                 .button("save-entry", save_label, true)
+                .min_w(theme.button_min_width(8.5))
+                .debug_selector(|| "save-entry".to_owned())
                 .track_focus(&self.state.keyboard[FocusTarget::Save])
                 .on_click(cx.listener(|app, _, window, cx| app.save_entry(window, cx))),
         )

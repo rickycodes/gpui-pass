@@ -48,13 +48,10 @@ impl PassApp {
             })
             .unwrap_or_else(|| i18n::label("smartcard-connected-to-computer"));
         Some(
-            div()
+            theme
+                .panel()
                 .w_full()
                 .max_w(px(CARD_WIDTH))
-                .p(px(theme.spacing.panel_padding))
-                .border_1()
-                .border_color(rgb(theme.colors.border))
-                .rounded(px(theme.radii.panel))
                 .bg(rgb(theme.colors.background))
                 .flex()
                 .items_center()

@@ -1,7 +1,5 @@
 use super::*;
-use crate::composer_mode::{
-    CREATE_CONTENT_LABEL_HEIGHT, CREATE_OPTIONS_HEIGHT, CREATE_PANEL_MIN_HEIGHT,
-};
+use crate::composer_mode::{CREATE_OPTIONS_HEIGHT, CREATE_PANEL_MIN_HEIGHT};
 
 impl PassApp {
     pub(super) fn composer_titlebar(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
@@ -13,88 +11,41 @@ impl PassApp {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        let panel = self
-            .state
-            .theme
-            .form_panel()
-            .p(px(space::XXL))
+        let theme = &self.state.theme;
+        let panel = theme
+            .form_panel(640.)
             .min_h(px(CREATE_PANEL_MIN_HEIGHT))
             .flex_shrink_0()
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        self.state
-                            .theme
-                            .panel_title(i18n::label("custom-entry-title")),
-                    )
-                    .child(
-                        self.state
-                            .theme
-                            .button(
-                                "close-composer",
-                                i18n::label(if self.state.saving.is_some() {
-                                    "cancel-operation"
-                                } else {
-                                    "back"
-                                }),
-                                false,
-                            )
-                            .debug_selector(|| "close-composer".to_owned())
-                            .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
-                    ),
+                theme.panel_header(i18n::label("custom-entry-title")).child(
+                    self.state
+                        .theme
+                        .button(
+                            "close-composer",
+                            i18n::label(if self.state.saving.is_some() {
+                                "cancel-operation"
+                            } else {
+                                "back"
+                            }),
+                            false,
+                        )
+                        .debug_selector(|| "close-composer".to_owned())
+                        .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
+                ),
             )
             .child(self.state.theme.label(i18n::label("entry-name")))
             .child(self.custom_entry_name_field(window, cx))
-            .when(
-                self.state.composer_mode != ComposerMode::PassDefault,
-                |panel| {
-                    panel.child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .child(self.state.theme.label(i18n::label("custom-entry-contents")))
-                            .when(
-                                self.state.composer_mode == ComposerMode::Memorable
-                                    && !self.state.composer_content.is_empty(),
-                                |row| {
-                                    row.child(
-                                        self.state
-                                            .theme
-                                            .button(
-                                                "show-generated-qr",
-                                                i18n::label("show-qr-code"),
-                                                false,
-                                            )
-                                            .track_focus(
-                                                &self.state.keyboard[FocusTarget::GeneratedQr],
-                                            )
-                                            .on_click(cx.listener(|app, _, window, cx| {
-                                                app.show_composer_qr(window, cx)
-                                            })),
-                                    )
-                                },
-                            ),
-                    )
-                },
-            )
-            .when(
-                self.state.composer_mode == ComposerMode::PassDefault,
-                |panel| panel.child(div().h(px(CREATE_CONTENT_LABEL_HEIGHT))),
-            )
+            .child(if self.state.composer_mode == ComposerMode::PassDefault {
+                div().h(px(Type::LABEL.line_height))
+            } else {
+                theme.label(i18n::label("custom-entry-contents"))
+            })
             .child(self.composer_content_area(window, cx))
             .child(self.composer_mode_buttons(cx))
-            .when(
+            .child(div().min_h(px(CREATE_OPTIONS_HEIGHT)).when(
                 self.state.composer_mode == ComposerMode::Memorable,
-                |panel| panel.child(self.composer_memorable_options(cx)),
-            )
-            .when(
-                self.state.composer_mode != ComposerMode::Memorable,
-                |panel| panel.child(div().h(px(CREATE_OPTIONS_HEIGHT))),
-            )
+                |options| options.child(self.composer_memorable_options(cx)),
+            ))
             .child(self.composer_footer(cx));
 
         div()

@@ -95,10 +95,18 @@ fn composer_exposes_options_but_not_the_password_or_qr_payload(cx: &mut gpui::Te
     window
         .update(cx, |app, _, cx| {
             app.select_composer_mode(ComposerMode::Memorable, cx);
+        })
+        .unwrap();
+    assert!(!button_clickable(&mut visual, "show-qr-code"));
+    let save = visual.debug_bounds("save-entry").unwrap();
+    window
+        .update(cx, |app, _, cx| {
             app.replace_composer_content(None, SECRET, cx);
         })
         .unwrap();
     let tree = snapshot(&mut visual);
+    assert!(button_clickable(&mut visual, "show-qr-code"));
+    assert_eq!(visual.debug_bounds("save-entry"), Some(save));
     let mode = named(&tree, "RadioButton", &i18n::text("memorable-phrase"));
     assert_eq!(mode["toggled"], "True");
     let slider = named(&tree, "Slider", &i18n::text("memorable-strength"));

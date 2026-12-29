@@ -24,10 +24,6 @@ impl PassApp {
             ),
             None => return div().into_any_element(),
         };
-        let deleting = matches!(
-            self.state.pending_confirmation,
-            Some(PendingConfirmation::Delete(_))
-        );
         let title = i18n::label(title);
         let warning = i18n::label(warning);
         let mut args = FluentArgs::new();
@@ -39,18 +35,8 @@ impl PassApp {
             .aria_description(warning.clone())
             .child(
                 theme
-                    .panel()
-                    .w(px(520.))
-                    .max_w(px(520.))
-                    .p(px(space::XXL))
-                    .flex()
-                    .flex_col()
-                    .gap(px(theme.spacing.section_gap))
-                    .child(if deleting {
-                        theme.label(title)
-                    } else {
-                        theme.section_title(title)
-                    })
+                    .form_panel(520.)
+                    .child(theme.section_title(title))
                     .child(theme.panel_title(SharedString::from(entry.name())))
                     .child(
                         status_text("confirmation-warning", warning, true)
@@ -58,10 +44,8 @@ impl PassApp {
                             .text_color(rgb(theme.colors.muted)),
                     )
                     .child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .gap(px(space::SM))
+                        theme
+                            .action_row()
                             .child(
                                 theme
                                     .button("cancel-confirmation", i18n::label("cancel"), false)

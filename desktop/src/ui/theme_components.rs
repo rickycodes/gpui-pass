@@ -246,13 +246,44 @@ impl Theme {
             .bg(rgb(self.colors.surface))
     }
 
-    pub fn form_panel(&self) -> Div {
+    pub fn form_panel(&self, width: f32) -> Div {
         self.panel()
-            .w(px(640.))
-            .max_w(px(640.))
+            .w(px(width))
+            .max_w(px(width))
             .flex()
             .flex_col()
             .gap(px(self.spacing.section_gap))
+    }
+
+    pub fn panel_header(&self, title: SharedString) -> Div {
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(space::SM))
+            .child(self.panel_title(title))
+    }
+
+    pub fn action_row(&self) -> Div {
+        div().flex().items_center().justify_end().gap(px(space::SM))
+    }
+
+    pub fn input_field(&self, id: &'static str, focused: bool) -> Stateful<Div> {
+        div()
+            .id(id)
+            .w_full()
+            .min_w_0()
+            .flex()
+            .rounded(px(self.radii.field))
+            .px(px(self.spacing.field_padding))
+            .border_1()
+            .border_color(rgb(if focused {
+                self.colors.accent
+            } else {
+                self.colors.border
+            }))
+            .bg(rgb(self.colors.background))
+            .cursor_text()
     }
 
     pub fn form_scroll(&self, id: &'static str) -> Stateful<Div> {

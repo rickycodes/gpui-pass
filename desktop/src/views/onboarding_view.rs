@@ -156,22 +156,13 @@ impl PassApp {
                     ))
             });
         let mode = i18n::label(if preview { "dry-run" } else { "local-only" });
-        let panel = self
-            .state
-            .theme
-            .form_panel()
-            .pb_0()
+        let theme = &self.state.theme;
+        let panel = theme
+            .form_panel(640.)
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        self.state
-                            .theme
-                            .panel_title(i18n::label("setup-store-title")),
-                    )
-                    .child(self.state.theme.status_badge(mode.clone())),
+                theme
+                    .panel_header(i18n::label("setup-store-title"))
+                    .child(theme.status_badge(mode.clone())),
             )
             .child(
                 div()
@@ -212,22 +203,14 @@ impl PassApp {
                 .typography(&self.state.theme, Type::METADATA)
                 .text_color(rgb(self.state.theme.colors.ink)),
             )
-            .child(
-                div()
-                    .typography(&self.state.theme, Type::SECONDARY)
-                    .text_color(rgb(self.state.theme.colors.muted))
-                    .child(i18n::label("store-location-help")),
-            )
+            .child(theme.help_text(i18n::label("store-location-help")))
             .child(self.state.theme.label(i18n::label("gpg-recipients")))
             .child(self.custom_entry_name_field(window, cx))
             .when(choice_count > 0, |panel| panel.child(recipient_picker))
             .child(self.state.theme.help_text(recipient_hint))
             .child(
-                div()
-                    .w_full()
-                    .flex()
-                    .justify_end()
-                    .gap(px(space::SM))
+                theme
+                    .action_row()
                     .child(
                         self.state
                             .theme
@@ -244,11 +227,6 @@ impl PassApp {
                             .button("onboarding-initialize", initialize_label, true)
                             .on_click(cx.listener(|app, _, _, cx| app.initialize_onboarding(cx))),
                     ),
-            )
-            .child(
-                div()
-                    .h(px(self.state.theme.spacing.panel_padding))
-                    .flex_shrink_0(),
             );
 
         div()
