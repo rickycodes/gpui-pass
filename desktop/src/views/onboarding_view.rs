@@ -10,7 +10,7 @@ impl PassApp {
             return div().into_any_element();
         };
         let pending = onboarding.pending.is_some();
-        let preview = onboarding.preview;
+        let dry_run = onboarding.preview.then(|| i18n::label("dry-run"));
         let initialize_label = if pending {
             i18n::label("initializing")
         } else {
@@ -155,14 +155,15 @@ impl PassApp {
                         cx,
                     ))
             });
-        let mode = i18n::label(if preview { "dry-run" } else { "local-only" });
         let theme = &self.state.theme;
         let panel = theme
             .form_panel(640.)
             .child(
                 theme
                     .panel_header(i18n::label("setup-store-title"))
-                    .child(theme.status_badge(mode.clone())),
+                    .when_some(dry_run.clone(), |header, label| {
+                        header.child(theme.status_badge(label))
+                    }),
             )
             .child(
                 div()
@@ -242,7 +243,7 @@ impl PassApp {
                 theme
                     .scrollable_form(window, "onboarding-content-scroll", panel)
                     .aria_label(i18n::label("setup-store-title"))
-                    .aria_description(mode),
+                    .when_some(dry_run, |form, label| form.aria_description(label)),
             )
             .children(menu)
             .into_any_element()

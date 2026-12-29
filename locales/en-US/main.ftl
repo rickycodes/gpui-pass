@@ -108,7 +108,6 @@ initialize-store = Initialize store
 open-existing-store = Open existing store
 setup-store-title = Set up your password store
 dry-run = DRY RUN
-local-only = LOCAL ONLY
 store-location = STORE LOCATION
 choose-store-location = Choose location…
 store-location-help = Choose an empty folder or create a folder in the picker.
