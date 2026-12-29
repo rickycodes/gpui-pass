@@ -106,6 +106,9 @@ impl PassApp {
                 self.state
                     .theme
                     .nav_link("refresh", i18n::label("refresh"), false)
+                    .flex_row_reverse()
+                    .gap(px(space::SM))
+                    .child(icon(icons::REFRESH, self.state.theme.colors.nav_foreground))
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
                         cx.stop_propagation();
                     })
@@ -164,7 +167,13 @@ impl PassApp {
                 gpui::MouseButton::Left,
                 cx.listener(|_, _, _, cx| cx.stop_propagation()),
             )
-            .child(window_control_glyph(close, colors.nav_foreground));
+            .child(
+                icon(
+                    if close { icons::CLOSE } else { icons::MINIMIZE },
+                    colors.nav_foreground,
+                )
+                .size(px(20.)),
+            );
         if close {
             button
                 .on_click(cx.listener(|_, _, _, cx| cx.quit()))

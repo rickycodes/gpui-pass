@@ -37,6 +37,10 @@ impl Options {
                         .ok_or_else(|| i18n::text("cli-gpg-required"))?
                         .into()
                 }
+                Some("--icon-license") => {
+                    print!("{}", include_str!("../../../assets/lucide/LICENSE"));
+                    return Ok(None);
+                }
                 Some("--font-licenses") => {
                     println!(
                         "{}\n{}\n{}",

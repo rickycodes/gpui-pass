@@ -7,6 +7,7 @@ cli-help = gpui-pass [--store DIRECTORY] [--gpg /absolute/path/to/gpg] [--demo |
 
     Browse and create encrypted entries in a pass store. Defaults to PASSWORD_STORE_DIR or ~/.password-store.
     --font-licenses prints the licenses for the bundled fonts.
+    --icon-license prints the license for the bundled Lucide icons.
     --demo uses fictional entries in memory and never opens a password store.
     --loading-demo holds the UI on its loading spinner without opening a password store.
     --onboarding-demo previews setup with fictional selectable GPG keys; it does not write files or invoke GnuPG.
@@ -41,7 +42,7 @@ folder-expanded = Expanded
 folder-collapsed = Collapsed
 generate = Generate
 card-status = Card status
-refresh = ↻  Refresh
+refresh = Refresh
 lock = Lock
 store-locked = Password store locked
 unlock = Unlock
@@ -62,7 +63,7 @@ custom-entry-store-required = Open a password store before creating an entry.
 custom-entry-name-required = Enter a name for this entry.
 custom-entry-saved = Entry created. Its contents remain hidden.
 cancel = Cancel
-back = ← Back
+back = Back
 delete = Delete
 delete-entry = Delete entry
 edit-entry = Edit
@@ -95,7 +96,6 @@ copy-entry = Copy
 copying-entry = Copying…
 restore-now = Restore now
 open-password-store = Open password store
-open-password-store-link = Open password store  ↗
 reveal-password = Reveal
 hide-password = Hide
 verify = Verify
@@ -130,7 +130,7 @@ connected-device = CONNECTED DEVICE
 card-details = CARD DETAILS
 password = PASSWORD
 esc-to-cancel = Esc to cancel
-open-another-store = Open another store  ↗
+open-another-store = Open another store
 copied-entry = Copied { $entry }
 clipboard-restores-in = Clipboard restores in { $seconds ->
     [one] { $seconds } second
@@ -161,7 +161,7 @@ smartcard-status = Smartcard status
 device-connected = Connected
 # Display only. Key bindings are defined in app_actions.rs.
 shortcut-keys-search = Ctrl F
-shortcut-keys-browse = ↑ ↓
+shortcut-keys-browse = Up and down arrows
 shortcut-keys-reveal = Enter
 shortcut-keys-copy = Ctrl Shift C
 shortcut-keys-refresh = Ctrl R

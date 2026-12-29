@@ -1,4 +1,6 @@
-use crate::{PassApp, Type, Typography, i18n, space, text_input_state::SingleLineLayout};
+use crate::{
+    PassApp, Type, Typography, i18n, icon, icons, space, text_input_state::SingleLineLayout,
+};
 use gpui::{
     Bounds, Context, ElementInputHandler, HighlightStyle, StyledText, Window, canvas, div, fill,
     point, prelude::*, px, rgb, size,
@@ -193,12 +195,8 @@ impl PassApp {
                 }),
             )
             .when(search, |view| {
-                view.gap(px(space::SM)).child(
-                    div()
-                        .text_size(px(16.))
-                        .text_color(rgb(theme.colors.muted))
-                        .child("⌕"),
-                )
+                view.gap(px(space::SM))
+                    .child(icon(icons::SEARCH, theme.colors.muted))
             })
             .child(
                 div()

@@ -118,7 +118,7 @@ impl PassApp {
             })
             .child(
                 theme
-                    .button("yubikey-back", i18n::label("back"), false)
+                    .back_button("yubikey-back")
                     .on_click(cx.listener(|app, _, _, cx| app.leave_card_status(cx))),
             );
         div()

@@ -3,7 +3,7 @@ use super::*;
 fn footer_shortcut(
     theme: &Theme,
     selector: &'static str,
-    keys: SharedString,
+    keys: impl IntoElement,
     label: SharedString,
 ) -> Div {
     theme
@@ -130,7 +130,13 @@ impl PassApp {
                     footer.child(footer_shortcut(
                         &self.state.theme,
                         "footer-shortcut-browse",
-                        i18n::label("shortcut-keys-browse"),
+                        div()
+                            .id("browse-keys")
+                            .role(gpui::Role::Group)
+                            .flex()
+                            .aria_label(i18n::label("shortcut-keys-browse"))
+                            .child(icon(icons::UP, self.state.theme.colors.nav_muted))
+                            .child(icon(icons::DOWN, self.state.theme.colors.nav_muted)),
                         i18n::label("shortcut-browse"),
                     ))
                 })

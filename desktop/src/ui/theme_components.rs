@@ -100,7 +100,7 @@ impl Theme {
             .hover(move |style| style.bg(rgb(colors.nav_hover)))
     }
 
-    pub fn shortcut(&self, keys: SharedString, label: impl Into<SharedString>) -> Div {
+    pub fn shortcut(&self, keys: impl IntoElement, label: impl Into<SharedString>) -> Div {
         div()
             .flex()
             .flex_shrink_0()
@@ -150,6 +150,13 @@ impl Theme {
             .id(id)
             .typography(self, Type::PASSWORD)
             .font_features(FEATURES.clone())
+    }
+
+    pub fn back_button(&self, id: &'static str) -> Stateful<Div> {
+        self.button(id, crate::i18n::label("back"), false)
+            .flex_row_reverse()
+            .gap(px(space::SM))
+            .child(crate::icon(crate::icons::BACK, self.colors.ink))
     }
 
     pub fn button_min_width(&self, label_em: f32) -> gpui::Pixels {

@@ -93,6 +93,8 @@ mod entry_operations;
 mod footer_view;
 #[path = "ui/i18n.rs"]
 mod i18n;
+#[path = "ui/icons.rs"]
+mod icons;
 #[path = "input/keyboard.rs"]
 mod keyboard;
 #[path = "ui/loading_spinner.rs"]
@@ -131,8 +133,6 @@ mod text_input_views;
 mod theme;
 #[path = "views/titlebar_view.rs"]
 mod titlebar_view;
-#[path = "ui/window_control_glyph.rs"]
-mod window_control_glyph;
 use app_state::{
     AppState, MoveDialogState, NotificationKind, PendingConfirmation, SidebarRow,
     TransientNotification,
@@ -156,6 +156,7 @@ use gpui_pass_core::{
     OperationStatus, RevealRequest, Secret, Session, Store, configured_signing_keys,
     generate_memorable_password, generate_pass_default_password, harden_process,
 };
+use icons::icon;
 use loading_spinner::loading_spinner;
 use qr_code::{QrCodeError, QrCodeImage};
 use qr_operations::QrState;
@@ -173,7 +174,6 @@ use std::{
     time::{Duration, Instant},
 };
 use theme::{Theme, Type, Typography, space};
-use window_control_glyph::window_control_glyph;
 use zeroize::{Zeroize, Zeroizing};
 
 type OnboardingResult = Result<(), Error>;
@@ -228,7 +228,8 @@ pub fn run() {
         std::process::exit(1);
     }
     diagnostics::init();
-    gpui_platform::application().run(move |cx: &mut App| {
+    let application = gpui_platform::application().with_assets(icons::Icons);
+    application.run(move |cx: &mut App| {
         cx.text_system()
             .add_fonts(vec![
                 Cow::Borrowed(include_bytes!("../../assets/fonts/SpaceGrotesk.ttf")),

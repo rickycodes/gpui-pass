@@ -12,22 +12,16 @@ impl PassApp {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let theme = &self.state.theme;
+        let back = if self.state.saving.is_some() {
+            theme.button("close-composer", i18n::label("cancel-operation"), false)
+        } else {
+            theme.back_button("close-composer")
+        };
         let panel = theme
             .form_panel(640.)
             .child(
                 theme.panel_header(i18n::label("custom-entry-title")).child(
-                    self.state
-                        .theme
-                        .button(
-                            "close-composer",
-                            i18n::label(if self.state.saving.is_some() {
-                                "cancel-operation"
-                            } else {
-                                "back"
-                            }),
-                            false,
-                        )
-                        .debug_selector(|| "close-composer".to_owned())
+                    back.debug_selector(|| "close-composer".to_owned())
                         .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
                 ),
             )

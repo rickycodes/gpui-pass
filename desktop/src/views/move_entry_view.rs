@@ -38,12 +38,7 @@ impl PassApp {
                     .items_center()
                     .gap(px(space::MD))
                     .child(self.move_path_card("move-entry-from", dialog.source.name().into()))
-                    .child(
-                        div()
-                            .text_size(px(20.))
-                            .text_color(rgb(self.state.theme.colors.accent))
-                            .child("→"),
-                    )
+                    .child(icon(icons::FORWARD, self.state.theme.colors.accent))
                     .child(self.move_path_card(
                         "move-entry-to",
                         if let Some(pending) = &dialog.pending {

@@ -107,12 +107,14 @@ impl PassApp {
             app.state.keyboard[FocusTarget::Sidebar].focus(window, cx);
             app.toggle_folder(&folder_path, cx);
         }))
-        .child(
-            div()
-                .w(px(16.))
-                .text_color(rgb(self.state.theme.colors.muted))
-                .child(if expanded { "⌄" } else { "›" }),
-        )
+        .child(icon(
+            if expanded {
+                icons::EXPANDED
+            } else {
+                icons::COLLAPSED
+            },
+            self.state.theme.colors.muted,
+        ))
         .child(
             div()
                 .flex_1()
@@ -284,7 +286,11 @@ impl PassApp {
                             .text_color(rgb(self.state.theme.colors.accent))
                             .cursor_pointer()
                             .on_click(cx.listener(|app, _, window, cx| app.open_store(window, cx)))
-                            .child(open_store),
+                            .flex()
+                            .items_center()
+                            .gap(px(space::XS))
+                            .child(open_store)
+                            .child(icon(icons::EXTERNAL, self.state.theme.colors.accent)),
                     ),
             )
             .into_any_element()

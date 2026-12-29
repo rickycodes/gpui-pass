@@ -360,3 +360,5 @@ AI tools are used to assist with development and documentation. The maintainer i
 ## License
 
 The project is licensed under the [MIT License](LICENSE). Third-party components and bundled assets may have separate license terms; retain their notices.
+
+Interface icons are bundled from [Lucide 0.468.0](https://github.com/lucide-icons/lucide/tree/0.468.0/icons). See the [icon license](assets/lucide/LICENSE) or run `gpui-pass --icon-license`.

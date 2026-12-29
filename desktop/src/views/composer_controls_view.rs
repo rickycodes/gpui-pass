@@ -152,9 +152,9 @@ impl PassApp {
                     } else {
                         self.state.theme.colors.background
                     }))
-                    .text_size(px(16.))
-                    .text_color(rgb(self.state.theme.colors.accent))
-                    .child(if checked { "✓" } else { "" }),
+                    .when(checked, |checkbox| {
+                        checkbox.child(icon(icons::CHECK, self.state.theme.colors.accent))
+                    }),
             )
             .child(label)
             .into_any_element()
