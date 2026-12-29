@@ -4,8 +4,8 @@ The latest published release is [v1.3.0](https://github.com/rickycodes/gpui-pass
 
 ## Unreleased
 
-- The interface uses Space Grotesk, headings use Sofia Sans Extra Condensed,
-  and fixed-width text uses JetBrains Mono. All three are bundled.
+- The interface uses Space Grotesk with semibold headings and JetBrains Mono
+  for fixed-width text. Sofia Sans Extra Condensed remains available as a bundled alternative.
   Override them with `ui_font`, `title_font` and `mono_font` under
   `[typography]`. Passwords display without standard ligatures or contextual alternates.
 - Text is 1px larger and buttons have more horizontal padding. Themes can

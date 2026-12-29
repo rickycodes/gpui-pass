@@ -157,7 +157,7 @@ Set font families by name, without a size or file path. `ui_font` applies to the
 ```toml
 [typography]
 ui_font = "Space Grotesk"
-title_font = "Sofia Sans Extra Condensed"
+title_font = "Space Grotesk"
 mono_font = "JetBrains Mono"
 font_size_offset = 1.0
 

@@ -2,10 +2,10 @@
 # (or ~/.config/gpui-pass/theme.toml when XDG_CONFIG_HOME is unset).
 # Any omitted values keep the built-in defaults.
 
-# Font family names, without sizes. All three defaults are bundled.
+# Font family names, without sizes. For narrower headings, try "Sofia Sans Extra Condensed".
 [typography]
 ui_font = "Space Grotesk"
-title_font = "Sofia Sans Extra Condensed"
+title_font = "Space Grotesk"
 mono_font = "JetBrains Mono"
 # Added to text sizes throughout the app (0–3 logical pixels).
 font_size_offset = 1.0

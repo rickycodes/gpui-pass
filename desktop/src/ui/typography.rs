@@ -18,8 +18,8 @@ pub(crate) struct Type {
 }
 
 impl Type {
-    pub const PAGE: Self = Self::new(Family::Title, 35., 40., FontWeight::BOLD);
-    pub const PANEL: Self = Self::new(Family::Title, 27., 32., FontWeight::BOLD);
+    pub const PAGE: Self = Self::new(Family::Title, 29., 40., FontWeight::SEMIBOLD);
+    pub const PANEL: Self = Self::new(Family::Title, 23., 32., FontWeight::SEMIBOLD);
     pub const SECTION: Self = Self::new(Family::Ui, 17., 24., FontWeight::SEMIBOLD);
     pub const BRAND: Self = Self::new(Family::Ui, 22., 28., FontWeight::MEDIUM);
     pub const BODY: Self = Self::new(Family::Ui, 14., 22., FontWeight::NORMAL);

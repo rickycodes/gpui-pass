@@ -232,6 +232,10 @@ pub fn run() {
         cx.text_system()
             .add_fonts(vec![
                 Cow::Borrowed(include_bytes!("../../assets/fonts/SpaceGrotesk.ttf")),
+                // The variable font has no named 600 instance for GPUI to select.
+                Cow::Borrowed(include_bytes!(
+                    "../../assets/fonts/SpaceGrotesk-SemiBold.ttf"
+                )),
                 Cow::Borrowed(include_bytes!(
                     "../../assets/fonts/SofiaSansExtraCondensed.ttf"
                 )),

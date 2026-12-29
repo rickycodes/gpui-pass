@@ -75,6 +75,9 @@ pub struct Radii {
 
 impl Default for Theme {
     fn default() -> Self {
+        const DEFAULT_SANS: &str = "Space Grotesk";
+        const DEFAULT_MONO: &str = "JetBrains Mono";
+
         Self {
             colors: Colors {
                 background: 0x20242b,
@@ -119,9 +122,9 @@ impl Default for Theme {
                 panel: 4.,
                 field: 4.,
             },
-            ui_font: "Space Grotesk".into(),
-            title_font: "Sofia Sans Extra Condensed".into(),
-            mono_font: "JetBrains Mono".into(),
+            ui_font: DEFAULT_SANS.into(),
+            title_font: DEFAULT_SANS.into(),
+            mono_font: DEFAULT_MONO.into(),
             font_size_offset: 1.,
         }
     }
