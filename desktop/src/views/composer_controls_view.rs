@@ -71,7 +71,7 @@ impl PassApp {
             .aria_label(i18n::label("composer-mode"))
             .flex()
             .items_center()
-            .gap(px(8.))
+            .gap(px(space::SM))
             .children(buttons)
     }
 
@@ -120,7 +120,7 @@ impl PassApp {
             .aria_toggled(checked.into())
             .flex()
             .items_center()
-            .gap(px(8.))
+            .gap(px(space::SM))
             .text_size(self.state.theme.font_size(12.))
             .text_color(rgb(self.state.theme.colors.muted))
             .cursor_pointer()

@@ -1,3 +1,16 @@
+/// Layout spacing in logical pixels. Component dimensions and hit targets
+/// are independent of this scale.
+pub(crate) mod space {
+    pub const XXS: f32 = 2.;
+    pub const XS: f32 = 4.;
+    pub const SM: f32 = 8.;
+    pub const MD: f32 = 12.;
+    pub const LG: f32 = 16.;
+    pub const XL: f32 = 24.;
+    pub const XXL: f32 = 32.;
+    pub const XXXL: f32 = 48.;
+}
+
 /// App-owned design tokens. Keep GPUI styling decisions here so a user theme
 /// loader can replace these defaults without changing view construction.
 #[derive(Clone, Debug)]
@@ -101,15 +114,15 @@ impl Default for Theme {
             spacing: Spacing {
                 control_vertical: 10.,
                 control_horizontal: 22.,
-                panel_padding: 22.,
-                field_padding: 12.,
+                panel_padding: space::XL,
+                field_padding: space::MD,
                 chrome_height: 48.,
-                content_horizontal: 40.,
-                content_vertical: 32.,
-                composer_horizontal: 32.,
-                composer_vertical: 48.,
-                footer_horizontal: 24.,
-                section_gap: 16.,
+                content_horizontal: space::XXL + space::SM,
+                content_vertical: space::XXL,
+                composer_horizontal: space::XXL,
+                composer_vertical: space::XXXL,
+                footer_horizontal: space::XL,
+                section_gap: space::LG,
             },
             radii: Radii {
                 control: 4.,

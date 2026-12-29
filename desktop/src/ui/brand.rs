@@ -20,7 +20,7 @@ impl PassApp {
         div()
             .flex()
             .items_center()
-            .gap(px(14.))
+            .gap(px(space::MD))
             .child(self.brand_mark(32., self.state.theme.colors.nav_foreground))
             .child(
                 div()

@@ -91,11 +91,11 @@ impl PassApp {
             })
             .w_full()
             .h(px(42.))
-            .px(px(14.))
-            .pl(px(14. + depth as f32 * 18.))
+            .pr(px(space::LG))
+            .pl(px(space::LG + depth as f32 * space::LG))
             .flex()
             .items_center()
-            .gap(px(8.))
+            .gap(px(space::SM))
             .bg(rgb(if selected {
                 self.state.theme.colors.accent_surface
             } else {

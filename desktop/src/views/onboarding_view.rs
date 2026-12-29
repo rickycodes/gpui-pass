@@ -119,7 +119,7 @@ impl PassApp {
                         .tab_index(0)
                         .focus_visible(|style| self.state.theme.list_focus(style))
                         .w_full()
-                        .p(px(8.))
+                        .p(px(space::SM))
                         .bg(rgb(surface_color))
                         .cursor_pointer()
                         .hover(move |style| style.bg(rgb(hover_color)))
@@ -127,13 +127,18 @@ impl PassApp {
                             app.select_onboarding_recipient(index, cx)
                         }))
                         .child(
-                            div().flex().flex_col().gap(px(2.)).child(label).child(
-                                div()
-                                    .font_family(self.state.theme.mono_font.clone())
-                                    .text_size(self.state.theme.font_size(10.))
-                                    .text_color(rgb(muted_color))
-                                    .child(fingerprint),
-                            ),
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(space::XXS))
+                                .child(label)
+                                .child(
+                                    div()
+                                        .font_family(self.state.theme.mono_font.clone())
+                                        .text_size(self.state.theme.font_size(10.))
+                                        .text_color(rgb(muted_color))
+                                        .child(fingerprint),
+                                ),
                         )
                         .when(index + 1 < choice_count, |row| {
                             row.border_b_1().border_color(rgb(border_color))
@@ -156,7 +161,7 @@ impl PassApp {
             .state
             .theme
             .form_panel()
-            .pb(px(0.))
+            .pb_0()
             .child(
                 div()
                     .flex()
@@ -226,7 +231,7 @@ impl PassApp {
                     .w_full()
                     .flex()
                     .justify_end()
-                    .gap(px(10.))
+                    .gap(px(space::SM))
                     .child(
                         self.state
                             .theme

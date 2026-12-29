@@ -17,7 +17,7 @@ impl PassApp {
             .state
             .theme
             .form_panel()
-            .p(px(36.))
+            .p(px(space::XXL))
             .min_h(px(CREATE_PANEL_MIN_HEIGHT))
             .flex_shrink_0()
             .child(

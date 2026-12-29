@@ -36,10 +36,11 @@ impl PassApp {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
-            .p(px(self.state.theme.spacing.content_horizontal))
+            .px(px(self.state.theme.spacing.content_horizontal))
+            .py(px(self.state.theme.spacing.content_vertical))
             .flex()
             .flex_col()
-            .gap(px(24.))
+            .gap(px(space::XL))
             .child(self.password_heading(revealed.is_some(), window))
             .child(self.password_panel(preview.map(|(text, _)| text), window, cx))
             .when(editing && self.state.entry_edit.conflict, |body| {
@@ -72,13 +73,12 @@ impl PassApp {
         };
         div()
             .px(px(theme.spacing.content_horizontal))
-            .pt(px(theme.spacing.content_vertical))
-            .pb(px(28.))
+            .py(px(theme.spacing.content_vertical))
             .border_b_1()
             .border_color(rgb(theme.colors.border))
             .flex()
             .flex_col()
-            .gap(px(12.))
+            .gap(px(space::MD))
             .child(theme.label(folder))
             .child(theme.page_title(entry.title()).truncate())
             .when(!entry.folder().is_empty(), |header| {
@@ -172,8 +172,8 @@ impl PassApp {
             .flex()
             .flex_col()
             .justify_center()
-            .px(px(60.))
-            .gap(px(18.))
+            .px(px(self.state.theme.spacing.content_horizontal))
+            .gap(px(self.state.theme.spacing.section_gap))
             .child(self.brand_mark(56., self.state.theme.colors.accent))
             .child(
                 status_text(

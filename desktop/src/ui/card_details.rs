@@ -13,10 +13,10 @@ fn info_row(theme: &Theme, key: &'static str, detail: &str) -> gpui::Stateful<Di
         .aria_description(detail.clone())
         .flex()
         .items_start()
-        .gap(px(18.))
+        .gap(px(space::LG))
         .border_b_1()
         .border_color(rgb(theme.colors.border))
-        .py(px(13.))
+        .py(px(space::MD))
         .line_height(px(22.))
         .child(
             div()
@@ -52,14 +52,14 @@ impl PassApp {
             div()
                 .w_full()
                 .max_w(px(CARD_WIDTH))
-                .p(px(20.))
+                .p(px(theme.spacing.panel_padding))
                 .border_1()
                 .border_color(rgb(theme.colors.border))
                 .rounded(px(theme.radii.panel))
                 .bg(rgb(theme.colors.background))
                 .flex()
                 .items_center()
-                .gap(px(28.))
+                .gap(px(space::XL))
                 .child(
                     div()
                         .size(px(190.))
@@ -77,7 +77,7 @@ impl PassApp {
                         .flex()
                         .flex_col()
                         .items_start()
-                        .gap(px(10.))
+                        .gap(px(space::SM))
                         .child(theme.status_badge(i18n::label("device-connected")))
                         .child(theme.panel_title(SharedString::from(device_type)))
                         .child(div().text_color(rgb(theme.colors.muted)).child(firmware)),
@@ -87,7 +87,7 @@ impl PassApp {
 
     pub(super) fn card_details(&self) -> Option<Div> {
         let theme = &self.state.theme;
-        let mut rows = div().max_w(px(CARD_WIDTH)).flex().flex_col().gap(px(1.));
+        let mut rows = div().max_w(px(CARD_WIDTH)).flex().flex_col();
         let mut has_details = false;
         let mut add = |key, value: &str| {
             rows.extend([info_row(theme, key, value).into_any_element()]);
@@ -161,8 +161,8 @@ impl PassApp {
             div()
                 .flex()
                 .flex_col()
-                .gap(px(12.))
-                .child(theme.label(i18n::label("card-details")))
+                .gap(px(space::MD))
+                .child(theme.section_title(i18n::label("card-details")))
                 .child(rows)
         })
     }

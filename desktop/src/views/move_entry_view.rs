@@ -34,10 +34,10 @@ impl PassApp {
             .w(px(720.))
             .max_w(px(720.))
             .h(px(620.))
-            .p(px(28.))
+            .p(px(space::XXL))
             .flex()
             .flex_col()
-            .gap(px(16.))
+            .gap(px(self.state.theme.spacing.section_gap))
             .child(
                 div()
                     .flex()
@@ -54,7 +54,7 @@ impl PassApp {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(12.))
+                    .gap(px(space::MD))
                     .child(self.move_path_card("move-entry-from", dialog.source.name().into()))
                     .child(
                         div()
@@ -82,7 +82,7 @@ impl PassApp {
                     .flex_1()
                     .flex()
                     .flex_col()
-                    .gap(px(4.))
+                    .gap(px(space::XS))
                     .child(self.state.theme.label(i18n::label(status.title)))
                     .child(self.state.theme.help_text(detail)),
             );
@@ -121,7 +121,7 @@ impl PassApp {
         let mut actions = div()
             .flex()
             .justify_end()
-            .gap(px(10.))
+            .gap(px(space::SM))
             .debug_selector(|| "move-entry-actions".to_owned());
         if matches!(destination, Some(Ok(_))) {
             actions = actions.child(
@@ -174,13 +174,13 @@ impl PassApp {
             .aria_description(path.clone())
             .flex_1()
             .min_w_0()
-            .p(px(14.))
+            .p(px(space::MD))
             .border_1()
             .border_color(rgb(self.state.theme.colors.border))
             .rounded(px(self.state.theme.radii.panel))
             .flex()
             .flex_col()
-            .gap(px(6.))
+            .gap(px(space::XS))
             .child(self.state.theme.label(label))
             .child(
                 div()

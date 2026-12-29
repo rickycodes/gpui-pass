@@ -22,7 +22,7 @@ impl PassApp {
             .w(px(SLIDER_WIDTH))
             .flex()
             .flex_col()
-            .gap(px(2.))
+            .gap(px(space::XXS))
             .child(track)
             .child(
                 div()

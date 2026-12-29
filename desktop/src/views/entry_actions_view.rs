@@ -28,11 +28,16 @@ impl PassApp {
                     }
                 }))
         };
-        let row = div().flex().flex_wrap().items_center().gap(px(10.)).child(
-            reveal
-                .min_w(theme.button_min_width(REVEAL_LABEL_EM))
-                .debug_selector(|| "reveal".to_owned()),
-        );
+        let row = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(space::SM))
+            .child(
+                reveal
+                    .min_w(theme.button_min_width(REVEAL_LABEL_EM))
+                    .debug_selector(|| "reveal".to_owned()),
+            );
         let editing = self.state.entry_edit.editing;
         let row = if editing {
             self.edit_actions(row, cx)
@@ -42,7 +47,7 @@ impl PassApp {
         div()
             .flex()
             .flex_col()
-            .gap(px(8.))
+            .gap(px(space::SM))
             .child(row)
             .when(!editing, |actions| actions.child(self.file_actions(cx)))
     }
@@ -149,7 +154,7 @@ impl PassApp {
             .flex()
             .flex_wrap()
             .items_center()
-            .gap(px(8.))
+            .gap(px(space::SM))
             .when(!self.state.demo && self.state.store.is_some(), |row| {
                 let mut action = |id, kind, focus| {
                     self.entry_action(
@@ -206,10 +211,10 @@ impl PassApp {
             .border_1()
             .border_color(rgb(theme.colors.danger))
             .bg(rgb(theme.colors.surface))
-            .p(px(18.))
+            .p(px(space::LG))
             .flex()
             .flex_col()
-            .gap(px(12.))
+            .gap(px(space::MD))
             .child(
                 status_text("edit-conflict-title", title, true)
                     .text_size(theme.font_size(15.))
@@ -221,7 +226,7 @@ impl PassApp {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(12.))
+                    .gap(px(space::SM))
                     .child(overwrite)
                     .child(discard),
             )

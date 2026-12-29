@@ -20,7 +20,7 @@ impl PassApp {
             .flex()
             .flex_col()
             .items_center()
-            .gap(px(16.))
+            .gap(px(theme.spacing.section_gap))
             .max_w(px(420.))
             .child(theme.page_title(title.clone()))
             .child(

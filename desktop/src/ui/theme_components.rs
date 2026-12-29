@@ -17,14 +17,23 @@ impl Theme {
             .line_height(px(32.))
     }
 
+    pub fn section_title(&self, text: impl Into<SharedString>) -> Div {
+        div()
+            .text_size(self.font_size(16.))
+            .line_height(px(24.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(rgb(self.colors.ink))
+            .child(text.into())
+    }
+
     pub fn status_badge(&self, text: impl Into<SharedString>) -> Div {
         div()
             .flex()
             .flex_shrink_0()
             .items_center()
-            .gap(px(6.))
+            .gap(px(space::XS))
             .h(px(26.))
-            .px(px(10.))
+            .px(px(space::SM))
             .rounded(px(self.radii.control))
             .bg(rgb(self.colors.accent_surface))
             .text_size(self.font_size(11.))
@@ -77,7 +86,7 @@ impl Theme {
         let colors = self.colors.clone();
         self.labeled_button(id, text)
             .h(px(30.))
-            .px(px(10.))
+            .px(px(space::SM))
             .flex()
             .items_center()
             .rounded(px(self.radii.control))
@@ -102,11 +111,11 @@ impl Theme {
             .flex()
             .flex_shrink_0()
             .items_center()
-            .gap(px(7.))
+            .gap(px(space::SM))
             .text_color(rgb(self.colors.muted))
             .child(
                 div()
-                    .px(px(6.))
+                    .px(px(space::XS))
                     .flex()
                     .items_center()
                     .h(px(self.spacing.chrome_height.min(26.)))

@@ -9,4 +9,4 @@ mod theme_config;
 #[path = "theme_tokens.rs"]
 mod theme_tokens;
 
-pub(crate) use theme_tokens::Theme;
+pub(crate) use theme_tokens::{Theme, space};

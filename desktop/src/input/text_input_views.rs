@@ -1,4 +1,4 @@
-use crate::{PassApp, i18n, text_input_state::SingleLineLayout};
+use crate::{PassApp, i18n, space, text_input_state::SingleLineLayout};
 use gpui::{
     Bounds, Context, ElementInputHandler, HighlightStyle, StyledText, Window, canvas, div, fill,
     point, prelude::*, px, rgb, size,
@@ -215,7 +215,7 @@ impl PassApp {
                 }),
             )
             .when(search, |view| {
-                view.gap(px(10.)).child(
+                view.gap(px(space::SM)).child(
                     div()
                         .text_size(px(16.))
                         .text_color(rgb(theme.colors.muted))

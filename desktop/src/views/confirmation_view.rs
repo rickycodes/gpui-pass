@@ -42,10 +42,10 @@ impl PassApp {
                     .panel()
                     .w(px(520.))
                     .max_w(px(520.))
-                    .p(px(32.))
+                    .p(px(space::XXL))
                     .flex()
                     .flex_col()
-                    .gap(px(20.))
+                    .gap(px(theme.spacing.section_gap))
                     .child(if deleting {
                         theme.label(title)
                     } else {
@@ -65,7 +65,7 @@ impl PassApp {
                         div()
                             .flex()
                             .justify_end()
-                            .gap(px(10.))
+                            .gap(px(space::SM))
                             .child(
                                 theme
                                     .button("cancel-confirmation", i18n::label("cancel"), false)

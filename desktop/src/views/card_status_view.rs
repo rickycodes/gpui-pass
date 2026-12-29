@@ -38,7 +38,7 @@ impl PassApp {
             .py(px(theme.spacing.content_vertical))
             .flex()
             .flex_col()
-            .gap(px(26.))
+            .gap(px(space::XL))
             .bg(rgb(theme.colors.surface))
             .text_size(theme.font_size(14.))
             .child(self.card_header(cx))
@@ -98,7 +98,7 @@ impl PassApp {
         let actions = div()
             .flex()
             .items_center()
-            .gap(px(12.))
+            .gap(px(space::SM))
             .when(is_yubikey, |actions| {
                 let label = if running { "verifying" } else { "verify" };
                 actions.child(

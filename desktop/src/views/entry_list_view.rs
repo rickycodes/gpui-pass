@@ -12,10 +12,10 @@ impl PassApp {
             .w_full()
             .flex()
             .flex_col()
-            .gap(px(5.))
-            .px(px(22.))
-            .pl(px(22. + depth as f32 * 16.))
-            .py(px(16.))
+            .gap(px(space::XS))
+            .pr(px(space::XL))
+            .pl(px(space::XL + depth as f32 * space::LG))
+            .py(px(space::LG))
             .h(px(76.))
             .overflow_hidden()
             .border_b_1()
@@ -83,11 +83,11 @@ impl PassApp {
             .aria_expanded(expanded)
             .w_full()
             .h(px(76.))
-            .px(px(22.))
-            .pl(px(22. + depth as f32 * 16.))
+            .pr(px(space::XL))
+            .pl(px(space::XL + depth as f32 * space::LG))
             .flex()
             .items_center()
-            .gap(px(8.))
+            .gap(px(space::SM))
             .border_b_1()
             .border_color(rgb(self.state.theme.colors.border))
             .bg(rgb(if focused {
@@ -191,7 +191,14 @@ impl PassApp {
     pub(super) fn sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
         let entries = i18n::label("your-entries");
         let open_store = i18n::label("open-another-store");
-        let section = || div().flex().flex_col().px(px(22.)).py(px(10.)).gap(px(4.));
+        let section = || {
+            div()
+                .flex()
+                .flex_col()
+                .px(px(space::XL))
+                .py(px(space::SM))
+                .gap(px(space::XS))
+        };
         div()
             .w(px(302.))
             .flex_shrink_0()
@@ -246,7 +253,7 @@ impl PassApp {
                                 .id("entry-list-status")
                                 .role(gpui::Role::Status)
                                 .aria_label(message.clone())
-                                .p(px(24.))
+                                .p(px(space::XL))
                                 .text_size(self.state.theme.font_size(13.))
                                 .text_color(rgb(self.state.theme.colors.muted))
                                 .child(message),

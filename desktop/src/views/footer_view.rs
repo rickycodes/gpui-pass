@@ -53,7 +53,7 @@ impl PassApp {
                         .flex()
                         .items_center()
                         .min_w_0()
-                        .gap(px(10.))
+                        .gap(px(space::SM))
                         .text_color(rgb(self.state.theme.colors.ink))
                         .child({
                             let mut args = FluentArgs::new();
@@ -113,9 +113,10 @@ impl PassApp {
             let available =
                 window.viewport_size().width - px(2. * self.state.theme.spacing.footer_horizontal);
             footer_bar(&self.state.theme)
-                .gap(px(18.))
+                .gap(px(space::LG))
                 .when(available < px(900.), |bar| {
-                    bar.text_size(self.state.theme.font_size(13.)).gap(px(12.))
+                    bar.text_size(self.state.theme.font_size(13.))
+                        .gap(px(space::MD))
                 })
                 .overflow_hidden()
                 .when(show_search, |footer| {
