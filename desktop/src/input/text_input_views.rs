@@ -147,7 +147,7 @@ impl PassApp {
             text = text.with_highlights([(
                 start..end,
                 HighlightStyle {
-                    background_color: Some(rgb(theme.colors.accent_surface).into()),
+                    background_color: Some(gpui::rgba(theme.colors.selection).into()),
                     ..Default::default()
                 },
             )]);

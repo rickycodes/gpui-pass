@@ -85,6 +85,7 @@ impl MoveDialogState {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum NotificationKind {
     Info,
+    Success,
     Error,
 }
 

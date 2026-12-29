@@ -251,6 +251,7 @@ fn duplicate_preserves_source_and_selects_the_copy(cx: &mut gpui::TestAppContext
                 .unwrap();
             app.finish_transfer(result, cx);
             let state = &app.state;
+            assert!(state.notification.as_ref().unwrap().kind == NotificationKind::Success);
             assert_eq!(
                 state.session.selected().unwrap().name(),
                 "personal/top-level"

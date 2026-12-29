@@ -166,7 +166,7 @@ impl PassApp {
                 self.state
                     .list_scroll
                     .scroll_to_item(self.state.sidebar_cursor, ScrollStrategy::Center);
-                self.set_message(i18n::text(match (kind, reencrypted) {
+                self.set_success(i18n::text(match (kind, reencrypted) {
                     (EntryTransfer::Move, false) => "move-entry-complete",
                     (EntryTransfer::Move, true) => "move-entry-reencrypted",
                     (EntryTransfer::Duplicate, false) => "duplicate-entry-complete",

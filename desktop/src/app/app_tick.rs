@@ -184,7 +184,7 @@ impl PassApp {
         match result.transpose() {
             Ok(Some((entry, _))) if save.kind == SaveKind::Edit => {
                 self.state.session.select(Some(entry));
-                self.set_message(i18n::text("entry-updated"));
+                self.set_success(i18n::text("entry-updated"));
             }
             Ok(Some((entry, generated))) => {
                 let index = self.state.insert_entry(entry);
@@ -203,7 +203,7 @@ impl PassApp {
                         self.copy_to_clipboard(secret.expose().to_owned(), name, cx);
                     }
                     self.clear_create_entry();
-                    self.set_message(i18n::text("custom-entry-saved"));
+                    self.set_success(i18n::text("custom-entry-saved"));
                 }
             }
             Err(Error::Cancelled) if cancelled => self.set_message(i18n::text("error-cancelled")),
@@ -253,6 +253,10 @@ impl PassApp {
 
     pub(crate) fn set_message(&mut self, message: String) {
         self.set_notification(message, NotificationKind::Info);
+    }
+
+    pub(crate) fn set_success(&mut self, message: String) {
+        self.set_notification(message, NotificationKind::Success);
     }
 
     pub(crate) fn set_error(&mut self, message: String) {

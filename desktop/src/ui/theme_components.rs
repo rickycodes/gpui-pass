@@ -207,7 +207,7 @@ impl Theme {
         let hover = if primary {
             colors.accent_hover
         } else {
-            colors.accent_surface
+            colors.hover
         };
         self.button_base(id, text)
             .border_color(rgb(if primary {
