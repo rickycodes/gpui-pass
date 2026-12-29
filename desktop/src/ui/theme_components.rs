@@ -213,6 +213,32 @@ impl Theme {
             .hover(move |style| style.bg(rgb(hover)))
     }
 
+    pub fn quiet_button(
+        &self,
+        id: &'static str,
+        text: SharedString,
+        enabled: bool,
+        danger: bool,
+    ) -> Stateful<Div> {
+        let colors = &self.colors;
+        let button = if enabled {
+            let (text_color, hover, hover_text) = if danger {
+                (colors.danger, colors.danger_surface_hover, colors.danger)
+            } else {
+                (colors.muted, colors.hover, colors.ink)
+            };
+            self.button_base(id, text)
+                .text_color(rgb(text_color))
+                .hover(move |style| style.bg(rgb(hover)).text_color(rgb(hover_text)))
+        } else {
+            self.disabled_button(id, text)
+                .text_color(rgb(colors.placeholder))
+        };
+        button
+            .px(px(space::MD))
+            .border_color(gpui::transparent_black())
+    }
+
     pub fn danger_button(&self, id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
         let colors = &self.colors;
         let hover = colors.danger_surface_hover;

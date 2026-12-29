@@ -54,27 +54,6 @@ impl PassApp {
             .when(!editing, |actions| actions.child(self.file_actions(cx)))
     }
 
-    fn entry_action(
-        &self,
-        id: &'static str,
-        label: &'static str,
-        focus: FocusTarget,
-        enabled: bool,
-        on_click: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
-        cx: &mut Context<Self>,
-    ) -> gpui::Stateful<Div> {
-        let theme = &self.state.theme;
-        let button = if enabled {
-            theme
-                .button(id, i18n::label(label), false)
-                .track_focus(&self.state.keyboard[focus])
-                .on_click(cx.listener(move |app, _, window, cx| on_click(app, window, cx)))
-        } else {
-            theme.disabled_button(id, i18n::label(label))
-        };
-        button.debug_selector(move || id.to_owned())
-    }
-
     fn access_actions(&self, row: Div, preparing_qr: bool, cx: &mut Context<Self>) -> Div {
         let theme = &self.state.theme;
         let pending = self.state.session.is_pending();
@@ -90,38 +69,33 @@ impl PassApp {
                 .button("copy-password", i18n::label(copy_label), false)
                 .on_click(cx.listener(|app, _, _, cx| app.copy_selected(cx)))
         };
-        let available = !pending && self.state.copy_pending.is_none();
-        let qr = self.entry_action(
-            "show-entry-qr",
-            if preparing_qr {
-                "cancel"
-            } else {
-                "show-qr-code"
-            },
-            FocusTarget::EntryQr,
-            available || preparing_qr,
-            |app, window, cx| {
-                if matches!(app.state.qr, QrState::PreparingEntry) {
-                    app.hide(cx);
-                } else {
-                    app.show_entry_qr(window, cx);
-                }
-            },
-            cx,
-        );
-        row.child(qr.min_w(theme.button_min_width(QR_LABEL_EM)))
-            .child(self.entry_action(
-                "edit-entry",
-                "edit-entry",
-                FocusTarget::Edit,
-                available,
-                Self::begin_edit,
-                cx,
-            ))
-            .child(
-                copy.min_w(theme.button_min_width(COPY_LABEL_EM))
-                    .debug_selector(|| "copy-password".to_owned()),
-            )
+        let qr_label = i18n::label(if preparing_qr {
+            "cancel"
+        } else {
+            "show-qr-code"
+        });
+        let qr = if preparing_qr || (!pending && self.state.copy_pending.is_none()) {
+            theme
+                .button("show-entry-qr", qr_label, false)
+                .track_focus(&self.state.keyboard[FocusTarget::EntryQr])
+                .on_click(cx.listener(|app, _, window, cx| {
+                    if matches!(app.state.qr, QrState::PreparingEntry) {
+                        app.hide(cx);
+                    } else {
+                        app.show_entry_qr(window, cx);
+                    }
+                }))
+        } else {
+            theme.disabled_button("show-entry-qr", qr_label)
+        };
+        row.child(
+            copy.min_w(theme.button_min_width(COPY_LABEL_EM))
+                .debug_selector(|| "copy-password".to_owned()),
+        )
+        .child(
+            qr.min_w(theme.button_min_width(QR_LABEL_EM))
+                .debug_selector(|| "show-entry-qr".to_owned()),
+        )
     }
 
     fn edit_actions(&self, row: Div, cx: &mut Context<Self>) -> Div {
@@ -154,45 +128,58 @@ impl PassApp {
     fn file_actions(&self, cx: &mut Context<Self>) -> Div {
         let theme = &self.state.theme;
         let enabled = self.can_modify_entry();
-        let delete = if enabled {
+        let action = |id, label, focus, handler: fn(&mut Self, &mut Window, &mut Context<Self>)| {
             theme
-                .danger_button("delete-entry", i18n::label("delete"))
-                .track_focus(&self.state.keyboard[FocusTarget::Delete])
-                .on_click(cx.listener(|app, _, window, cx| app.request_delete(window, cx)))
-        } else {
-            theme.disabled_button("delete-entry", i18n::label("delete"))
+                .quiet_button(
+                    id,
+                    i18n::label(label),
+                    enabled,
+                    matches!(focus, FocusTarget::Delete),
+                )
+                .debug_selector(move || id.to_owned())
+                .when(enabled, |button| {
+                    button
+                        .track_focus(&self.state.keyboard[focus])
+                        .on_click(cx.listener(move |app, _, window, cx| handler(app, window, cx)))
+                })
         };
         div()
             .flex()
             .flex_wrap()
             .items_center()
             .gap(px(space::SM))
+            .child(action(
+                "edit-entry",
+                "edit-entry",
+                FocusTarget::Edit,
+                Self::begin_edit,
+            ))
             .when(!self.state.demo && self.state.store.is_some(), |row| {
-                let mut action = |id, kind, focus| {
-                    self.entry_action(
-                        id,
-                        id,
-                        focus,
-                        enabled,
-                        move |app, window, cx| app.request_transfer(kind, window, cx),
-                        cx,
-                    )
-                };
                 row.child(action(
                     "move-entry",
-                    EntryTransfer::Move,
+                    "move-entry",
                     FocusTarget::MoveEntry,
+                    |app, window, cx| app.request_transfer(EntryTransfer::Move, window, cx),
                 ))
                 .child(action(
                     "duplicate-entry",
-                    EntryTransfer::Duplicate,
+                    "duplicate-entry",
                     FocusTarget::Duplicate,
+                    |app, window, cx| app.request_transfer(EntryTransfer::Duplicate, window, cx),
                 ))
             })
-            .child(delete.debug_selector(|| "delete-entry".to_owned()))
             .when(
                 self.state.session.is_pending() || self.state.copy_pending.is_some(),
                 |row| row.child(theme.help_text(i18n::label("esc-to-cancel"))),
+            )
+            .child(
+                action(
+                    "delete-entry",
+                    "delete",
+                    FocusTarget::Delete,
+                    Self::request_delete,
+                )
+                .ml_auto(),
             )
     }
 
