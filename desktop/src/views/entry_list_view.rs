@@ -200,6 +200,8 @@ impl PassApp {
             .bg(rgb(self.state.theme.colors.background))
             .child(
                 section()
+                    .border_b_1()
+                    .border_color(rgb(self.state.theme.colors.border))
                     .child(
                         div()
                             .flex()

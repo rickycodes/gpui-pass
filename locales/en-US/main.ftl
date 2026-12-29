@@ -75,7 +75,6 @@ duplicate-entry-complete = Entry duplicated without re-encryption.
 duplicate-entry-reencrypted = Entry duplicated and re-encrypted for the destination recipients.
 duplicate-entry-incomplete = Could not confirm the copy. Check the destination before retrying.
 move-entry-title = Move entry
-move-entry-policy-aware = POLICY AWARE
 move-entry-from = FROM
 move-entry-to = TO
 move-entry-choose-path = Choose a destination path…

@@ -31,13 +31,7 @@ impl PassApp {
         let mut panel = theme
             .form_panel(720.)
             .h(px(620.))
-            .child(
-                theme.panel_header(title.clone()).child(
-                    self.state
-                        .theme
-                        .status_badge(i18n::label("move-entry-policy-aware")),
-                ),
-            )
+            .child(theme.panel_title(title.clone()))
             .child(
                 div()
                     .flex()
