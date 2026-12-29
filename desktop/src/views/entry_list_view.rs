@@ -1,65 +1,84 @@
 use super::*;
 
 impl PassApp {
+    fn sidebar_row_frame(
+        &self,
+        id: impl Into<gpui::ElementId>,
+        depth: usize,
+        highlight: Option<u32>,
+    ) -> gpui::Stateful<Div> {
+        let colors = &self.state.theme.colors;
+        div()
+            .id(id)
+            .aria_level(depth + 1)
+            .w_full()
+            .h(px(56.))
+            .pr(px(space::XL))
+            .pl(px(space::XL + depth as f32 * space::LG))
+            .flex()
+            .overflow_hidden()
+            .border_b_1()
+            .border_color(rgb(colors.border))
+            .cursor_pointer()
+            .map(|row| match highlight {
+                Some(color) => row.bg(gpui::Hsla::from(rgb(color)).opacity(0.65)),
+                None => row.hover(|style| style.bg(rgb(colors.hover))),
+            })
+    }
+
     fn entry_row(&self, index: usize, depth: usize, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
         let entry = &self.state.entries[index];
         let active = self.state.session.selected() == Some(entry);
         let matches = entry.match_ranges(&self.state.search_terms);
-        div()
-            .id(("entry", index))
-            .aria_level(depth + 1)
-            .aria_selected(active)
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap(px(space::XS))
-            .pr(px(space::XL))
-            .pl(px(space::XL + depth as f32 * space::LG))
-            .py(px(space::LG))
-            .h(px(76.))
-            .overflow_hidden()
-            .border_b_1()
-            .border_color(rgb(self.state.theme.colors.border))
-            .border_l_2()
-            .border_color(rgb(if active {
-                self.state.theme.colors.accent
-            } else {
-                self.state.theme.colors.border
-            }))
-            .bg(rgb(if active {
-                self.state.theme.colors.accent_surface
-            } else {
-                self.state.theme.colors.background
-            }))
-            .cursor_pointer()
-            .hover(|style| style.bg(rgb(self.state.theme.colors.hover)))
-            .on_click(cx.listener(move |app, _, window, cx| {
-                app.state.keyboard[FocusTarget::Sidebar].focus(window, cx);
-                app.choose(index, cx);
-            }))
-            .child(
+        let colors = &self.state.theme.colors;
+        self.sidebar_row_frame(
+            ("entry", index),
+            depth,
+            active.then_some(colors.accent_surface),
+        )
+        .aria_selected(active)
+        .flex_col()
+        .justify_center()
+        .gap(px(space::XS))
+        .when(active, |row| {
+            row.child(
                 div()
-                    .w_full()
-                    .truncate()
-                    .typography(&self.state.theme, Type::EMPHASIS)
-                    .child(self.search_label(
-                        entry.title(),
-                        entry.name().len() - entry.title().len(),
-                        &matches,
-                    )),
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .bottom_0()
+                    .w(px(space::XXS))
+                    .bg(rgb(colors.accent)),
             )
-            .child(
-                div()
-                    .w_full()
-                    .truncate()
-                    .typography(&self.state.theme, Type::CAPTION)
-                    .text_color(rgb(self.state.theme.colors.muted))
-                    .child(if entry.folder().is_empty() {
-                        gpui::StyledText::new(i18n::label("root-folder"))
-                    } else {
-                        self.search_label(entry.folder(), 0, &matches)
-                    }),
-            )
+        })
+        .on_click(cx.listener(move |app, _, window, cx| {
+            app.state.keyboard[FocusTarget::Sidebar].focus(window, cx);
+            app.choose(index, cx);
+        }))
+        .child(
+            div()
+                .w_full()
+                .truncate()
+                .typography(&self.state.theme, Type::EMPHASIS)
+                .child(self.search_label(
+                    entry.title(),
+                    entry.name().len() - entry.title().len(),
+                    &matches,
+                )),
+        )
+        .when(
+            !self.state.search_terms.is_empty() && !entry.folder().is_empty(),
+            |row| {
+                row.child(
+                    div()
+                        .w_full()
+                        .truncate()
+                        .typography(&self.state.theme, Type::CAPTION)
+                        .text_color(rgb(colors.muted))
+                        .child(self.search_label(entry.folder(), 0, &matches)),
+                )
+            },
+        )
     }
 
     fn folder_row(
@@ -75,51 +94,39 @@ impl PassApp {
         let folder_path = SharedString::from(path);
         let label = path.rsplit('/').next().unwrap_or(path);
         let matches = first_entry.match_ranges(&self.state.search_terms);
-        div()
-            .id(folder_path.clone())
-            .aria_label(folder_path.clone())
-            .aria_level(depth + 1)
-            .aria_expanded(expanded)
-            .w_full()
-            .h(px(76.))
-            .pr(px(space::XL))
-            .pl(px(space::XL + depth as f32 * space::LG))
-            .flex()
-            .items_center()
-            .gap(px(space::SM))
-            .border_b_1()
-            .border_color(rgb(self.state.theme.colors.border))
-            .bg(rgb(if focused {
-                self.state.theme.colors.nav_highlight
-            } else {
-                self.state.theme.colors.background
-            }))
-            .cursor_pointer()
-            .hover(|style| style.bg(rgb(self.state.theme.colors.hover)))
-            .on_click(cx.listener(move |app, _, window, cx| {
-                app.state.keyboard[FocusTarget::Sidebar].focus(window, cx);
-                app.toggle_folder(&folder_path, cx);
-            }))
-            .child(
-                div()
-                    .w(px(16.))
-                    .text_color(rgb(self.state.theme.colors.muted))
-                    .child(if expanded { "⌄" } else { "›" }),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .typography(&self.state.theme, Type::EMPHASIS)
-                    .child(self.search_label(label, path.len() - label.len(), &matches)),
-            )
-            .child(
-                div()
-                    .typography(&self.state.theme, Type::COUNTER)
-                    .text_color(rgb(self.state.theme.colors.muted))
-                    .child(format!("{count:02}")),
-            )
+        self.sidebar_row_frame(
+            folder_path.clone(),
+            depth,
+            focused.then_some(self.state.theme.colors.nav_highlight),
+        )
+        .aria_label(folder_path.clone())
+        .aria_expanded(expanded)
+        .items_center()
+        .gap(px(space::SM))
+        .on_click(cx.listener(move |app, _, window, cx| {
+            app.state.keyboard[FocusTarget::Sidebar].focus(window, cx);
+            app.toggle_folder(&folder_path, cx);
+        }))
+        .child(
+            div()
+                .w(px(16.))
+                .text_color(rgb(self.state.theme.colors.muted))
+                .child(if expanded { "⌄" } else { "›" }),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .typography(&self.state.theme, Type::EMPHASIS)
+                .child(self.search_label(label, path.len() - label.len(), &matches)),
+        )
+        .child(
+            div()
+                .typography(&self.state.theme, Type::COUNTER)
+                .text_color(rgb(self.state.theme.colors.muted))
+                .child(format!("{count:02}")),
+        )
     }
 
     fn sidebar_row(
