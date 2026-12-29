@@ -160,12 +160,12 @@ edit-conflict-discarded = Your edits were discarded. Reveal the entry to load it
 smartcard-status = Smartcard status
 device-connected = Connected
 # Display only. Key bindings are defined in app_actions.rs.
-shortcut-keys-search = Ctrl F
+shortcut-keys-search = Ctrl+F
 shortcut-keys-browse = Up and down arrows
 shortcut-keys-reveal = Enter
-shortcut-keys-copy = Ctrl Shift C
-shortcut-keys-refresh = Ctrl R
-shortcut-keys-new-entry = Ctrl N
+shortcut-keys-copy = Ctrl+Shift+C
+shortcut-keys-refresh = Ctrl+R
+shortcut-keys-new-entry = Ctrl+N
 shortcut-keys-escape = Esc
 shortcut-search = Search
 shortcut-browse = Browse

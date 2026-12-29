@@ -112,10 +112,10 @@ impl PassApp {
             let available =
                 window.viewport_size().width - px(2. * self.state.theme.spacing.footer_horizontal);
             footer_bar(&self.state.theme)
-                .gap(px(space::LG))
-                .when(available < px(900.), |bar| {
+                .gap(px(space::XL))
+                .when(available < px(980.), |bar| {
                     bar.typography(&self.state.theme, Type::SECONDARY)
-                        .gap(px(space::SM))
+                        .gap(px(space::LG))
                 })
                 .overflow_hidden()
                 .when(show_search, |footer| {

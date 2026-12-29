@@ -4,19 +4,16 @@ impl PassApp {
     pub(super) fn titlebar(
         &self,
         id: &'static str,
-        center: Option<gpui::AnyElement>,
+        navigation: Option<gpui::AnyElement>,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        let right = match center {
-            Some(center) => div()
-                .flex()
-                .items_center()
-                .gap(px(space::SM))
-                .child(center)
-                .child(self.window_controls(cx))
-                .into_any_element(),
-            None => self.window_controls(cx),
-        };
+        let right = div()
+            .flex()
+            .items_center()
+            .gap(px(space::SM))
+            .children(navigation)
+            .child(self.window_control_button("minimize-window", false, cx))
+            .child(self.window_control_button("close-window", true, cx));
         div()
             .id(id)
             .w_full()
@@ -57,6 +54,9 @@ impl PassApp {
     }
 
     pub(super) fn navigation_links(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let theme = &self.state.theme;
+        let create = !self.state.demo && self.state.store.is_some();
+        let connected = self.state.card_status.connection == CardConnection::Connected;
         div()
             .flex()
             .items_center()
@@ -69,70 +69,48 @@ impl PassApp {
                         .child(i18n::label("demo")),
                 )
             })
-            .when(!self.state.demo && self.state.store.is_some(), |header| {
-                header.child(
-                    self.state
-                        .theme
+            .when(create, |links| {
+                links.child(
+                    theme
                         .nav_link("open-create-entry", i18n::label("new-entry"), false)
+                        .flex_row_reverse()
+                        .gap(px(space::XS))
+                        .child(icon(icons::PLUS, theme.colors.nav_foreground))
                         .track_focus(&self.state.keyboard[FocusTarget::Create])
-                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(
                             cx.listener(|app, _, window, cx| app.open_create_entry(window, cx)),
                         ),
                 )
             })
-            .when(
-                self.state.card_status.connection == CardConnection::Connected,
-                |header| {
-                    header.child(
-                        self.state
-                            .theme
-                            .nav_link(
-                                "open-yubikey-status",
-                                i18n::label("card-status"),
-                                self.state.navigation.page() == Page::CardDetails,
-                            )
-                            .track_focus(&self.state.keyboard[FocusTarget::Card])
-                            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
-                                cx.stop_propagation();
-                            })
-                            .on_click(
-                                cx.listener(|app, _, window, cx| app.show_card_status(window, cx)),
-                            ),
-                    )
-                },
-            )
+            .when(connected, |links| {
+                links.child(
+                    theme
+                        .nav_link(
+                            "open-yubikey-status",
+                            i18n::label("card-status"),
+                            self.state.navigation.page() == Page::CardDetails,
+                        )
+                        .track_focus(&self.state.keyboard[FocusTarget::Card])
+                        .on_click(
+                            cx.listener(|app, _, window, cx| app.show_card_status(window, cx)),
+                        ),
+                )
+            })
             .child(
-                self.state
-                    .theme
+                theme
                     .nav_link("refresh", i18n::label("refresh"), false)
                     .flex_row_reverse()
-                    .gap(px(space::SM))
-                    .child(icon(icons::REFRESH, self.state.theme.colors.nav_foreground))
-                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
-                        cx.stop_propagation();
-                    })
+                    .gap(px(space::XS))
+                    .child(icon(icons::REFRESH, theme.colors.nav_foreground))
                     .on_click(cx.listener(|app, _, _, cx| app.refresh(cx))),
             )
             .when(self.can_lock(), |links| {
                 links.child(
-                    self.state
-                        .theme
+                    theme
                         .nav_link("lock", i18n::label("lock"), false)
-                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(cx.listener(|app, _, _, cx| app.lock(cx))),
                 )
             })
-            .into_any_element()
-    }
-
-    fn window_controls(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        div()
-            .flex()
-            .items_center()
-            .gap(px(space::SM))
-            .child(self.window_control_button("minimize-window", false, cx))
-            .child(self.window_control_button("close-window", true, cx))
             .into_any_element()
     }
 
@@ -163,10 +141,7 @@ impl PassApp {
             .justify_center()
             .cursor_pointer()
             .hover(move |style| style.border_color(rgb(border)).bg(rgb(hover)))
-            .on_mouse_down(
-                gpui::MouseButton::Left,
-                cx.listener(|_, _, _, cx| cx.stop_propagation()),
-            )
+            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 icon(
                     if close { icons::CLOSE } else { icons::MINIMIZE },

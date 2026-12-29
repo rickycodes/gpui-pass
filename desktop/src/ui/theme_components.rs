@@ -78,7 +78,8 @@ impl Theme {
         text: impl Into<SharedString>,
         active: bool,
     ) -> Stateful<Div> {
-        let colors = self.colors.clone();
+        let colors = &self.colors;
+        let hover = colors.nav_hover;
         self.labeled_button(id, text)
             .h(px(30.))
             .px(px(space::SM))
@@ -97,7 +98,8 @@ impl Theme {
                 colors.nav_background
             }))
             .cursor_pointer()
-            .hover(move |style| style.bg(rgb(colors.nav_hover)))
+            .hover(move |style| style.bg(rgb(hover)))
+            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
     }
 
     pub fn shortcut(&self, keys: impl IntoElement, label: impl Into<SharedString>) -> Div {
@@ -105,7 +107,7 @@ impl Theme {
             .flex()
             .flex_shrink_0()
             .items_center()
-            .gap(px(space::SM))
+            .gap(px(space::XS))
             .text_color(rgb(self.colors.muted))
             .child(
                 div()
