@@ -24,8 +24,7 @@ impl PassApp {
             .child(self.brand_mark(32., self.state.theme.colors.nav_foreground))
             .child(
                 div()
-                    .text_size(self.state.theme.font_size(22.))
-                    .font_weight(FontWeight::MEDIUM)
+                    .typography(&self.state.theme, Type::BRAND)
                     .text_color(rgb(self.state.theme.colors.nav_foreground))
                     .child("pass"),
             )

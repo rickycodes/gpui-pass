@@ -52,7 +52,7 @@ impl PassApp {
                 |body| {
                     body.child(
                         div()
-                            .text_size(self.state.theme.font_size(11.))
+                            .typography(&self.state.theme, Type::SECONDARY)
                             .text_color(rgb(self.state.theme.colors.muted))
                             .child(i18n::label("long-content-truncated")),
                     )
@@ -84,8 +84,7 @@ impl PassApp {
             .when(!entry.folder().is_empty(), |header| {
                 header.child(
                     div()
-                        .font_family(theme.mono_font.clone())
-                        .text_size(self.state.theme.font_size(11.))
+                        .typography(theme, Type::METADATA)
                         .text_color(rgb(theme.colors.muted))
                         .overflow_hidden()
                         .text_ellipsis()
@@ -116,8 +115,7 @@ impl PassApp {
                 args.set("seconds", format!("{:02}", self.state.seconds));
                 row.child(
                     div()
-                        .font_family(theme.mono_font.clone())
-                        .text_size(theme.font_size(10.))
+                        .typography(theme, Type::COUNTER)
                         .text_color(rgb(theme.colors.accent))
                         .child(i18n::text_with_args("entry-hides-in", &args)),
                 )
@@ -185,15 +183,11 @@ impl PassApp {
                     }),
                     false,
                 )
-                .font_family(self.state.theme.title_font.clone())
-                .font_weight(FontWeight::BOLD)
-                .text_size(self.state.theme.font_size(34.)),
+                .typography(&self.state.theme, Type::PAGE),
             )
             .child(
                 div()
                     .max_w(px(380.))
-                    .text_size(self.state.theme.font_size(14.))
-                    .line_height(px(24.))
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(if has_query {
                         i18n::label("no-search-results-help")

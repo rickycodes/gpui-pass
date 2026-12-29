@@ -24,16 +24,6 @@ pub struct Theme {
     pub font_size_offset: f32,
 }
 
-impl Theme {
-    pub fn font_size(&self, base: f32) -> gpui::Pixels {
-        gpui::px(base + self.font_size_offset)
-    }
-
-    pub fn button_min_width(&self, label_em: f32) -> gpui::Pixels {
-        self.font_size(13.) * label_em + gpui::px(2. * self.spacing.control_horizontal + 2.)
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct Colors {
     pub background: u32,

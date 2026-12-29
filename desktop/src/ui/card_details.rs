@@ -17,12 +17,11 @@ fn info_row(theme: &Theme, key: &'static str, detail: &str) -> gpui::Stateful<Di
         .border_b_1()
         .border_color(rgb(theme.colors.border))
         .py(px(space::MD))
-        .line_height(px(22.))
         .child(
             div()
                 .w(px(140.))
                 .flex_shrink_0()
-                .font_weight(FontWeight::MEDIUM)
+                .typography(theme, Type::EMPHASIS)
                 .child(label),
         )
         .child(

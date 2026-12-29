@@ -28,8 +28,7 @@ impl PassApp {
                 div()
                     .flex()
                     .justify_between()
-                    .font_family(self.state.theme.mono_font.clone())
-                    .text_size(self.state.theme.font_size(9.))
+                    .typography(&self.state.theme, Type::COUNTER)
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(memorable_word_count(MIN_MEMORABLE_WORDS))
                     .child(memorable_word_count(MAX_MEMORABLE_WORDS)),
@@ -43,8 +42,7 @@ impl PassApp {
             .child(
                 div()
                     .min_w(px(126.))
-                    .font_family(self.state.theme.mono_font.clone())
-                    .text_size(self.state.theme.font_size(11.))
+                    .typography(&self.state.theme, Type::METADATA)
                     .text_color(rgb(self.state.theme.colors.accent))
                     .child(strength_summary),
             )

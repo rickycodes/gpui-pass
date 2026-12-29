@@ -64,8 +64,7 @@ impl PassApp {
             .when(self.state.demo, |header| {
                 header.child(
                     div()
-                        .text_size(self.state.theme.font_size(10.))
-                        .font_family(self.state.theme.mono_font.clone())
+                        .typography(&self.state.theme, Type::CAPTION)
                         .text_color(rgb(self.state.theme.colors.nav_muted))
                         .child(i18n::label("demo")),
                 )

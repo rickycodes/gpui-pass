@@ -166,7 +166,9 @@ control_vertical = 10.0
 control_horizontal = 22.0
 ```
 
-`font_size_offset` adds 0–3 logical pixels to text throughout the app. Use `0` for the previous sizes. Standard buttons use `control_vertical` (0–30) above and below the label and `control_horizontal` (0–48) on each side. The defaults give a 40px button: an 18px line, 10px above and below, and two 1px borders. Older themes can still set `control_height`; `control_vertical` takes precedence.
+`font_size_offset` adds 0–3 logical pixels to the base text sizes without changing line heights. The default offset of `1` gives 15px body text, 14px button labels and 19px passwords.
+
+Standard buttons use `control_vertical` (0–30) above and below the label and `control_horizontal` (0–48) on each side. The defaults give a 40px button: an 18px line, 10px above and below, and two 1px borders. Older themes can still set `control_height`; `control_vertical` takes precedence.
 
 All three defaults are bundled. If a family is unavailable, only that setting falls back to its bundled default. Run `fc-list : family` to find installed names or `gpui-pass --font-licenses` to read the bundled licenses.
 

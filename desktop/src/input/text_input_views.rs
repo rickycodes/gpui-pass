@@ -1,4 +1,4 @@
-use crate::{PassApp, i18n, space, text_input_state::SingleLineLayout};
+use crate::{PassApp, Type, Typography, i18n, space, text_input_state::SingleLineLayout};
 use gpui::{
     Bounds, Context, ElementInputHandler, HighlightStyle, StyledText, Window, canvas, div, fill,
     point, prelude::*, px, rgb, size,
@@ -228,12 +228,11 @@ impl PassApp {
                     .flex()
                     .items_center()
                     .whitespace_nowrap()
-                    .font_family(theme.mono_font.clone())
-                    .text_size(theme.font_size(13.))
+                    .typography(theme, Type::INPUT)
                     .when(empty, |view| view.text_color(rgb(theme.colors.muted)))
                     .flex_1()
                     .min_w_0()
-                    .h(px(20.))
+                    .h(px(Type::INPUT.line_height))
                     .overflow_hidden()
                     .child(text)
                     .child(

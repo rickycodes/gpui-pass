@@ -172,7 +172,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
-use theme::{Theme, space};
+use theme::{Theme, Type, Typography, space};
 use window_control_glyph::window_control_glyph;
 use zeroize::{Zeroize, Zeroizing};
 

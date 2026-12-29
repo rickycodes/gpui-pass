@@ -30,11 +30,10 @@ impl PassApp {
                     unavailable || matches!(lock.state, LockState::Failed(_)),
                 )
                 .w_full()
-                .min_h(px(44.))
+                .min_h(px(2. * Type::BODY.line_height))
                 .flex()
                 .flex_col()
                 .justify_center()
-                .line_height(px(22.))
                 .text_center()
                 .text_color(rgb(color)),
             )

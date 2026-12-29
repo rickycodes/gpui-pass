@@ -158,7 +158,7 @@ impl Theme {
         // Older themes specify the whole height, including the line and borders.
         if let Some(height) = overrides.spacing.control_height {
             let height = checked_metric(height, "spacing.control_height", 24., 80.)?;
-            theme.spacing.control_vertical = (height - Theme::BUTTON_LINE_HEIGHT - 2.) / 2.;
+            theme.spacing.control_vertical = (height - Type::BUTTON.line_height - 2.) / 2.;
         }
         apply_metric!(spacing.control_vertical, 0.0, 30.0);
         apply_metric!(spacing.control_horizontal, 0.0, 48.0);
@@ -302,7 +302,7 @@ mod tests {
         let theme = parse("[spacing]\ncontrol_height = 48\ncontrol_vertical = 8\ncontrol_horizontal = 24\n[typography]\nfont_size_offset = 2").unwrap();
         assert_eq!(theme.spacing.control_vertical, 8.);
         assert_eq!(theme.spacing.control_horizontal, 24.);
-        assert_eq!(theme.font_size(13.), px(15.));
+        assert_eq!(theme.font_size(Type::BUTTON), px(15.));
         assert!(parse("[spacing]\ncontrol_vertical = -1").is_err());
         assert!(parse("[typography]\nfont_size_offset = nan").is_err());
     }

@@ -3,25 +3,21 @@ use super::*;
 impl Theme {
     pub fn page_title(&self, text: impl Into<SharedString>) -> Div {
         div()
-            .font_family(self.title_font.clone())
-            .text_size(self.font_size(36.))
-            .line_height(px(40.))
-            .font_weight(FontWeight::BOLD)
+            .typography(self, Type::PAGE)
             .text_color(rgb(self.colors.ink))
             .child(text.into())
     }
 
     pub fn panel_title(&self, text: impl Into<SharedString>) -> Div {
-        self.page_title(text)
-            .text_size(self.font_size(28.))
-            .line_height(px(32.))
+        div()
+            .typography(self, Type::PANEL)
+            .text_color(rgb(self.colors.ink))
+            .child(text.into())
     }
 
     pub fn section_title(&self, text: impl Into<SharedString>) -> Div {
         div()
-            .text_size(self.font_size(16.))
-            .line_height(px(24.))
-            .font_weight(FontWeight::SEMIBOLD)
+            .typography(self, Type::SECTION)
             .text_color(rgb(self.colors.ink))
             .child(text.into())
     }
@@ -36,8 +32,7 @@ impl Theme {
             .px(px(space::SM))
             .rounded(px(self.radii.control))
             .bg(rgb(self.colors.accent_surface))
-            .text_size(self.font_size(11.))
-            .font_weight(FontWeight::MEDIUM)
+            .typography(self, Type::LABEL)
             .text_color(rgb(self.colors.accent))
             .child(
                 div()
@@ -90,8 +85,7 @@ impl Theme {
             .flex()
             .items_center()
             .rounded(px(self.radii.control))
-            .text_size(self.font_size(12.))
-            .font_weight(FontWeight::MEDIUM)
+            .typography(self, Type::BUTTON)
             .text_color(rgb(if active {
                 colors.nav_selected
             } else {
@@ -122,8 +116,7 @@ impl Theme {
                     .rounded(px(self.radii.control.min(4.)))
                     .border_1()
                     .border_color(rgb(self.colors.border))
-                    .font_family(self.mono_font.clone())
-                    .text_size(self.font_size(13.))
+                    .typography(self, Type::METADATA)
                     .child(keys),
             )
             .child(label.into())
@@ -131,16 +124,14 @@ impl Theme {
 
     pub fn label(&self, text: impl Into<SharedString>) -> Div {
         div()
-            .text_size(self.font_size(11.))
-            .font_weight(FontWeight::SEMIBOLD)
+            .typography(self, Type::LABEL)
             .text_color(rgb(self.colors.muted))
             .child(text.into())
     }
 
     pub fn help_text(&self, text: impl Into<SharedString>) -> Div {
         div()
-            .text_size(self.font_size(12.))
-            .line_height(px(18.))
+            .typography(self, Type::SECONDARY)
             .text_color(rgb(self.colors.muted))
             .child(text.into())
     }
@@ -155,13 +146,13 @@ impl Theme {
         });
         div()
             .id(id)
-            .font_family(self.mono_font.clone())
+            .typography(self, Type::PASSWORD)
             .font_features(FEATURES.clone())
-            .text_size(self.font_size(18.))
-            .line_height(px(26.))
     }
 
-    pub(super) const BUTTON_LINE_HEIGHT: f32 = 18.;
+    pub fn button_min_width(&self, label_em: f32) -> gpui::Pixels {
+        self.font_size(Type::BUTTON) * label_em + px(2. * self.spacing.control_horizontal + 2.)
+    }
 
     fn button_frame(&self, button: Stateful<Div>) -> Stateful<Div> {
         button
@@ -169,12 +160,11 @@ impl Theme {
             .items_center()
             .justify_center()
             .whitespace_nowrap()
-            .line_height(px(Self::BUTTON_LINE_HEIGHT))
+            .typography(self, Type::BUTTON)
             .py(px(self.spacing.control_vertical))
             .px(px(self.spacing.control_horizontal))
             .rounded(px(self.radii.control))
             .border_1()
-            .font_weight(FontWeight::MEDIUM)
     }
 
     fn button_base(&self, id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
@@ -194,7 +184,6 @@ impl Theme {
         .border_color(rgb(self.colors.border))
         .bg(rgb(self.colors.surface))
         .text_color(rgb(self.colors.muted))
-        .text_size(self.font_size(13.))
     }
 
     pub fn button(
@@ -221,7 +210,6 @@ impl Theme {
                 colors.surface
             }))
             .text_color(rgb(if primary { colors.surface } else { colors.ink }))
-            .text_size(self.font_size(13.))
             .hover(move |style| style.bg(rgb(hover)))
     }
 
@@ -232,7 +220,6 @@ impl Theme {
             .border_color(rgb(colors.danger_border))
             .bg(rgb(colors.danger_surface))
             .text_color(rgb(colors.danger))
-            .text_size(self.font_size(12.))
             .hover(move |style| style.bg(rgb(hover)))
     }
 
@@ -247,7 +234,6 @@ impl Theme {
             .border_color(rgb(colors.danger))
             .bg(rgb(colors.danger))
             .text_color(rgb(colors.surface))
-            .text_size(self.font_size(12.))
             .hover(move |style| style.bg(rgb(hover)))
     }
 

@@ -134,8 +134,7 @@ impl PassApp {
                                 .child(label)
                                 .child(
                                     div()
-                                        .font_family(self.state.theme.mono_font.clone())
-                                        .text_size(self.state.theme.font_size(10.))
+                                        .typography(&self.state.theme, Type::METADATA)
                                         .text_color(rgb(muted_color))
                                         .child(fingerprint),
                                 ),
@@ -176,8 +175,6 @@ impl PassApp {
             )
             .child(
                 div()
-                    .text_size(self.state.theme.font_size(14.))
-                    .line_height(px(22.))
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(i18n::label("onboarding-store-description")),
             )
@@ -212,13 +209,12 @@ impl PassApp {
                 .border_1()
                 .border_color(rgb(self.state.theme.colors.border))
                 .bg(rgb(self.state.theme.colors.background))
-                .font_family(self.state.theme.mono_font.clone())
-                .text_size(self.state.theme.font_size(12.))
+                .typography(&self.state.theme, Type::METADATA)
                 .text_color(rgb(self.state.theme.colors.ink)),
             )
             .child(
                 div()
-                    .text_size(self.state.theme.font_size(12.))
+                    .typography(&self.state.theme, Type::SECONDARY)
                     .text_color(rgb(self.state.theme.colors.muted))
                     .child(i18n::label("store-location-help")),
             )

@@ -146,9 +146,7 @@ impl PassApp {
                 .track_focus(&self.state.keyboard[FocusTarget::Delete])
                 .on_click(cx.listener(|app, _, window, cx| app.request_delete(window, cx)))
         } else {
-            theme
-                .disabled_button("delete-entry", i18n::label("delete"))
-                .text_size(theme.font_size(12.))
+            theme.disabled_button("delete-entry", i18n::label("delete"))
         };
         div()
             .flex()
@@ -217,8 +215,7 @@ impl PassApp {
             .gap(px(space::MD))
             .child(
                 status_text("edit-conflict-title", title, true)
-                    .text_size(theme.font_size(15.))
-                    .font_weight(FontWeight::MEDIUM)
+                    .typography(theme, Type::EMPHASIS)
                     .text_color(rgb(theme.colors.ink)),
             )
             .child(theme.help_text(help))

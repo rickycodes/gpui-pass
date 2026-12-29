@@ -40,7 +40,6 @@ impl PassApp {
             .flex_col()
             .gap(px(space::XL))
             .bg(rgb(theme.colors.surface))
-            .text_size(theme.font_size(14.))
             .child(self.card_header(cx))
             .children(self.device_summary())
             .children(self.card_details());

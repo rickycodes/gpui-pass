@@ -8,5 +8,8 @@ mod theme_components;
 mod theme_config;
 #[path = "theme_tokens.rs"]
 mod theme_tokens;
+#[path = "typography.rs"]
+mod typography;
 
 pub(crate) use theme_tokens::{Theme, space};
+pub(crate) use typography::{Type, Typography};
