@@ -188,14 +188,7 @@ impl PassApp {
     pub(super) fn sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
         let entries = i18n::label("your-entries");
         let open_store = i18n::label("open-another-store");
-        let section = || {
-            div()
-                .flex()
-                .flex_col()
-                .px(px(space::XL))
-                .py(px(space::SM))
-                .gap(px(space::XS))
-        };
+        let section = || div().flex().flex_col().p(px(space::XL)).gap(px(space::SM));
         div()
             .w(px(302.))
             .flex_shrink_0()

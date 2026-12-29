@@ -2,20 +2,22 @@ use super::*;
 
 // Reserve room for the widest state label as the theme's text size changes.
 const REVEAL_LABEL_EM: f32 = 4.;
+const QR_LABEL_EM: f32 = 4.5;
 const COPY_LABEL_EM: f32 = 5.25;
 
 impl PassApp {
     pub(super) fn entry_actions(&self, revealed: bool, cx: &mut Context<Self>) -> Div {
         let theme = &self.state.theme;
         let pending = self.state.session.is_pending();
-        let label = if pending {
+        let preparing_qr = matches!(self.state.qr, QrState::PreparingEntry);
+        let label = if pending && !preparing_qr {
             "cancel"
         } else if revealed {
             "hide-password"
         } else {
             "reveal-password"
         };
-        let reveal = if self.state.copy_pending.is_some() {
+        let reveal = if preparing_qr || self.state.copy_pending.is_some() {
             theme.disabled_button("reveal", i18n::label(label))
         } else {
             theme
@@ -42,7 +44,7 @@ impl PassApp {
         let row = if editing {
             self.edit_actions(row, cx)
         } else {
-            self.access_actions(row, pending, cx)
+            self.access_actions(row, preparing_qr, cx)
         };
         div()
             .flex()
@@ -73,8 +75,9 @@ impl PassApp {
         button.debug_selector(move || id.to_owned())
     }
 
-    fn access_actions(&self, row: Div, pending: bool, cx: &mut Context<Self>) -> Div {
+    fn access_actions(&self, row: Div, preparing_qr: bool, cx: &mut Context<Self>) -> Div {
         let theme = &self.state.theme;
+        let pending = self.state.session.is_pending();
         let copy_label = if self.state.copy_pending.is_some() {
             "copying-entry"
         } else {
@@ -88,26 +91,37 @@ impl PassApp {
                 .on_click(cx.listener(|app, _, _, cx| app.copy_selected(cx)))
         };
         let available = !pending && self.state.copy_pending.is_none();
-        row.child(self.entry_action(
+        let qr = self.entry_action(
             "show-entry-qr",
-            "show-qr-code",
+            if preparing_qr {
+                "cancel"
+            } else {
+                "show-qr-code"
+            },
             FocusTarget::EntryQr,
-            available,
-            Self::show_entry_qr,
+            available || preparing_qr,
+            |app, window, cx| {
+                if matches!(app.state.qr, QrState::PreparingEntry) {
+                    app.hide(cx);
+                } else {
+                    app.show_entry_qr(window, cx);
+                }
+            },
             cx,
-        ))
-        .child(self.entry_action(
-            "edit-entry",
-            "edit-entry",
-            FocusTarget::Edit,
-            available,
-            Self::begin_edit,
-            cx,
-        ))
-        .child(
-            copy.min_w(theme.button_min_width(COPY_LABEL_EM))
-                .debug_selector(|| "copy-password".to_owned()),
-        )
+        );
+        row.child(qr.min_w(theme.button_min_width(QR_LABEL_EM)))
+            .child(self.entry_action(
+                "edit-entry",
+                "edit-entry",
+                FocusTarget::Edit,
+                available,
+                Self::begin_edit,
+                cx,
+            ))
+            .child(
+                copy.min_w(theme.button_min_width(COPY_LABEL_EM))
+                    .debug_selector(|| "copy-password".to_owned()),
+            )
     }
 
     fn edit_actions(&self, row: Div, cx: &mut Context<Self>) -> Div {

@@ -43,6 +43,7 @@ impl PassApp {
     }
 
     pub(crate) fn show_card_status(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.clear_qr();
         if self.active_screen() == Screen::Entries {
             self.state.keyboard.remember(window, cx);
         }
@@ -136,6 +137,7 @@ impl PassApp {
             Screen::CardStatus => return self.leave_card_status(cx),
             Screen::Entries if self.state.entry_edit.editing => return self.cancel_edit(cx),
             Screen::Entries | Screen::Onboarding => {
+                self.clear_qr();
                 self.state.session.hide();
                 self.state.copy_pending = None;
                 self.state.reveal = None;

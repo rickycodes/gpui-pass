@@ -254,7 +254,6 @@ qr-code-for-entry = QR code for { $entry }
 qr-code-generated-password = Generated password
 qr-code-warning = Anyone who can see this code can read the secret.
 qr-code-too-large = This value is too large to fit in a QR code. No code was displayed.
-qr-code-preparing = Preparing QR code…
 qr-code-countdown = QR code closes in { $seconds ->
     [one] { $seconds } second
    *[other] { $seconds } seconds

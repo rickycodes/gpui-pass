@@ -7,15 +7,9 @@ const QR_QUIET_ZONE: usize = 4;
 impl PassApp {
     pub(super) fn qr_code_view(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let (name, display) = match &self.state.qr {
-            QrState::Hidden => return div().into_any_element(),
-            QrState::PreparingEntry => (self.state.session.selected().map(Entry::name), None),
-            QrState::Entry(display, _) => (
-                self.state.session.selected().map(Entry::name),
-                Some(display),
-            ),
-            QrState::Composer(display) => {
-                (Some(self.state.custom_entry_name.trim()), Some(display))
-            }
+            QrState::Hidden | QrState::PreparingEntry => return div().into_any_element(),
+            QrState::Entry(display, _) => (self.state.session.selected().map(Entry::name), display),
+            QrState::Composer(display) => (Some(self.state.custom_entry_name.trim()), display),
         };
         let Some(name) = name else {
             return div().into_any_element();
@@ -27,10 +21,10 @@ impl PassApp {
         };
         let warning = i18n::label("qr-code-warning");
         let mut countdown = None;
-        let code_view = match display.map(|d| (&d.image, d.seconds)) {
-            Some((Ok(code), seconds)) => {
+        let code_view = match &display.image {
+            Ok(code) => {
                 let mut args = FluentArgs::new();
-                args.set("seconds", seconds as i64);
+                args.set("seconds", display.seconds as i64);
                 countdown = Some(
                     div()
                         .id("qr-code-countdown")
@@ -42,7 +36,7 @@ impl PassApp {
                 );
                 qr_code_canvas(code)
             }
-            Some((Err(QrCodeError::PayloadTooLarge), _)) => {
+            Err(QrCodeError::PayloadTooLarge) => {
                 status_text("qr-code-too-large", i18n::label("qr-code-too-large"), true)
                     .debug_selector(|| "qr-code-too-large".to_owned())
                     .size(px(QR_CODE_SIZE))
@@ -54,19 +48,6 @@ impl PassApp {
                     .text_color(rgb(self.state.theme.colors.danger))
                     .into_any_element()
             }
-            None => announcement("qr-code-preparing", i18n::label("qr-code-preparing"), false)
-                .debug_selector(|| "qr-code-preparing".to_owned())
-                .size(px(QR_CODE_SIZE))
-                .flex()
-                .flex_col()
-                .items_center()
-                .justify_center()
-                .gap(px(space::MD))
-                .typography(&self.state.theme, Type::SECONDARY)
-                .text_color(rgb(self.state.theme.colors.muted))
-                .child(loading_spinner(self.state.theme.colors.accent))
-                .child(i18n::label("qr-code-preparing"))
-                .into_any_element(),
         };
 
         centered_screen("qr-code-screen")

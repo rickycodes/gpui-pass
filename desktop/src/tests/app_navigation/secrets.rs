@@ -112,6 +112,7 @@ fn qr_decryption_never_enters_visible_reveal_state(cx: &mut gpui::TestAppContext
             let (sender, receiver) = mpsc::sync_channel::<VersionedSecretResult>(1);
             app.state.qr = QrState::PreparingEntry;
             app.state.reveal = Some((request, receiver));
+            assert_eq!(app.active_screen(), Screen::Entries);
             app.set_window_active(false);
 
             assert!(app.state.session.is_pending());
@@ -120,6 +121,7 @@ fn qr_decryption_never_enters_visible_reveal_state(cx: &mut gpui::TestAppContext
             app.tick(cx);
             assert!(matches!(app.state.qr, QrState::PreparingEntry));
             assert!(app.state.reveal.is_some());
+            assert_eq!(app.active_screen(), Screen::Entries);
 
             app.set_window_active(true);
             app.tick(cx);
@@ -132,10 +134,58 @@ fn qr_decryption_never_enters_visible_reveal_state(cx: &mut gpui::TestAppContext
             );
             assert!(app.state.reveal.is_none());
             assert!(matches!(&app.state.qr, QrState::Entry(display, _) if display.image.is_ok()));
+            assert_eq!(app.active_screen(), Screen::QrCode);
             app.set_window_active(false);
             assert!(!app.state.qr.is_open());
         })
         .unwrap();
+}
+
+#[gpui::test]
+fn pending_qr_can_be_cancelled_in_place_or_with_escape(cx: &mut gpui::TestAppContext) {
+    cx.update(app_actions::bind_keys);
+    let window = open_demo_shortcut_view(cx, Screen::Entries, false);
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_accessibility_activation();
+    visual.run_until_parked();
+    let qr = visual.debug_bounds("show-entry-qr").unwrap();
+    let reveal = visual.debug_bounds("reveal").unwrap();
+    for escape in [false, true] {
+        let (sender, receiver) = mpsc::sync_channel(1);
+        window
+            .update(cx, |app, _, cx| {
+                let request = app.state.session.begin_reveal().unwrap();
+                app.state.reveal = Some((request, receiver));
+                app.state.qr = QrState::PreparingEntry;
+                cx.notify();
+            })
+            .unwrap();
+        visual.run_until_parked();
+        assert!(visual.debug_bounds("qr-code-panel").is_none());
+        assert_eq!(visual.debug_bounds("show-entry-qr"), Some(qr));
+        assert_eq!(visual.debug_bounds("reveal"), Some(reveal));
+        assert!(super::accessibility::button_clickable(
+            &mut visual,
+            "cancel"
+        ));
+        assert!(!super::accessibility::button_clickable(
+            &mut visual,
+            "reveal-password"
+        ));
+        if escape {
+            visual.simulate_keystrokes("escape");
+        } else {
+            visual.simulate_click(qr.center(), gpui::Modifiers::default());
+        }
+        visual.run_until_parked();
+        assert!(sender.send(Err(Error::DecryptionFailed)).is_err());
+        window
+            .update(cx, |app, _, _| {
+                assert!(matches!(app.state.qr, QrState::Hidden));
+                assert!(!app.state.session.is_pending());
+            })
+            .unwrap();
+    }
 }
 
 #[gpui::test]

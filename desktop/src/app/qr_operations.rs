@@ -27,7 +27,7 @@ impl QrDisplay {
 
 impl QrState {
     pub(super) fn is_open(&self) -> bool {
-        !matches!(self, Self::Hidden)
+        matches!(self, Self::Entry(..) | Self::Composer(_))
     }
 
     pub(super) fn entry_revision(&self) -> Option<EntryRevision> {
