@@ -27,8 +27,10 @@ fn minimum_window_keeps_save_visible_across_composer_modes(cx: &mut gpui::TestAp
                 save.bottom() <= px(640. - Theme::default().spacing.chrome_height),
                 "Save clipped: {save:?}"
             );
-            if let Some(bounds) = previous.replace(save) {
-                assert_eq!(save, bounds);
+            let segments = ["mode-pass-default", "mode-new", "mode-memorable"]
+                .map(|id| visual.debug_bounds(id).unwrap());
+            if let Some(bounds) = previous.replace((segments, save)) {
+                assert_eq!((segments, save), bounds);
             }
         }
     }

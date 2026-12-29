@@ -52,6 +52,7 @@ unlock-unavailable = No usable root recipient policy. Check the store configurat
 entry-name = ENTRY NAME
 new-entry = New entry
 pass-default = Pass default
+manual-entry = Manual
 memorable-phrase = Memorable phrase
 custom-entry-title = New entry
 custom-entry-contents = ENTRY CONTENTS
@@ -138,8 +139,9 @@ clipboard-restores-in = Clipboard restores in { $seconds ->
 }
 editor-limit = Editor limit: 16 KiB and 512 lines. Your text was not changed.
 overwrite-entry-title = Replace existing entry?
-pass-default-help = Length: { $length } · Character pool: { $pool } ({ $classes })
-    On save, the app generates, encrypts and copies the password to the clipboard.
+pass-default-help = Length: { $length } · Character pool: { $pool }
+    Available: { $classes }.
+    Save to generate, encrypt and copy a password to the clipboard.
 pass-uppercase = uppercase letters
 pass-lowercase = lowercase letters
 pass-digits = digits

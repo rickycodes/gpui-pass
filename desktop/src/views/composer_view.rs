@@ -27,13 +27,8 @@ impl PassApp {
             )
             .child(self.state.theme.label(i18n::label("entry-name")))
             .child(self.custom_entry_name_field(window, cx))
-            .child(if self.state.composer_mode == ComposerMode::PassDefault {
-                div().h(px(Type::LABEL.line_height))
-            } else {
-                theme.label(i18n::label("custom-entry-contents"))
-            })
-            .child(self.composer_content_area(window, cx))
             .child(self.composer_mode_buttons(cx))
+            .child(self.composer_content_area(window, cx))
             .child(div().min_h(px(CREATE_OPTIONS_HEIGHT)).when(
                 self.state.composer_mode == ComposerMode::Memorable,
                 |options| options.child(self.composer_memorable_options(cx)),

@@ -10,13 +10,17 @@ impl PassApp {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
+        let theme = &self.state.theme;
+        let content = div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(px(space::SM))
+            .h(px(Type::LABEL.line_height
+                + space::SM
+                + CREATE_CONTENT_HEIGHT));
         if self.state.composer_mode == ComposerMode::PassDefault {
-            div()
-                .w_full()
-                .h(px(CREATE_CONTENT_HEIGHT))
-                .flex()
-                .items_start()
-                .justify_center()
+            content
                 .child(
                     status_text(
                         "pass-default-hint",
@@ -24,22 +28,26 @@ impl PassApp {
                         false,
                     )
                     .w_full()
-                    .rounded(px(self.state.theme.radii.field))
+                    .rounded(px(theme.radii.field))
                     .border_1()
-                    .border_color(rgb(self.state.theme.colors.accent))
-                    .bg(rgb(self.state.theme.colors.accent_surface))
-                    .p(px(self.state.theme.spacing.field_padding))
-                    .typography(&self.state.theme, Type::SECONDARY)
-                    .text_color(rgb(self.state.theme.colors.ink)),
+                    .border_color(theme.colors.divider())
+                    .bg(rgb(theme.colors.background))
+                    .p(px(theme.spacing.field_padding))
+                    .typography(theme, Type::BODY)
+                    .text_color(rgb(theme.colors.ink)),
                 )
                 .into_any_element()
         } else {
-            div()
-                .w_full()
-                .id("create-entry-content")
-                .h(px(CREATE_CONTENT_HEIGHT))
-                .overflow_y_scroll()
-                .child(self.composer_content_field(window, cx))
+            content
+                .child(theme.label(i18n::label("custom-entry-contents")))
+                .child(
+                    div()
+                        .id("create-entry-content")
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .child(self.composer_content_field(window, cx)),
+                )
                 .into_any_element()
         }
     }
@@ -51,29 +59,56 @@ impl PassApp {
                 "mode-pass-default",
                 "pass-default",
             ),
-            (ComposerMode::New, "mode-new", "new-entry"),
+            (ComposerMode::New, "mode-new", "manual-entry"),
             (
                 ComposerMode::Memorable,
                 "mode-memorable",
                 "memorable-phrase",
             ),
         ];
+        let theme = &self.state.theme;
+        let colors = &theme.colors;
         let buttons = modes.into_iter().map(|(mode, id, label)| {
             let selected = self.state.composer_mode == mode;
-            self.state
-                .theme
-                .button(id, i18n::label(label), selected)
+            let label = i18n::label(label);
+            theme
+                .control(id)
                 .role(gpui::Role::RadioButton)
+                .aria_label(label.clone())
                 .aria_toggled(selected.into())
+                .debug_selector(move || id.to_owned())
+                .flex_1()
+                .flex()
+                .items_center()
+                .justify_center()
+                .py(px((theme.spacing.control_vertical - space::XXS).max(0.)))
+                .rounded(px(theme.radii.control))
+                .typography(theme, Type::BUTTON)
+                .text_color(rgb(colors.muted))
+                .cursor_pointer()
+                .when(selected, |segment| {
+                    segment
+                        .bg(rgb(colors.accent_surface))
+                        .text_color(rgb(colors.accent))
+                })
+                .when(!selected, |segment| {
+                    segment.hover(|style| style.bg(rgb(colors.hover)).text_color(rgb(colors.ink)))
+                })
+                .child(label)
                 .on_click(cx.listener(move |app, _, _, cx| app.select_composer_mode(mode, cx)))
         });
         div()
             .id("composer-mode")
             .role(gpui::Role::RadioGroup)
             .aria_label(i18n::label("composer-mode"))
+            .w_full()
             .flex()
-            .items_center()
-            .gap(px(space::SM))
+            .p(px(space::XXS))
+            .gap(px(space::XXS))
+            .rounded(px(theme.radii.control))
+            .border_1()
+            .border_color(theme.colors.divider())
+            .bg(rgb(colors.background))
             .children(buttons)
     }
 
