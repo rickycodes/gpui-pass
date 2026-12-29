@@ -194,7 +194,7 @@ fn footer_bar(theme: &Theme) -> Div {
         .flex()
         .items_center()
         .border_t_1()
-        .border_color(rgb(theme.colors.border))
+        .border_color(theme.colors.divider())
 }
 
 pub(super) fn notification_bar(

@@ -102,12 +102,12 @@ impl PassApp {
                     .border_1()
                     .border_color(rgb(self.state.theme.colors.border))
                     .bg(rgb(self.state.theme.colors.surface));
+                let divider = self.state.theme.colors.divider();
                 for (index, choice) in onboarding.recipient_choices.iter().enumerate() {
                     let label = SharedString::from(&choice.label);
                     let fingerprint = SharedString::from(&choice.fingerprint);
                     let hover_color = self.state.theme.colors.hover;
                     let surface_color = self.state.theme.colors.surface;
-                    let border_color = self.state.theme.colors.border;
                     let muted_color = self.state.theme.colors.muted;
                     let row = div()
                         .id(("onboarding-recipient-choice", index))
@@ -140,7 +140,7 @@ impl PassApp {
                                 ),
                         )
                         .when(index + 1 < choice_count, |row| {
-                            row.border_b_1().border_color(rgb(border_color))
+                            row.border_b_1().border_color(divider)
                         });
                     recipient_choices = recipient_choices.child(row);
                 }
@@ -199,8 +199,8 @@ impl PassApp {
                 .p(px(self.state.theme.spacing.field_padding))
                 .rounded(px(self.state.theme.radii.field))
                 .border_1()
-                .border_color(rgb(self.state.theme.colors.border))
-                .bg(rgb(self.state.theme.colors.background))
+                .border_color(theme.colors.divider())
+                .bg(rgb(theme.colors.background))
                 .typography(&self.state.theme, Type::METADATA)
                 .text_color(rgb(self.state.theme.colors.ink)),
             )

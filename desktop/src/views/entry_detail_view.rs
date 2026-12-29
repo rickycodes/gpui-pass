@@ -75,7 +75,7 @@ impl PassApp {
             .px(px(theme.spacing.content_horizontal))
             .py(px(theme.spacing.content_vertical))
             .border_b_1()
-            .border_color(rgb(theme.colors.border))
+            .border_color(theme.colors.divider())
             .flex()
             .flex_col()
             .gap(px(space::MD))

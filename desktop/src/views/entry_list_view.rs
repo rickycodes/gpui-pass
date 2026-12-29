@@ -18,7 +18,7 @@ impl PassApp {
             .flex()
             .overflow_hidden()
             .border_b_1()
-            .border_color(rgb(colors.border))
+            .border_color(colors.divider())
             .cursor_pointer()
             .map(|row| match highlight {
                 Some(color) => row.bg(gpui::Hsla::from(rgb(color)).opacity(0.65)),
@@ -203,12 +203,12 @@ impl PassApp {
             .flex()
             .flex_col()
             .border_r_1()
-            .border_color(rgb(self.state.theme.colors.border))
+            .border_color(self.state.theme.colors.divider())
             .bg(rgb(self.state.theme.colors.background))
             .child(
                 section()
                     .border_b_1()
-                    .border_color(rgb(self.state.theme.colors.border))
+                    .border_color(self.state.theme.colors.divider())
                     .child(
                         div()
                             .flex()
@@ -261,7 +261,7 @@ impl PassApp {
             .child(
                 section()
                     .border_t_1()
-                    .border_color(rgb(self.state.theme.colors.border))
+                    .border_color(self.state.theme.colors.divider())
                     .child(self.state.theme.label(if self.state.demo {
                         i18n::label("demo-store")
                     } else {

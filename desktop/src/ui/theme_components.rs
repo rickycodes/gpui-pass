@@ -115,7 +115,9 @@ impl Theme {
                     .h(px(self.spacing.chrome_height.min(26.)))
                     .rounded(px(self.radii.control.min(4.)))
                     .border_1()
-                    .border_color(rgb(self.colors.border))
+                    .border_color(self.colors.divider())
+                    .bg(rgb(self.colors.nav_background))
+                    .text_color(rgb(self.colors.nav_muted))
                     .typography(self, Type::METADATA)
                     .child(keys),
             )
@@ -268,7 +270,7 @@ impl Theme {
             .rounded(px(self.radii.panel))
             .p(px(self.spacing.panel_padding))
             .border_1()
-            .border_color(rgb(self.colors.border))
+            .border_color(self.colors.divider())
             .bg(rgb(self.colors.surface))
     }
 

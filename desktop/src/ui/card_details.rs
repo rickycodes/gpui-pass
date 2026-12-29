@@ -15,7 +15,7 @@ fn info_row(theme: &Theme, key: &'static str, detail: &str) -> gpui::Stateful<Di
         .items_start()
         .gap(px(space::LG))
         .border_b_1()
-        .border_color(rgb(theme.colors.border))
+        .border_color(theme.colors.divider())
         .py(px(space::MD))
         .child(
             div()
@@ -61,7 +61,7 @@ impl PassApp {
                         .size(px(190.))
                         .rounded(px(theme.radii.panel))
                         .border_1()
-                        .border_color(rgb(theme.colors.border))
+                        .border_color(theme.colors.divider())
                         .bg(rgb(0xf2f0eb))
                         .flex()
                         .items_center()

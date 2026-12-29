@@ -140,20 +140,10 @@ impl PassApp {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let colors = &self.state.theme.colors;
-        let (foreground, border, background, hover) = if close {
-            (
-                colors.danger,
-                colors.danger_border,
-                colors.danger_surface,
-                colors.danger_surface_hover,
-            )
+        let (border, hover) = if close {
+            (colors.danger_border, colors.danger_surface_hover)
         } else {
-            (
-                colors.nav_foreground,
-                colors.nav_border,
-                colors.nav_background,
-                colors.nav_hover,
-            )
+            (colors.nav_border, colors.nav_hover)
         };
         let button = self
             .state
@@ -164,19 +154,17 @@ impl PassApp {
             .size(px(30.))
             .rounded(px(self.state.theme.radii.control))
             .border_1()
-            .border_color(rgb(border))
-            .bg(rgb(background))
+            .border_color(gpui::transparent_black())
             .flex()
             .items_center()
             .justify_center()
-            .text_color(rgb(foreground))
             .cursor_pointer()
-            .hover(move |style| style.bg(rgb(hover)))
+            .hover(move |style| style.border_color(rgb(border)).bg(rgb(hover)))
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(|_, _, _, cx| cx.stop_propagation()),
             )
-            .child(window_control_glyph(close, foreground));
+            .child(window_control_glyph(close, colors.nav_foreground));
         if close {
             button
                 .on_click(cx.listener(|_, _, _, cx| cx.quit()))

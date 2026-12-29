@@ -51,6 +51,12 @@ pub struct Colors {
     pub selection: u32,
 }
 
+impl Colors {
+    pub(crate) fn divider(&self) -> gpui::Hsla {
+        gpui::Hsla::from(gpui::rgb(self.border)).opacity(0.55)
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Spacing {
     pub control_vertical: f32,
