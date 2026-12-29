@@ -245,7 +245,7 @@ impl PassApp {
                                 .role(gpui::Role::Status)
                                 .aria_label(message.clone())
                                 .p(px(space::XL))
-                                .typography(&self.state.theme, Type::SECONDARY)
+                                .typography(&self.state.theme, Type::BODY)
                                 .text_color(rgb(self.state.theme.colors.muted))
                                 .child(message),
                         )

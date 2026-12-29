@@ -207,7 +207,15 @@ impl PassApp {
                     .items_center()
                     .whitespace_nowrap()
                     .typography(theme, Type::INPUT)
-                    .when(empty, |view| view.text_color(rgb(theme.colors.muted)))
+                    .when(empty, |view| {
+                        if search {
+                            view.text_color(
+                                gpui::Hsla::from(rgb(theme.colors.placeholder)).opacity(0.7),
+                            )
+                        } else {
+                            view.text_color(rgb(theme.colors.muted))
+                        }
+                    })
                     .flex_1()
                     .min_w_0()
                     .h(px(Type::INPUT.line_height))
