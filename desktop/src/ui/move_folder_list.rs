@@ -19,6 +19,7 @@ impl PassApp {
             .overflow_hidden()
             .border_1()
             .border_color(rgb(self.state.theme.colors.border))
+            .bg(rgb(self.state.theme.colors.background))
             .rounded(px(self.state.theme.radii.panel))
             .child(
                 uniform_list(
@@ -55,29 +56,18 @@ impl PassApp {
         let input = self.state.custom_entry_name.trim();
         let selected =
             !input.is_empty() && input.rsplit_once('/').map_or("", |(folder, _)| folder) == path;
-        let depth = if path.is_empty() {
-            0
-        } else {
-            path.matches('/').count() + 1
-        };
         let full_path = SharedString::from(path);
         let label = if path.is_empty() {
             i18n::label("root-folder")
-        } else if let Some((_, name)) = path.rsplit_once('/') {
-            name.into()
         } else {
             full_path.clone()
         };
         let folder = full_path.clone();
-        let selector = full_path.clone();
+        let selector = full_path;
         div()
             .id(("move-folder", index))
             .role(gpui::Role::ListBoxOption)
-            .aria_label(if path.is_empty() {
-                label.clone()
-            } else {
-                full_path.clone()
-            })
+            .aria_label(label.clone())
             .aria_position_in_set(index)
             .aria_size_of_set(count)
             .aria_selected(selected)
@@ -91,18 +81,17 @@ impl PassApp {
             })
             .w_full()
             .h(px(42.))
-            .pr(px(space::LG))
-            .pl(px(space::LG + depth as f32 * space::LG))
+            .px(px(space::LG))
             .flex()
             .items_center()
             .gap(px(space::SM))
-            .bg(rgb(if selected {
-                self.state.theme.colors.accent_surface
-            } else {
-                self.state.theme.colors.background
-            }))
             .cursor_pointer()
-            .hover(|style| style.bg(rgb(self.state.theme.colors.hover)))
+            .when(selected, |row| {
+                row.bg(rgb(self.state.theme.colors.accent_surface))
+            })
+            .when(!selected, |row| {
+                row.hover(|style| style.bg(rgb(self.state.theme.colors.hover)))
+            })
             .on_click(cx.listener(move |app, _, window, cx| {
                 app.state.keyboard[FocusTarget::Folders].focus(window, cx);
                 app.select_move_folder(folder.to_string(), cx);
@@ -122,12 +111,6 @@ impl PassApp {
                     .truncate()
                     .typography(&self.state.theme, Type::BODY)
                     .child(label),
-            )
-            .child(
-                div()
-                    .typography(&self.state.theme, Type::CAPTION)
-                    .text_color(rgb(self.state.theme.colors.muted))
-                    .child(full_path),
             )
             .into_any_element()
     }

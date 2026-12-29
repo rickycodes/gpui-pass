@@ -31,7 +31,6 @@ icons! {
     EXPANDED: "chevron-down",
     CHECK: "check",
     BACK: "arrow-left",
-    FORWARD: "arrow-right",
     EXTERNAL: "arrow-up-right",
     UP: "arrow-up",
     DOWN: "arrow-down",

@@ -93,7 +93,7 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
     visual.simulate_accessibility_activation();
     let confirm = visual.debug_bounds("confirm-move-entry").unwrap();
     let cancel = visual.debug_bounds("cancel-move-entry").unwrap();
-    assert!(!button_clickable(&mut visual, "move-entry-confirm"));
+    assert!(!button_clickable(&mut visual, "move-entry-title"));
     visual.simulate_click(search, gpui::Modifiers::default());
     window
         .update(cx, |app, window, _| {
@@ -101,6 +101,7 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
         })
         .unwrap();
     let name_field = visual.debug_bounds("move-entry-path-field").unwrap();
+    let folders = visual.debug_bounds("move-folder-list").unwrap();
     visual.simulate_click(name_field.center(), gpui::Modifiers::default());
     // Replace the whole field at once (as with paste), without transient valid prefixes.
     for invalid in ["../outside", "personal/other", ""] {
@@ -113,8 +114,9 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
             .unwrap();
         visual.run_until_parked();
         assert_eq!(visual.debug_bounds("confirm-move-entry"), Some(confirm));
+        assert_eq!(visual.debug_bounds("move-folder-list"), Some(folders));
         assert!(
-            !button_clickable(&mut visual, "move-entry-confirm"),
+            !button_clickable(&mut visual, "move-entry-title"),
             "unexpected confirmation for {invalid:?}"
         );
     }
@@ -147,7 +149,7 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
         .unwrap();
     assert_eq!(visual.debug_bounds("cancel-move-entry"), Some(cancel));
     assert_eq!(visual.debug_bounds("confirm-move-entry"), Some(confirm));
-    assert!(button_clickable(&mut visual, "move-entry-confirm"));
+    assert!(button_clickable(&mut visual, "move-entry-title"));
     visual.simulate_click(destination.center(), gpui::Modifiers::default());
     visual.run_until_parked();
     window
