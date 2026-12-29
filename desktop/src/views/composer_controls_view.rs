@@ -1,6 +1,9 @@
 use super::*;
 use crate::composer_mode::CREATE_CONTENT_HEIGHT;
 
+// Reserve the longest label, “Generate & Save”, across modes and progress states.
+const SAVE_LABEL_EM: f32 = 9.5;
+
 impl PassApp {
     pub(super) fn composer_content_area(
         &self,
@@ -192,7 +195,7 @@ impl PassApp {
             self.state
                 .theme
                 .button("save-entry", save_label, true)
-                .min_w(theme.button_min_width(8.5))
+                .min_w(theme.button_min_width(SAVE_LABEL_EM))
                 .debug_selector(|| "save-entry".to_owned())
                 .track_focus(&self.state.keyboard[FocusTarget::Save])
                 .on_click(cx.listener(|app, _, window, cx| app.save_entry(window, cx))),

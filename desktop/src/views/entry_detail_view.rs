@@ -128,18 +128,23 @@ impl PassApp {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Div {
-        let password = self
-            .state
-            .theme
-            .panel()
-            .bg(rgb(self.state.theme.colors.background))
-            .w_full()
-            .min_w_0()
-            .min_h(px(96.));
-        if self.state.entry_edit.editing {
+        let theme = &self.state.theme;
+        // Keep actions in place for a password, a second line and a trailing newline.
+        let height = 3. * Type::PASSWORD.line_height + 2. * theme.spacing.panel_padding + 2.;
+        let editing = self.state.entry_edit.editing;
+        let password = if editing {
+            div().flex()
+        } else {
+            theme.panel().bg(rgb(theme.colors.background))
+        }
+        .w_full()
+        .min_w_0()
+        .min_h(px(height))
+        .flex_shrink_0();
+        if editing {
             password.child(self.composer_content_field(window, cx))
         } else if let Some(text) = preview {
-            password.flex_shrink_0().child(
+            password.child(
                 self.state
                     .theme
                     .secret_text("password-text")

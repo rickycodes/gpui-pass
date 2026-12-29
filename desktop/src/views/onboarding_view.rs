@@ -225,6 +225,7 @@ impl PassApp {
                         self.state
                             .theme
                             .button("onboarding-initialize", initialize_label, true)
+                            .debug_selector(|| "onboarding-initialize".to_owned())
                             .on_click(cx.listener(|app, _, _, cx| app.initialize_onboarding(cx))),
                     ),
             );
@@ -238,13 +239,10 @@ impl PassApp {
             .bg(rgb(self.state.theme.colors.background))
             .child(self.titlebar("onboarding-titlebar", None, cx))
             .child(
-                self.state
-                    .theme
-                    .form_scroll("onboarding-content-scroll")
-                    .role(gpui::Role::Form)
+                theme
+                    .scrollable_form(window, "onboarding-content-scroll", panel)
                     .aria_label(i18n::label("setup-store-title"))
-                    .aria_description(mode)
-                    .child(panel),
+                    .aria_description(mode),
             )
             .children(menu)
             .into_any_element()

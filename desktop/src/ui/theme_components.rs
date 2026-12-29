@@ -286,16 +286,39 @@ impl Theme {
             .cursor_text()
     }
 
-    pub fn form_scroll(&self, id: &'static str) -> Stateful<Div> {
+    pub fn scrollable_form(
+        &self,
+        window: &gpui::Window,
+        id: &'static str,
+        panel: Div,
+    ) -> Stateful<Div> {
+        let spacing = &self.spacing;
+        let available = window.viewport_size().height - px(2. * spacing.chrome_height);
+        const FORM_HEIGHT: f32 = 560.;
+        let compact = available < px(FORM_HEIGHT + 2. * spacing.composer_vertical);
+        let inset = if compact {
+            spacing.composer_vertical.min(space::LG)
+        } else {
+            spacing.composer_vertical
+        };
+        let panel = if compact {
+            panel
+                .p(px(spacing.panel_padding.min(space::LG)))
+                .gap(px(spacing.section_gap.min(space::SM)))
+        } else {
+            panel.min_h(px(FORM_HEIGHT))
+        };
         div()
             .id(id)
+            .role(gpui::Role::Form)
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
             .flex()
             .items_start()
             .justify_center()
-            .px(px(self.spacing.composer_horizontal))
-            .py(px(self.spacing.composer_vertical))
+            .px(px(spacing.composer_horizontal))
+            .py(px(inset))
+            .child(panel.flex_shrink_0())
     }
 }

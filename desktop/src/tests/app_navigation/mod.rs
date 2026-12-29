@@ -2,6 +2,7 @@ use super::*;
 
 mod accessibility;
 mod confirmations;
+mod layout;
 mod secrets;
 mod shortcuts;
 mod transfers;

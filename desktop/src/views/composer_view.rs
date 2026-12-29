@@ -1,5 +1,5 @@
 use super::*;
-use crate::composer_mode::{CREATE_OPTIONS_HEIGHT, CREATE_PANEL_MIN_HEIGHT};
+use crate::composer_mode::CREATE_OPTIONS_HEIGHT;
 
 impl PassApp {
     pub(super) fn composer_titlebar(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
@@ -14,8 +14,6 @@ impl PassApp {
         let theme = &self.state.theme;
         let panel = theme
             .form_panel(640.)
-            .min_h(px(CREATE_PANEL_MIN_HEIGHT))
-            .flex_shrink_0()
             .child(
                 theme.panel_header(i18n::label("custom-entry-title")).child(
                     self.state
@@ -57,12 +55,9 @@ impl PassApp {
             .bg(rgb(self.state.theme.colors.background))
             .child(self.composer_titlebar(cx))
             .child(
-                self.state
-                    .theme
-                    .form_scroll("composer-content-scroll")
-                    .role(gpui::Role::Form)
-                    .aria_label(i18n::label("custom-entry-title"))
-                    .child(panel),
+                theme
+                    .scrollable_form(window, "composer-content-scroll", panel)
+                    .aria_label(i18n::label("custom-entry-title")),
             )
             .into_any_element()
     }
