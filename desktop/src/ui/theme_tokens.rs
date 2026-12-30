@@ -11,6 +11,11 @@ pub(crate) mod space {
     pub const XXXL: f32 = 48.;
 }
 
+pub(crate) mod chrome {
+    pub const CONTROL: f32 = 30.;
+    pub const ICON: f32 = 20.;
+}
+
 /// App-owned design tokens. Keep GPUI styling decisions here so a user theme
 /// loader can replace these defaults without changing view construction.
 #[derive(Clone, Debug)]

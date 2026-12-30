@@ -8,23 +8,19 @@ impl PassApp {
         highlight: Option<u32>,
     ) -> gpui::Stateful<Div> {
         let colors = &self.state.theme.colors;
-        div()
-            .id(id)
+        self.state
+            .theme
+            .list_row(
+                id,
+                highlight.map(|color| gpui::Hsla::from(rgb(color)).opacity(0.65)),
+            )
             .aria_level(depth + 1)
-            .w_full()
             .h(px(56.))
             .pr(px(space::XL))
             .pl(px(space::XL + depth as f32 * space::LG))
-            .flex()
             .overflow_hidden()
             .border_b_1()
             .border_color(colors.divider())
-            .cursor_pointer()
-            .map(|row| match highlight {
-                Some(color) => row.bg(gpui::Hsla::from(rgb(color)).opacity(0.65)),
-                None => row.hover(|style| style.bg(rgb(colors.hover))),
-            })
-            .active(|style| style.bg(rgb(colors.accent_surface)))
     }
 
     fn entry_row(&self, index: usize, depth: usize, cx: &mut Context<Self>) -> gpui::Stateful<Div> {

@@ -134,7 +134,7 @@ impl PassApp {
             .control(id)
             .role(gpui::Role::Button)
             .aria_label(i18n::label(id))
-            .size(px(30.))
+            .size(px(theme::chrome::CONTROL))
             .rounded(px(self.state.theme.radii.control))
             .border_1()
             .border_color(gpui::transparent_black())
@@ -148,7 +148,7 @@ impl PassApp {
                     if close { icons::CLOSE } else { icons::MINIMIZE },
                     colors.nav_foreground,
                 )
-                .size(px(20.)),
+                .size(px(theme::chrome::ICON)),
             );
         if close {
             button

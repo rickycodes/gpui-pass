@@ -206,7 +206,11 @@ impl PassApp {
                     view.child(
                         self.state
                             .theme
-                            .button("empty-new-entry", i18n::label("new-entry"), true)
+                            .button(
+                                "empty-new-entry",
+                                i18n::label("new-entry"),
+                                ButtonStyle::Primary,
+                            )
                             .track_focus(&self.state.keyboard[FocusTarget::EmptyCreate])
                             .w(px(208.))
                             .on_click(

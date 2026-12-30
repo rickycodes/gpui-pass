@@ -64,8 +64,12 @@ impl PassApp {
         };
         let folder = full_path.clone();
         let selector = full_path;
-        div()
-            .id(("move-folder", index))
+        self.state
+            .theme
+            .list_row(
+                ("move-folder", index),
+                selected.then(|| rgb(self.state.theme.colors.accent_surface).into()),
+            )
             .role(gpui::Role::ListBoxOption)
             .aria_label(label.clone())
             .aria_position_in_set(index)
@@ -79,20 +83,10 @@ impl PassApp {
                     format!("move-folder-{}", selector.replace('/', "-"))
                 }
             })
-            .w_full()
             .h(px(42.))
             .px(px(space::LG))
-            .flex()
             .items_center()
             .gap(px(space::SM))
-            .cursor_pointer()
-            .when(selected, |row| {
-                row.bg(rgb(self.state.theme.colors.accent_surface))
-            })
-            .when(!selected, |row| {
-                row.hover(|style| style.bg(rgb(self.state.theme.colors.hover)))
-            })
-            .active(|style| style.bg(rgb(self.state.theme.colors.accent_surface)))
             .on_click(cx.listener(move |app, _, window, cx| {
                 app.state.keyboard[FocusTarget::Folders].focus(window, cx);
                 app.select_move_folder(folder.to_string(), cx);

@@ -69,7 +69,11 @@ impl Theme {
             })
     }
 
-    fn labeled_button(&self, id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
+    pub(super) fn labeled_button(
+        &self,
+        id: &'static str,
+        text: impl Into<SharedString>,
+    ) -> Stateful<Div> {
         let text = text.into();
         self.control(id)
             .role(gpui::Role::Button)
@@ -86,7 +90,7 @@ impl Theme {
         let colors = &self.colors;
         let hover = colors.nav_hover;
         self.labeled_button(id, text)
-            .h(px(30.))
+            .h(px(chrome::CONTROL))
             .px(px(space::SM))
             .flex()
             .items_center()
@@ -158,123 +162,33 @@ impl Theme {
             .font_features(FEATURES.clone())
     }
 
-    pub fn back_button(&self, id: &'static str) -> Stateful<Div> {
-        self.button(id, crate::i18n::label("back"), false)
-            .flex_row_reverse()
-            .gap(px(space::SM))
-            .child(crate::icon(crate::icons::BACK, self.colors.ink))
-    }
-
-    pub fn button_min_width(&self, label_em: f32) -> gpui::Pixels {
-        self.font_size(Type::BUTTON) * label_em + px(2. * self.spacing.control_horizontal + 2.)
-    }
-
-    fn button_frame(&self, button: Stateful<Div>) -> Stateful<Div> {
-        button
-            .flex()
-            .items_center()
-            .justify_center()
-            .whitespace_nowrap()
-            .typography(self, Type::BUTTON)
-            .py(px(self.spacing.control_vertical))
-            .px(px(self.spacing.control_horizontal))
-            .rounded(px(self.radii.control))
+    pub fn read_only_field(&self, field: Stateful<Div>, role: Type) -> Stateful<Div> {
+        field
+            .w_full()
+            .p(px(self.spacing.field_padding))
+            .rounded(px(self.radii.field))
             .border_1()
+            .border_color(self.colors.divider())
+            .bg(rgb(self.colors.background))
+            .typography(self, role)
+            .text_color(rgb(self.colors.ink))
     }
 
-    fn button_base(&self, id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
-        self.button_frame(self.labeled_button(id, text))
-    }
-
-    pub fn disabled_button(&self, id: &'static str, text: SharedString) -> Stateful<Div> {
-        self.button_frame(
-            div()
-                .id(id)
-                .role(gpui::Role::Button)
-                .aria_label(text.clone())
-                .a11y_synthetic_children(|tree| tree.parent_node().set_disabled())
-                .child(text),
-        )
-        .border_color(rgb(self.colors.border))
-        .bg(rgb(self.colors.surface))
-        .text_color(rgb(self.colors.muted))
-    }
-
-    pub fn button(
+    pub fn list_row(
         &self,
-        id: &'static str,
-        text: impl Into<SharedString>,
-        primary: bool,
+        id: impl Into<gpui::ElementId>,
+        highlight: Option<gpui::Hsla>,
     ) -> Stateful<Div> {
-        let colors = &self.colors;
-        let hover = if primary {
-            colors.accent_hover
-        } else {
-            colors.hover
-        };
-        self.button_base(id, text)
-            .border_color(rgb(if primary {
-                colors.accent
-            } else {
-                colors.border
-            }))
-            .bg(rgb(if primary {
-                colors.accent
-            } else {
-                colors.surface
-            }))
-            .text_color(rgb(if primary { colors.surface } else { colors.ink }))
-            .hover(move |style| style.bg(rgb(hover)))
-    }
-
-    pub fn quiet_button(
-        &self,
-        id: &'static str,
-        text: SharedString,
-        enabled: bool,
-        danger: bool,
-    ) -> Stateful<Div> {
-        let colors = &self.colors;
-        let button = if enabled {
-            let (text_color, hover, hover_text) = if danger {
-                (colors.danger, colors.danger_surface_hover, colors.danger)
-            } else {
-                (colors.muted, colors.hover, colors.ink)
-            };
-            self.button_base(id, text)
-                .text_color(rgb(text_color))
-                .hover(move |style| style.bg(rgb(hover)).text_color(rgb(hover_text)))
-        } else {
-            self.disabled_button(id, text)
-                .text_color(rgb(colors.placeholder))
-        };
-        button
-            .px(px(space::MD))
-            .border_color(gpui::transparent_black())
-    }
-
-    pub fn danger_button(&self, id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
-        let colors = &self.colors;
-        let hover = colors.danger_surface_hover;
-        self.button_base(id, text)
-            .border_color(rgb(colors.danger_border))
-            .bg(rgb(colors.danger_surface))
-            .text_color(rgb(colors.danger))
-            .hover(move |style| style.bg(rgb(hover)))
-    }
-
-    pub fn destructive_button(
-        &self,
-        id: &'static str,
-        text: impl Into<SharedString>,
-    ) -> Stateful<Div> {
-        let colors = &self.colors;
-        let hover = colors.danger_hover;
-        self.button_base(id, text)
-            .border_color(rgb(colors.danger))
-            .bg(rgb(colors.danger))
-            .text_color(rgb(colors.surface))
-            .hover(move |style| style.bg(rgb(hover)))
+        div()
+            .id(id)
+            .w_full()
+            .flex()
+            .cursor_pointer()
+            .map(|row| match highlight {
+                Some(color) => row.bg(color),
+                None => row.hover(|style| style.bg(rgb(self.colors.hover))),
+            })
+            .active(|style| style.bg(rgb(self.colors.accent_surface)))
     }
 
     pub fn panel(&self) -> Div {

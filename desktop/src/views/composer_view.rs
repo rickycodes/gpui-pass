@@ -13,7 +13,11 @@ impl PassApp {
     ) -> gpui::AnyElement {
         let theme = &self.state.theme;
         let back = if self.state.saving.is_some() {
-            theme.button("close-composer", i18n::label("cancel-operation"), false)
+            theme.button(
+                "close-composer",
+                i18n::label("cancel-operation"),
+                ButtonStyle::Secondary,
+            )
         } else {
             theme.back_button("close-composer")
         };

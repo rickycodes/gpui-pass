@@ -69,7 +69,11 @@ impl PassApp {
                     .child(
                         self.state
                             .theme
-                            .button("close-qr-code", i18n::label("cancel"), false)
+                            .button(
+                                "close-qr-code",
+                                i18n::label("cancel"),
+                                ButtonStyle::Secondary,
+                            )
                             .debug_selector(|| "close-qr-code".to_owned())
                             .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
                     ),

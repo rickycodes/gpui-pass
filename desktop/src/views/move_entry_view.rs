@@ -77,7 +77,7 @@ impl PassApp {
         let confirm = title.clone();
         let confirm = if matches!(destination, Some(Ok(_))) {
             theme
-                .button("confirm-move-entry", confirm, true)
+                .button("confirm-move-entry", confirm, ButtonStyle::Primary)
                 .on_click(cx.listener(|app, _, window, cx| app.confirm_move_entry(window, cx)))
         } else {
             theme.disabled_button("confirm-move-entry", confirm)
@@ -93,7 +93,11 @@ impl PassApp {
                 .debug_selector(|| "move-entry-actions".to_owned())
                 .child(
                     theme
-                        .button("cancel-move-entry", i18n::label(cancel), false)
+                        .button(
+                            "cancel-move-entry",
+                            i18n::label(cancel),
+                            ButtonStyle::Secondary,
+                        )
                         .debug_selector(|| "cancel-move-entry".to_owned())
                         .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
                 )

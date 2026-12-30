@@ -102,14 +102,18 @@ impl PassApp {
                 let label = if running { "verifying" } else { "verify" };
                 actions.child(
                     theme
-                        .button("verify-device", i18n::label(label), true)
+                        .button("verify-device", i18n::label(label), ButtonStyle::Primary)
                         .on_click(cx.listener(|app, _, _, cx| app.verify_device(cx))),
                 )
             })
             .when(running, |actions| {
                 actions.child(
                     theme
-                        .button("cancel-verification", i18n::label("cancel"), false)
+                        .button(
+                            "cancel-verification",
+                            i18n::label("cancel"),
+                            ButtonStyle::Secondary,
+                        )
                         .on_click(cx.listener(|app, _, _, cx| {
                             app.state.device_verification.cancel();
                             cx.notify();

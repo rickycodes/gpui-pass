@@ -41,7 +41,7 @@ impl PassApp {
                 let label = if lock.checking() { "cancel" } else { "unlock" };
                 view.child(
                     theme
-                        .button("unlock", i18n::label(label), true)
+                        .button("unlock", i18n::label(label), ButtonStyle::Primary)
                         .min_w(px(120.))
                         .flex_shrink_0()
                         .on_click(cx.listener(|app, _, _, cx| {

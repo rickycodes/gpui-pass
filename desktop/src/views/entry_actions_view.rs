@@ -21,7 +21,7 @@ impl PassApp {
             theme.disabled_button("reveal", i18n::label(label))
         } else {
             theme
-                .button("reveal", i18n::label(label), false)
+                .button("reveal", i18n::label(label), ButtonStyle::Secondary)
                 .on_click(cx.listener(|app, _, window, cx| {
                     if app.state.session.is_pending() {
                         app.hide(cx);
@@ -66,7 +66,11 @@ impl PassApp {
             theme.disabled_button("copy-password", i18n::label(copy_label))
         } else {
             theme
-                .button("copy-password", i18n::label(copy_label), false)
+                .button(
+                    "copy-password",
+                    i18n::label(copy_label),
+                    ButtonStyle::Secondary,
+                )
                 .on_click(cx.listener(|app, _, _, cx| app.copy_selected(cx)))
         };
         let qr_label = i18n::label(if preparing_qr {
@@ -76,7 +80,7 @@ impl PassApp {
         });
         let qr = if preparing_qr || (!pending && self.state.copy_pending.is_none()) {
             theme
-                .button("show-entry-qr", qr_label, false)
+                .button("show-entry-qr", qr_label, ButtonStyle::Secondary)
                 .track_focus(&self.state.keyboard[FocusTarget::EntryQr])
                 .on_click(cx.listener(|app, _, window, cx| {
                     if matches!(app.state.qr, QrState::PreparingEntry) {
@@ -113,13 +117,17 @@ impl PassApp {
             };
             row.child(
                 theme
-                    .button("save-entry-edit", i18n::label(label), true)
+                    .button("save-entry-edit", i18n::label(label), ButtonStyle::Primary)
                     .on_click(cx.listener(|app, _, _, cx| app.save_edit(cx))),
             )
         })
         .child(
             theme
-                .button("cancel-entry-edit", i18n::label("cancel"), false)
+                .button(
+                    "cancel-entry-edit",
+                    i18n::label("cancel"),
+                    ButtonStyle::Secondary,
+                )
                 .debug_selector(|| "cancel-entry-edit".to_owned())
                 .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
         )
@@ -129,19 +137,21 @@ impl PassApp {
         let theme = &self.state.theme;
         let enabled = self.can_modify_entry();
         let action = |id, label, focus, handler: fn(&mut Self, &mut Window, &mut Context<Self>)| {
-            theme
-                .quiet_button(
-                    id,
-                    i18n::label(label),
-                    enabled,
-                    matches!(focus, FocusTarget::Delete),
-                )
-                .debug_selector(move || id.to_owned())
-                .when(enabled, |button| {
-                    button
-                        .track_focus(&self.state.keyboard[focus])
-                        .on_click(cx.listener(move |app, _, window, cx| handler(app, window, cx)))
-                })
+            let label = i18n::label(label);
+            let button = if enabled {
+                let style = if matches!(focus, FocusTarget::Delete) {
+                    ButtonStyle::QuietDanger
+                } else {
+                    ButtonStyle::Quiet
+                };
+                theme
+                    .button(id, label, style)
+                    .track_focus(&self.state.keyboard[focus])
+                    .on_click(cx.listener(move |app, _, window, cx| handler(app, window, cx)))
+            } else {
+                theme.disabled_quiet_button(id, label)
+            };
+            button.debug_selector(move || id.to_owned())
         };
         div()
             .flex()
@@ -186,16 +196,17 @@ impl PassApp {
     pub(super) fn edit_conflict_panel(&self, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
         let theme = &self.state.theme;
         let overwrite = theme
-            .danger_button(
+            .button(
                 "overwrite-conflicted-edit",
                 i18n::label("edit-conflict-overwrite"),
+                ButtonStyle::Danger,
             )
             .on_click(cx.listener(|app, _, _, cx| app.overwrite_conflicted_edit(cx)));
         let discard = theme
             .button(
                 "discard-conflicted-edit",
                 i18n::label("edit-conflict-discard"),
-                false,
+                ButtonStyle::Secondary,
             )
             .on_click(cx.listener(|app, _, _, cx| app.discard_conflicted_edit(cx)));
         let title = i18n::label("edit-conflict-title");

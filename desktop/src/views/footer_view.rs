@@ -84,10 +84,19 @@ impl PassApp {
                 .child(
                     self.state
                         .theme
-                        .button("restore-clipboard-now", i18n::label("restore-now"), false)
+                        .button(
+                            "restore-clipboard-now",
+                            i18n::label("restore-now"),
+                            ButtonStyle::Secondary,
+                        )
                         .flex_shrink_0()
                         .py_0()
-                        .h(px(self.state.theme.spacing.chrome_height.min(30.)))
+                        .h(px(self
+                            .state
+                            .theme
+                            .spacing
+                            .chrome_height
+                            .min(theme::chrome::CONTROL)))
                         .on_click(cx.listener(|app, _, _, cx| app.restore_pass_clipboard(cx))),
                 )
         } else {

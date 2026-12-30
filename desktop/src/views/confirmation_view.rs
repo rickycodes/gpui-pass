@@ -10,7 +10,11 @@ impl PassApp {
                 "remove-password-entry",
                 "delete-entry-history-warning",
                 theme
-                    .destructive_button("confirm-delete", i18n::label("delete-entry"))
+                    .button(
+                        "confirm-delete",
+                        i18n::label("delete-entry"),
+                        ButtonStyle::Destructive,
+                    )
                     .on_click(cx.listener(|app, _, _, cx| app.confirm_delete(cx))),
             ),
             Some(PendingConfirmation::Overwrite(pending)) => (
@@ -19,7 +23,11 @@ impl PassApp {
                 "overwrite-entry-title",
                 "overwrite-entry-help",
                 theme
-                    .danger_button("confirm-overwrite", i18n::label("overwrite-entry-confirm"))
+                    .button(
+                        "confirm-overwrite",
+                        i18n::label("overwrite-entry-confirm"),
+                        ButtonStyle::Danger,
+                    )
                     .on_click(cx.listener(|app, _, _, cx| app.confirm_overwrite(cx))),
             ),
             None => return div().into_any_element(),
@@ -48,7 +56,11 @@ impl PassApp {
                             .action_row()
                             .child(
                                 theme
-                                    .button("cancel-confirmation", i18n::label("cancel"), false)
+                                    .button(
+                                        "cancel-confirmation",
+                                        i18n::label("cancel"),
+                                        ButtonStyle::Secondary,
+                                    )
                                     .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
                             )
                             .child(confirm),

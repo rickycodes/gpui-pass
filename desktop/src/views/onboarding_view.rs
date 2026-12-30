@@ -31,7 +31,11 @@ impl PassApp {
         let recipient_picker_button = self
             .state
             .theme
-            .button("onboarding-recipient-picker", recipient_picker_label, false)
+            .button(
+                "onboarding-recipient-picker",
+                recipient_picker_label,
+                ButtonStyle::Secondary,
+            )
             .aria_expanded(choices_open)
             .w(picker_width)
             .on_click(cx.listener(|app, _, _, cx| {
@@ -106,11 +110,12 @@ impl PassApp {
                 for (index, choice) in onboarding.recipient_choices.iter().enumerate() {
                     let label = SharedString::from(&choice.label);
                     let fingerprint = SharedString::from(&choice.fingerprint);
-                    let hover_color = self.state.theme.colors.hover;
-                    let surface_color = self.state.theme.colors.surface;
                     let muted_color = self.state.theme.colors.muted;
-                    let row = div()
-                        .id(("onboarding-recipient-choice", index))
+                    let row = self
+                        .state
+                        .theme
+                        .list_row(("onboarding-recipient-choice", index), None)
+                        .flex_col()
                         .role(gpui::Role::MenuItem)
                         .aria_label(label.clone())
                         .aria_description(fingerprint.clone())
@@ -118,12 +123,7 @@ impl PassApp {
                         .aria_size_of_set(choice_count)
                         .tab_index(0)
                         .focus_visible(|style| self.state.theme.list_focus(style))
-                        .w_full()
                         .p(px(space::SM))
-                        .bg(rgb(surface_color))
-                        .cursor_pointer()
-                        .hover(move |style| style.bg(rgb(hover_color)))
-                        .active(|style| style.bg(rgb(self.state.theme.colors.accent_surface)))
                         .on_click(cx.listener(move |app, _, _, cx| {
                             app.select_onboarding_recipient(index, cx)
                         }))
@@ -183,28 +183,21 @@ impl PassApp {
                             .button(
                                 "onboarding-choose-location",
                                 i18n::label("choose-store-location"),
-                                false,
+                                ButtonStyle::Secondary,
                             )
                             .on_click(cx.listener(|app, _, window, cx| {
                                 app.choose_store_location(window, cx)
                             })),
                     ),
             )
-            .child(
+            .child(theme.read_only_field(
                 status_text(
                     "store-location",
                     onboarding.path.display().to_string(),
                     false,
-                )
-                .w_full()
-                .p(px(self.state.theme.spacing.field_padding))
-                .rounded(px(self.state.theme.radii.field))
-                .border_1()
-                .border_color(theme.colors.divider())
-                .bg(rgb(theme.colors.background))
-                .typography(&self.state.theme, Type::METADATA)
-                .text_color(rgb(self.state.theme.colors.ink)),
-            )
+                ),
+                Type::METADATA,
+            ))
             .child(theme.help_text(i18n::label("store-location-help")))
             .child(self.state.theme.label(i18n::label("gpg-recipients")))
             .child(self.custom_entry_name_field(window, cx))
@@ -219,14 +212,18 @@ impl PassApp {
                             .button(
                                 "onboarding-open-store",
                                 i18n::label("open-existing-store"),
-                                false,
+                                ButtonStyle::Secondary,
                             )
                             .on_click(cx.listener(|app, _, window, cx| app.open_store(window, cx))),
                     )
                     .child(
                         self.state
                             .theme
-                            .button("onboarding-initialize", initialize_label, true)
+                            .button(
+                                "onboarding-initialize",
+                                initialize_label,
+                                ButtonStyle::Primary,
+                            )
                             .debug_selector(|| "onboarding-initialize".to_owned())
                             .on_click(cx.listener(|app, _, _, cx| app.initialize_onboarding(cx))),
                     ),

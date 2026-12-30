@@ -21,21 +21,14 @@ impl PassApp {
                 + CREATE_CONTENT_HEIGHT));
         if self.state.composer_mode == ComposerMode::PassDefault {
             content
-                .child(
+                .child(theme.read_only_field(
                     status_text(
                         "pass-default-hint",
                         composer_mode::PASS_DEFAULT_HINT.clone(),
                         false,
-                    )
-                    .w_full()
-                    .rounded(px(theme.radii.field))
-                    .border_1()
-                    .border_color(theme.colors.divider())
-                    .bg(rgb(theme.colors.background))
-                    .p(px(theme.spacing.field_padding))
-                    .typography(theme, Type::BODY)
-                    .text_color(rgb(theme.colors.ink)),
-                )
+                    ),
+                    Type::BODY,
+                ))
                 .into_any_element()
         } else {
             content
@@ -203,14 +196,18 @@ impl PassApp {
                 theme.disabled_button("show-generated-qr", label)
             } else {
                 theme
-                    .button("show-generated-qr", label, false)
+                    .button("show-generated-qr", label, ButtonStyle::Secondary)
                     .track_focus(&self.state.keyboard[FocusTarget::GeneratedQr])
                     .on_click(cx.listener(|app, _, window, cx| app.show_composer_qr(window, cx)))
             };
             footer = footer.child(qr).child(
                 self.state
                     .theme
-                    .button("generate-into-contents", i18n::label("generate"), false)
+                    .button(
+                        "generate-into-contents",
+                        i18n::label("generate"),
+                        ButtonStyle::Secondary,
+                    )
                     .on_click(cx.listener(|app, _, _, cx| app.generate_into_contents(cx))),
             );
         }
@@ -228,7 +225,7 @@ impl PassApp {
         footer.child(
             self.state
                 .theme
-                .button("save-entry", save_label, true)
+                .button("save-entry", save_label, ButtonStyle::Primary)
                 .min_w(theme.button_min_width(SAVE_LABEL_EM))
                 .debug_selector(|| "save-entry".to_owned())
                 .track_focus(&self.state.keyboard[FocusTarget::Save])

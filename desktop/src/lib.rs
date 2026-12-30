@@ -173,7 +173,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
-use theme::{Theme, Type, Typography, space};
+use theme::{ButtonStyle, Theme, Type, Typography, space};
 use zeroize::{Zeroize, Zeroizing};
 
 type OnboardingResult = Result<(), Error>;
