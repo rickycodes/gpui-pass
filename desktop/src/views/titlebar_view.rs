@@ -1,6 +1,22 @@
 use super::*;
 
 impl PassApp {
+    pub(super) fn form_window(
+        &self,
+        id: &'static str,
+        form: gpui::Stateful<Div>,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<Div> {
+        div()
+            .id(id)
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .child(self.titlebar("form-titlebar", None, cx))
+            .child(form)
+    }
+
     pub(super) fn titlebar(
         &self,
         id: &'static str,

@@ -157,14 +157,11 @@ impl PassApp {
                     ))
             });
         let theme = &self.state.theme;
+        let title = i18n::label("setup-store-title");
         let panel = theme
-            .form_panel(640.)
-            .child(
-                theme
-                    .panel_header(i18n::label("setup-store-title"))
-                    .when_some(dry_run.clone(), |header, label| {
-                        header.child(theme.status_badge(label))
-                    }),
+            .window_panel(
+                title.clone(),
+                dry_run.clone().map(|label| theme.status_badge(label)),
             )
             .child(
                 div()
@@ -229,20 +226,11 @@ impl PassApp {
                     ),
             );
 
-        div()
-            .id("onboarding-window")
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .flex_col()
-            .bg(rgb(self.state.theme.colors.background))
-            .child(self.titlebar("onboarding-titlebar", None, cx))
-            .child(
-                theme
-                    .scrollable_form(window, "onboarding-content-scroll", panel)
-                    .aria_label(i18n::label("setup-store-title"))
-                    .when_some(dry_run, |form, label| form.aria_description(label)),
-            )
+        let form = theme
+            .scrollable_form(window, "onboarding-content-scroll", panel)
+            .aria_label(title)
+            .when_some(dry_run, |form, label| form.aria_description(label));
+        self.form_window("onboarding-window", form, cx)
             .children(menu)
             .into_any_element()
     }

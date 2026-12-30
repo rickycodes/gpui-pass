@@ -2,10 +2,6 @@ use super::*;
 use crate::composer_mode::CREATE_OPTIONS_HEIGHT;
 
 impl PassApp {
-    pub(super) fn composer_titlebar(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        self.titlebar("composer-titlebar", None, cx)
-    }
-
     pub(super) fn composer_view(
         &self,
         window: &Window,
@@ -21,15 +17,13 @@ impl PassApp {
         } else {
             theme.back_button("close-composer")
         };
+        let back = back
+            .debug_selector(|| "close-composer".to_owned())
+            .on_click(cx.listener(|app, _, _, cx| app.hide(cx)));
+        let title = i18n::label("custom-entry-title");
         let panel = theme
-            .form_panel(640.)
-            .child(
-                theme.panel_header(i18n::label("custom-entry-title")).child(
-                    back.debug_selector(|| "close-composer".to_owned())
-                        .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
-                ),
-            )
-            .child(self.state.theme.label(i18n::label("entry-name")))
+            .window_panel(title.clone(), Some(back))
+            .child(theme.label(i18n::label("entry-name")))
             .child(self.custom_entry_name_field(window, cx))
             .child(self.composer_mode_buttons(cx))
             .child(self.composer_content_area(window, cx))
@@ -39,19 +33,10 @@ impl PassApp {
             ))
             .child(self.composer_footer(cx));
 
-        div()
-            .id("composer-window")
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .flex_col()
-            .bg(rgb(self.state.theme.colors.background))
-            .child(self.composer_titlebar(cx))
-            .child(
-                theme
-                    .scrollable_form(window, "composer-content-scroll", panel)
-                    .aria_label(i18n::label("custom-entry-title")),
-            )
+        let form = theme
+            .scrollable_form(window, "composer-content-scroll", panel)
+            .aria_label(title);
+        self.form_window("composer-window", form, cx)
             .into_any_element()
     }
 }

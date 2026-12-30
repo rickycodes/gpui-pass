@@ -209,6 +209,11 @@ impl Theme {
             .gap(px(self.spacing.section_gap))
     }
 
+    pub fn window_panel(&self, title: SharedString, accessory: Option<impl IntoElement>) -> Div {
+        self.form_panel(640.)
+            .child(self.panel_header(title).children(accessory))
+    }
+
     pub fn panel_header(&self, title: SharedString) -> Div {
         div()
             .flex()
