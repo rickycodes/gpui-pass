@@ -4,7 +4,7 @@ use crate::{FluentArgs, i18n};
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct ThemeOverrides {
-    colors: ColorOverrides,
+    colors: theme_tokens::ColorOverrides,
     spacing: SpacingOverrides,
     radii: RadiusOverrides,
     typography: TypographyOverrides,
@@ -17,34 +17,6 @@ struct TypographyOverrides {
     title_font: Option<String>,
     mono_font: Option<String>,
     font_size_offset: Option<f32>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-struct ColorOverrides {
-    background: Option<String>,
-    surface: Option<String>,
-    ink: Option<String>,
-    muted: Option<String>,
-    border: Option<String>,
-    accent: Option<String>,
-    accent_hover: Option<String>,
-    accent_surface: Option<String>,
-    danger: Option<String>,
-    danger_border: Option<String>,
-    danger_surface: Option<String>,
-    danger_surface_hover: Option<String>,
-    danger_hover: Option<String>,
-    hover: Option<String>,
-    placeholder: Option<String>,
-    nav_border: Option<String>,
-    nav_highlight: Option<String>,
-    nav_muted: Option<String>,
-    nav_selected: Option<String>,
-    nav_background: Option<String>,
-    nav_foreground: Option<String>,
-    nav_hover: Option<String>,
-    selection: Option<String>,
 }
 
 #[derive(Default, Deserialize)]
@@ -113,36 +85,7 @@ impl Theme {
         font_names: impl FnOnce() -> Vec<String>,
     ) -> Result<Self, String> {
         let mut theme = Self::default();
-        macro_rules! color {
-            ($field:ident) => {
-                if let Some(value) = overrides.colors.$field {
-                    theme.colors.$field = parse_color(stringify!($field), &value)?;
-                }
-            };
-        }
-        color!(background);
-        color!(surface);
-        color!(ink);
-        color!(muted);
-        color!(border);
-        color!(accent);
-        color!(accent_hover);
-        color!(accent_surface);
-        color!(danger);
-        color!(danger_border);
-        color!(danger_surface);
-        color!(danger_surface_hover);
-        color!(danger_hover);
-        color!(hover);
-        color!(placeholder);
-        color!(nav_border);
-        color!(nav_highlight);
-        color!(nav_muted);
-        color!(nav_selected);
-        color!(nav_background);
-        color!(nav_foreground);
-        color!(nav_hover);
-        color!(selection);
+        overrides.colors.apply(&mut theme.colors)?;
 
         macro_rules! apply_metric {
             ($group:ident.$field:ident, $min:literal, $max:literal) => {
@@ -213,7 +156,7 @@ impl Theme {
     }
 }
 
-fn parse_color(name: &str, value: &str) -> Result<u32, String> {
+pub(super) fn parse_color(name: &str, value: &str) -> Result<u32, String> {
     let digits = value.strip_prefix('#').unwrap_or(value);
     let expected_len = if name == "selection" { 8 } else { 6 };
     if digits.len() == expected_len
@@ -272,6 +215,23 @@ mod tests {
     fn parse(source: &str) -> Result<Theme, String> {
         let overrides = toml::from_str(source).map_err(|e| e.to_string())?;
         Theme::from_overrides(overrides, || vec!["Fira Sans".into(), "Fira Mono".into()])
+    }
+
+    #[test]
+    fn partial_palette_preserves_defaults_and_requires_alpha_only_for_selection() {
+        let theme = parse("[colors]\naccent = '00aBcD'\nselection = '#00123456'").unwrap();
+        assert_eq!(theme.colors.accent, 0x00abcd);
+        assert_eq!(theme.colors.selection, 0x00123456);
+        assert_eq!(theme.colors.background, Theme::default().colors.background);
+
+        for invalid in [
+            "selection = '123456'",
+            "ink = '#12345678'",
+            "ink = '+12345'",
+            "unknown = '123456'",
+        ] {
+            assert!(parse(&format!("[colors]\naccent = '#abcdef'\n{invalid}")).is_err());
+        }
     }
 
     #[test]

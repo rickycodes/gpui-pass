@@ -29,31 +29,61 @@ pub struct Theme {
     pub font_size_offset: f32,
 }
 
-#[derive(Clone, Debug)]
-pub struct Colors {
-    pub background: u32,
-    pub surface: u32,
-    pub ink: u32,
-    pub muted: u32,
-    pub border: u32,
-    pub accent: u32,
-    pub accent_hover: u32,
-    pub accent_surface: u32,
-    pub danger: u32,
-    pub danger_border: u32,
-    pub danger_surface: u32,
-    pub danger_surface_hover: u32,
-    pub danger_hover: u32,
-    pub hover: u32,
-    pub placeholder: u32,
-    pub nav_border: u32,
-    pub nav_highlight: u32,
-    pub nav_muted: u32,
-    pub nav_selected: u32,
-    pub nav_background: u32,
-    pub nav_foreground: u32,
-    pub nav_hover: u32,
-    pub selection: u32,
+// Keep the typed palette and the accepted TOML keys in sync.
+macro_rules! palette {
+    ($($name:ident: $default:literal),+ $(,)?) => {
+        #[derive(Clone, Debug)]
+        pub struct Colors {
+            $(pub $name: u32,)+
+        }
+
+        impl Default for Colors {
+            fn default() -> Self {
+                Self { $($name: $default,)+ }
+            }
+        }
+
+        #[derive(Default, serde::Deserialize)]
+        #[serde(default, deny_unknown_fields)]
+        pub(super) struct ColorOverrides {
+            $($name: Option<String>,)+
+        }
+
+        impl ColorOverrides {
+            pub(super) fn apply(self, colors: &mut Colors) -> Result<(), String> {
+                $(if let Some(value) = self.$name {
+                    colors.$name = super::theme_config::parse_color(stringify!($name), &value)?;
+                })+
+                Ok(())
+            }
+        }
+    };
+}
+
+palette! {
+    background: 0x1c1f21,
+    surface: 0x262a2c,
+    ink: 0xeff2f1,
+    muted: 0xadb6b5,
+    border: 0x495152,
+    accent: 0x88d6b4,
+    accent_hover: 0xa1e3c6,
+    accent_surface: 0x29483d,
+    danger: 0xff9696,
+    danger_border: 0x90494f,
+    danger_surface: 0x46292e,
+    danger_surface_hover: 0x573137,
+    danger_hover: 0xffadad,
+    hover: 0x353b3d,
+    placeholder: 0x909b9b,
+    nav_border: 0x495152,
+    nav_highlight: 0x3c4749,
+    nav_muted: 0xadb6b5,
+    nav_selected: 0x88d6b4,
+    nav_background: 0x141718,
+    nav_foreground: 0xeff2f1,
+    nav_hover: 0x303537,
+    selection: 0x88d6b459,
 }
 
 impl Colors {
@@ -90,31 +120,7 @@ impl Default for Theme {
         const DEFAULT_MONO: &str = "JetBrains Mono";
 
         Self {
-            colors: Colors {
-                background: 0x1c1f21,
-                surface: 0x262a2c,
-                ink: 0xeff2f1,
-                muted: 0xadb6b5,
-                border: 0x495152,
-                accent: 0x88d6b4,
-                accent_hover: 0xa1e3c6,
-                accent_surface: 0x29483d,
-                danger: 0xff9696,
-                danger_border: 0x90494f,
-                danger_surface: 0x46292e,
-                danger_surface_hover: 0x573137,
-                danger_hover: 0xffadad,
-                hover: 0x353b3d,
-                placeholder: 0x909b9b,
-                nav_border: 0x495152,
-                nav_highlight: 0x3c4749,
-                nav_muted: 0xadb6b5,
-                nav_selected: 0x88d6b4,
-                nav_background: 0x141718,
-                nav_foreground: 0xeff2f1,
-                nav_hover: 0x303537,
-                selection: 0x88d6b459,
-            },
+            colors: Default::default(),
             spacing: Spacing {
                 control_vertical: 10.,
                 control_horizontal: 22.,
