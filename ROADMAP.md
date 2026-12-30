@@ -11,8 +11,13 @@ The latest published release is [v1.3.0](https://github.com/rickycodes/gpui-pass
   with the other file actions and uses red text to distinguish it.
 - Long entries scroll inside the password preview so Reveal and Hide stay
   in the same place. The larger mask dots line up with the first line of text.
+- A thin accent line draws down the left edge of the selected sidebar entry.
+  The keyboard and mouse use the same folder controls. Repeated left or right
+  presses no longer rebuild the list when the folder is already closed or open.
 - The sidebar uses a shorter search prompt. An empty store offers **New entry**;
   a search with no matches suggests trying another search.
+- The **DEMO** badge stays at the right of the footer, including while the
+  clipboard countdown or a notification is showing.
 - The composer groups its three modes in a segmented control and keeps the
   save button in place when switching modes. Move and Duplicate share a
   simpler destination picker.
@@ -49,17 +54,30 @@ The latest published release is [v1.3.0](https://github.com/rickycodes/gpui-pass
   completed save still appears in the store, but a cancellation request
   prevents automatic copying of the generated password.
 
+### Maintenance and verification
+
+- Theme colors, defaults and accepted configuration keys now come from one
+  palette. Existing theme files use the same names and color formats.
+- The composer and setup screen share a window layout. The recipient menu
+  stays outside the scrolling form so it can open above or below its button.
+- Shared dimensions now cover form heights, badges and default corner radii.
+  Before-and-after screenshots matched for the entry list, Move dialog,
+  recipient picker and all three word counts in the phrase generator.
+- Navigation tests cover nested folder selection and repeated arrow keys.
+  QR lifecycle tests now run in their own module.
+- The local X11 visual check covered 20 states at 940×640 and 1120×780 with
+  default and maximum font sizes.
+
 ## Next maintenance priorities
 
 - Make it clear when a password preview has more content below the fold.
   Keep the actions stationary and avoid an indicator when the entry fits.
-- Automate the visual regression pass in CI with fictional entries and
-  disposable stores. The local X11 pass covered 20 states at 940×640 and
-  1120×780 with default and maximum font sizes. Check clipping and action
-  placement during reveal, cancellation and recovery.
-- Review oversized modules, repeated view code and hardcoded styles that
-  could use existing theme tokens. Treat 300 lines as a review guideline,
-  not a hard limit.
+- Automate the visual checks in CI with fictional entries and disposable
+  stores. Check for clipping and shifting controls during reveal,
+  cancellation and recovery.
+- Review repeated cancellation and subprocess I/O handling in the GnuPG
+  backend. Preserve bounded reads, prompt cancellation and child cleanup
+  on every exit path.
 - [Verify YubiKey use alongside Git signing](#gnupg-smart-card-reliability-and-coexistence)
   on real hardware.
 

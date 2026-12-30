@@ -98,11 +98,11 @@ To lock automatically after five minutes without input, launch with `GPUI_PASS_L
 
 **New entry**
 
-![Compose view showing new entry UI](docs/screenshots/compose.png)
+![New entry with Pass default selected, showing password length and character pool](docs/screenshots/compose.png)
 
-**YubiKey status**
+**Card status** (simulated YubiKey details)
 
-![Card status view showing a connected YubiKey](docs/screenshots/card-status.png)
+![Smartcard status showing a YubiKey 5 NFC, firmware and USB details](docs/screenshots/card-status.png)
 
 </details>
 
