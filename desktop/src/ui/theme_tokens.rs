@@ -14,7 +14,11 @@ pub(crate) mod space {
 pub(crate) mod chrome {
     pub const CONTROL: f32 = 30.;
     pub const ICON: f32 = 20.;
+    pub const BADGE_HEIGHT: f32 = 26.;
 }
+
+pub(crate) const FORM_HEIGHT: f32 = 560.;
+pub(crate) const DEFAULT_RADIUS: f32 = 4.;
 
 /// App-owned design tokens. Keep GPUI styling decisions here so a user theme
 /// loader can replace these defaults without changing view construction.
@@ -135,9 +139,9 @@ impl Default for Theme {
                 section_gap: space::LG,
             },
             radii: Radii {
-                control: 4.,
-                panel: 4.,
-                field: 4.,
+                control: DEFAULT_RADIUS,
+                panel: DEFAULT_RADIUS,
+                field: DEFAULT_RADIUS,
             },
             ui_font: DEFAULT_SANS.into(),
             title_font: DEFAULT_SANS.into(),

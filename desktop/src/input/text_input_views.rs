@@ -225,13 +225,14 @@ impl PassApp {
                             move |bounds, (), window, cx| {
                                 let line = SingleLineLayout::from_rendered(&layout);
                                 if let Some(color) = caret {
+                                    let height = px(16.);
                                     let x = line
                                         .as_ref()
                                         .map_or(bounds.left(), |line| line.x_for_byte(start));
                                     window.paint_quad(fill(
                                         Bounds::new(
-                                            point(x, bounds.center().y - px(8.)),
-                                            size(px(1.), px(16.)),
+                                            point(x, bounds.center().y - height / 2.),
+                                            size(px(1.), height),
                                         ),
                                         color,
                                     ));

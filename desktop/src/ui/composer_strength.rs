@@ -1,6 +1,9 @@
 use super::*;
 
 const SLIDER_WIDTH: f32 = 360.;
+const SLIDER_HEIGHT: f32 = 26.;
+const TRACK_HEIGHT: f32 = 3.;
+const THUMB_SIZE: f32 = 15.;
 
 fn memorable_word_count(count: usize) -> String {
     let mut args = FluentArgs::new();
@@ -57,6 +60,14 @@ impl PassApp {
         let slider_left = ((words - MIN_MEMORABLE_WORDS) as f32
             / (MAX_MEMORABLE_WORDS - MIN_MEMORABLE_WORDS) as f32)
             * SLIDER_WIDTH;
+        let centered = |size: f32| px(((SLIDER_HEIGHT - size) / 2.).floor());
+        let track = || {
+            div()
+                .absolute()
+                .left_0()
+                .top(centered(TRACK_HEIGHT))
+                .h(px(TRACK_HEIGHT))
+        };
         let entity = cx.entity();
         let mut slider_track = self
             .state
@@ -73,7 +84,7 @@ impl PassApp {
             .track_focus(&self.state.keyboard[FocusTarget::Strength])
             .relative()
             .w(px(SLIDER_WIDTH))
-            .h(px(26.))
+            .h(px(SLIDER_HEIGHT))
             .group("strength-track")
             .on_mouse_down(
                 gpui::MouseButton::Left,
@@ -86,30 +97,18 @@ impl PassApp {
                     app.set_composer_strength_from_x(event.position.x, cx);
                 }
             }))
+            .child(track().right_0().bg(rgb(self.state.theme.colors.border)))
             .child(
-                div()
-                    .absolute()
-                    .left_0()
-                    .right_0()
-                    .top(px(11.))
-                    .h(px(3.))
-                    .bg(rgb(self.state.theme.colors.border)),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .left_0()
-                    .top(px(11.))
+                track()
                     .w(px(slider_left))
-                    .h(px(3.))
                     .bg(rgb(self.state.theme.colors.accent)),
             )
             .child(
                 div()
                     .absolute()
-                    .left(px(slider_left - 7.))
-                    .top(px(5.))
-                    .size(px(15.))
+                    .left(px(slider_left - (THUMB_SIZE / 2.).floor()))
+                    .top(centered(THUMB_SIZE))
+                    .size(px(THUMB_SIZE))
                     .rounded(px(self.state.theme.radii.control))
                     .border_1()
                     .border_color(rgb(self.state.theme.colors.accent))

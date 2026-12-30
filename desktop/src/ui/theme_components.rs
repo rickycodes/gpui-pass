@@ -28,7 +28,7 @@ impl Theme {
             .flex_shrink_0()
             .items_center()
             .gap(px(space::XS))
-            .h(px(26.))
+            .h(px(chrome::BADGE_HEIGHT))
             .px(px(space::SM))
             .rounded(px(self.radii.control))
             .bg(rgb(self.colors.accent_surface))
@@ -122,8 +122,8 @@ impl Theme {
                     .px(px(space::XS))
                     .flex()
                     .items_center()
-                    .h(px(self.spacing.chrome_height.min(26.)))
-                    .rounded(px(self.radii.control.min(4.)))
+                    .h(px(self.spacing.chrome_height.min(chrome::BADGE_HEIGHT)))
+                    .rounded(px(self.radii.control.min(theme_tokens::DEFAULT_RADIUS)))
                     .border_1()
                     .border_color(self.colors.divider())
                     .bg(rgb(self.colors.nav_background))
@@ -253,7 +253,6 @@ impl Theme {
     ) -> Stateful<Div> {
         let spacing = &self.spacing;
         let available = window.viewport_size().height - px(2. * spacing.chrome_height);
-        const FORM_HEIGHT: f32 = 560.;
         let compact = available < px(FORM_HEIGHT + 2. * spacing.composer_vertical);
         let inset = if compact {
             spacing.composer_vertical.min(space::LG)

@@ -147,7 +147,7 @@ impl PassApp {
                 }
                 gpui::anchored()
                     .attach(trigger, gpui::Anchor::BottomLeft)
-                    .offset(gpui::point(px(0.), px(4.)))
+                    .offset(gpui::point(px(0.), px(space::XS)))
                     .child(crate::scroll::damped_scroll(
                         recipient_choices,
                         scroll,

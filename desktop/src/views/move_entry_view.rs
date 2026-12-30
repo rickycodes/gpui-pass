@@ -22,7 +22,7 @@ impl PassApp {
         let theme = &self.state.theme;
         let mut panel = theme
             .form_panel(720.)
-            .h(px(560.))
+            .h(px(theme::FORM_HEIGHT))
             .child(theme.panel_title(title.clone()))
             .child(self.transfer_path("move-entry-from", dialog.source.name()));
         if let Some(pending) = &dialog.pending {

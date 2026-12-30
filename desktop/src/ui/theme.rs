@@ -11,7 +11,7 @@ mod theme_tokens;
 #[path = "typography.rs"]
 mod typography;
 
-pub(crate) use theme_tokens::{Theme, chrome, space};
+pub(crate) use theme_tokens::{FORM_HEIGHT, Theme, chrome, space};
 pub(crate) use typography::{Type, Typography};
 
 #[derive(Clone, Copy)]
