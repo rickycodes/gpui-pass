@@ -1,4 +1,6 @@
 use super::*;
+use gpui::{Animation, AnimationExt, relative};
+use std::time::Duration;
 
 impl PassApp {
     fn sidebar_row_frame(
@@ -43,9 +45,13 @@ impl PassApp {
                     .absolute()
                     .left_0()
                     .top_0()
-                    .bottom_0()
                     .w(px(space::XXS))
-                    .bg(rgb(colors.accent)),
+                    .bg(rgb(colors.accent))
+                    .with_animation(
+                        "selection-bar",
+                        Animation::new(Duration::from_millis(220)).with_easing(|t| t * (2. - t)),
+                        |bar, progress| bar.h(relative(progress)),
+                    ),
             )
         })
         .on_click(cx.listener(move |app, _, window, cx| {

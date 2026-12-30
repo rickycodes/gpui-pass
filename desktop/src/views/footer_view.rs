@@ -13,7 +13,7 @@ fn footer_shortcut(
 
 impl PassApp {
     pub(super) fn footer(&self, window: &Window, cx: &mut Context<Self>) -> Div {
-        if let Some(notification) = &self.state.notification {
+        let bar = if let Some(notification) = &self.state.notification {
             notification_bar(
                 &self.state.theme,
                 notification.message.clone(),
@@ -50,12 +50,13 @@ impl PassApp {
                 .map(Cow::Borrowed)
                 .unwrap_or_else(|| Cow::Owned(i18n::text("generic-entry")));
             footer_bar(&self.state.theme)
-                .justify_between()
+                .gap(px(space::LG))
                 .bg(rgb(self.state.theme.colors.surface))
                 .child(
                     div()
                         .flex()
                         .items_center()
+                        .flex_1()
                         .min_w_0()
                         .gap(px(space::SM))
                         .text_color(rgb(self.state.theme.colors.ink))
@@ -198,7 +199,10 @@ impl PassApp {
                         i18n::label("cancel"),
                     ))
                 })
-        }
+        };
+        bar.when(self.state.demo, |bar| {
+            bar.child(self.state.theme.status_badge(i18n::label("demo")).ml_auto())
+        })
     }
 }
 

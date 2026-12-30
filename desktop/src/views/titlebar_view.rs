@@ -63,14 +63,6 @@ impl PassApp {
             .flex()
             .items_center()
             .gap(px(space::SM))
-            .when(self.state.demo, |header| {
-                header.child(
-                    div()
-                        .typography(&self.state.theme, Type::CAPTION)
-                        .text_color(rgb(self.state.theme.colors.nav_muted))
-                        .child(i18n::label("demo")),
-                )
-            })
             .when(create, |links| {
                 links.child(
                     theme
