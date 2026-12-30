@@ -155,12 +155,17 @@ impl PassApp {
             )
         } else {
             password.child(
-                div().flex().items_center().justify_between().child(
-                    div()
-                        .text_size(px(24.))
-                        .text_color(rgb(self.state.theme.colors.placeholder))
-                        .child("••••••••••••"),
-                ),
+                div()
+                    .flex()
+                    .items_center()
+                    .h(px(Type::PASSWORD.line_height))
+                    .gap(px(space::XS))
+                    .children((0..12).map(|_| {
+                        div()
+                            .size(px(10.))
+                            .rounded_full()
+                            .bg(rgb(theme.colors.placeholder))
+                    })),
             )
         }
     }

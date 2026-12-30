@@ -67,7 +67,6 @@ custom-entry-saved = Entry created. Its contents remain hidden.
 cancel = Cancel
 back = Back
 delete = Delete
-delete-entry = Delete entry
 edit-entry = Edit
 save-changes = Save changes
 move-entry = Move

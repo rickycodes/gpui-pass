@@ -178,18 +178,15 @@ impl PassApp {
                     |app, window, cx| app.request_transfer(EntryTransfer::Duplicate, window, cx),
                 ))
             })
+            .child(action(
+                "delete-entry",
+                "delete",
+                FocusTarget::Delete,
+                Self::request_delete,
+            ))
             .when(
                 self.state.session.is_pending() || self.state.copy_pending.is_some(),
-                |row| row.child(theme.help_text(i18n::label("esc-to-cancel"))),
-            )
-            .child(
-                action(
-                    "delete-entry",
-                    "delete",
-                    FocusTarget::Delete,
-                    Self::request_delete,
-                )
-                .ml_auto(),
+                |row| row.child(theme.help_text(i18n::label("esc-to-cancel")).ml_auto()),
             )
     }
 

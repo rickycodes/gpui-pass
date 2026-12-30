@@ -105,7 +105,9 @@ def exercise(bus, app):
     click("Cancel")
     click("Delete")
     # Confirm the alert identifies the selected entry, independent of title wording.
-    dialog = wait_for(Role.PUSH_BUTTON, "Delete entry")
+    dialog = wait_for(Role.PUSH_BUTTON, "Cancel")
+    if (Role.PUSH_BUTTON, "Delete") not in dialog:
+        raise AssertionError("Delete confirmation did not offer Delete")
     if not any(role == Role.ALERT and f"\u2068{entry}\u2069" in name for role, name in dialog):
         raise AssertionError("Delete confirmation did not identify the selected entry")
     click("Cancel")

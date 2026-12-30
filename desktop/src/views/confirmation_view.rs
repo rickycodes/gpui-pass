@@ -12,7 +12,7 @@ impl PassApp {
                 theme
                     .button(
                         "confirm-delete",
-                        i18n::label("delete-entry"),
+                        i18n::label("delete"),
                         ButtonStyle::Destructive,
                     )
                     .on_click(cx.listener(|app, _, _, cx| app.confirm_delete(cx))),
