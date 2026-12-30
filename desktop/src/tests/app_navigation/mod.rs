@@ -3,6 +3,7 @@ use super::*;
 mod accessibility;
 mod confirmations;
 mod layout;
+mod qr;
 mod secrets;
 mod shortcuts;
 mod transfers;
