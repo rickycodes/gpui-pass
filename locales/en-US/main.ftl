@@ -26,11 +26,12 @@ theme-color-format = colors.{ $name } must be { $format }
 theme-font-invalid = typography.{ $name } must be a nonempty font family name without control characters
 theme-metric-range = { $name } must be between { $min } and { $max }
 
-empty-store-title = Your passwords, at home.
-empty-store-help = Open an existing pass store to browse your entries. Your keys stay with GnuPG.
+empty-store-title = No entries yet
+empty-store-help = Create your first entry in this store.
 no-search-results = No results
 no-search-results-help = Try another search.
 search-entries = Search names and paths
+search-placeholder = Search name or path
 minimize-window = Minimize window
 close-window = Close window
 composer-mode = Entry creation mode

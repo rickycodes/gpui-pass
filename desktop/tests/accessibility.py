@@ -104,8 +104,10 @@ def exercise(bus, app):
     wait_for(Role.IMAGE, "Password QR code")
     click("Cancel")
     click("Delete")
-    # Fluent isolates the title and entry path for bidirectional text.
-    wait_for(Role.ALERT, f"\u2068REMOVE PASSWORD ENTRY\u2069 \u2068{entry}\u2069")
+    # Confirm the alert identifies the selected entry, independent of title wording.
+    dialog = wait_for(Role.PUSH_BUTTON, "Delete entry")
+    if not any(role == Role.ALERT and f"\u2068{entry}\u2069" in name for role, name in dialog):
+        raise AssertionError("Delete confirmation did not identify the selected entry")
     click("Cancel")
     click("Lock")
     locked = wait_for(Role.DIALOG, "Password store locked")

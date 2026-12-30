@@ -96,7 +96,7 @@ impl PassApp {
             SingleLine::Search => (
                 "search-field",
                 "search-entries",
-                "search-entries",
+                "search-placeholder",
                 &state.search_focus,
                 &state.query,
                 &state.selection,

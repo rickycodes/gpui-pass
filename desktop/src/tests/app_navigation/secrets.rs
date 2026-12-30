@@ -5,7 +5,11 @@ fn qr_screen_hides_entry_secret_and_expires(cx: &mut gpui::TestAppContext) {
     cx.update(app_actions::bind_keys);
     let window = open_demo_shortcut_view(cx, Screen::QrCode, true);
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(940.), px(640.)));
     visual.run_until_parked();
+    let panel = visual.debug_bounds("qr-code-panel").unwrap();
+    assert!(panel.top() >= px(0.));
+    assert!(panel.bottom() <= px(640. - Theme::default().spacing.chrome_height));
     window
         .update(cx, |app, _, cx| {
             assert_eq!(app.active_screen(), Screen::QrCode);

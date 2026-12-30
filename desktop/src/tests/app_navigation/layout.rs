@@ -60,27 +60,30 @@ fn minimum_window_keeps_setup_actions_above_footer(cx: &mut gpui::TestAppContext
 }
 
 #[gpui::test]
-fn revealing_two_lines_with_a_trailing_newline_keeps_actions_in_place(
-    cx: &mut gpui::TestAppContext,
-) {
+fn revealing_multiline_entries_keeps_actions_in_place(cx: &mut gpui::TestAppContext) {
     let window = open_demo_shortcut_view(cx, Screen::Entries, false);
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
     let original = visual.debug_bounds("reveal").unwrap();
-    window
-        .update(cx, |app, _, cx| {
-            let request = app.state.session.begin_reveal().unwrap();
-            let secret =
-                Secret::from_bytes(Zeroizing::new(b"fictional\nuser: sample\n".to_vec())).unwrap();
-            assert!(app.state.session.finish_reveal(
-                &request,
-                secret,
-                true,
-                cx.background_executor().now()
-            ));
-            cx.notify();
-        })
-        .unwrap();
-    visual.run_until_parked();
-    assert_eq!(visual.debug_bounds("reveal"), Some(original));
+    for text in [
+        "fictional\nuser: sample\n",
+        "one\ntwo\nthree\nfour\nfive\nsix\nseven",
+    ] {
+        window
+            .update(cx, |app, _, cx| {
+                let request = app.state.session.begin_reveal().unwrap();
+                let secret = Secret::from_bytes(Zeroizing::new(text.as_bytes().to_vec())).unwrap();
+                assert!(app.state.session.finish_reveal(
+                    &request,
+                    secret,
+                    true,
+                    cx.background_executor().now()
+                ));
+                cx.notify();
+            })
+            .unwrap();
+        visual.run_until_parked();
+        assert_eq!(visual.debug_bounds("reveal"), Some(original));
+        window.update(cx, |app, _, cx| app.hide(cx)).unwrap();
+    }
 }

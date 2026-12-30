@@ -129,8 +129,9 @@ impl PassApp {
         cx: &mut Context<Self>,
     ) -> Div {
         let theme = &self.state.theme;
-        // Keep actions in place for a password, a second line and a trailing newline.
-        let height = 3. * Type::PASSWORD.line_height + 2. * theme.spacing.panel_padding + 2.;
+        // Scroll long previews inside the panel so Reveal and Hide stay under the pointer.
+        let preview_height = 3. * Type::PASSWORD.line_height;
+        let height = preview_height + 2. * theme.spacing.panel_padding + 2.;
         let editing = self.state.entry_edit.editing;
         let password = if editing {
             div().flex()
@@ -148,6 +149,8 @@ impl PassApp {
                 self.state
                     .theme
                     .secret_text("password-text")
+                    .h(px(preview_height))
+                    .overflow_y_scroll()
                     .child(SharedString::from(text)),
             )
         } else {
