@@ -100,13 +100,16 @@ impl PassApp {
             && self.state.load.is_none()
     }
 
-    pub(crate) fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.state.saving.is_some()
-            || !matches!(
+    pub(crate) fn can_focus_search(&self) -> bool {
+        self.state.saving.is_none()
+            && matches!(
                 self.active_screen(),
                 Screen::Entries | Screen::CardStatus | Screen::Composer
             )
-        {
+    }
+
+    pub(crate) fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.can_focus_search() {
             return;
         }
         if self.state.navigation.composer_open() {

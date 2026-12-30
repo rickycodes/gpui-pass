@@ -74,7 +74,7 @@ impl PassApp {
             .relative()
             .w(px(SLIDER_WIDTH))
             .h(px(26.))
-            .cursor_pointer()
+            .group("strength-track")
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(|app, event: &gpui::MouseDownEvent, _, cx| {
@@ -113,7 +113,10 @@ impl PassApp {
                     .rounded(px(self.state.theme.radii.control))
                     .border_1()
                     .border_color(rgb(self.state.theme.colors.accent))
-                    .bg(rgb(self.state.theme.colors.surface)),
+                    .bg(rgb(self.state.theme.colors.surface))
+                    .group_hover("strength-track", |style| {
+                        style.bg(rgb(self.state.theme.colors.accent))
+                    }),
             )
             .child(
                 canvas(

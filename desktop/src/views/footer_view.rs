@@ -94,10 +94,7 @@ impl PassApp {
             let screen = self.active_screen();
             let text_input_focused = self.state.custom_entry_name_focus.is_focused(window)
                 || self.state.composer_content_focus.is_focused(window);
-            let show_search = matches!(
-                screen,
-                Screen::Entries | Screen::CardStatus | Screen::Composer
-            );
+            let show_search = self.can_focus_search();
             let entry_actions_available =
                 screen == Screen::Entries && !text_input_focused && !self.state.entry_edit.editing;
             let selected_entry = self.state.session.selected().is_some();

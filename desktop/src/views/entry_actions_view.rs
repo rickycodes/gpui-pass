@@ -62,7 +62,7 @@ impl PassApp {
         } else {
             "copy-entry"
         };
-        let copy = if pending {
+        let copy = if pending || self.state.copy_pending.is_some() {
             theme.disabled_button("copy-password", i18n::label(copy_label))
         } else {
             theme

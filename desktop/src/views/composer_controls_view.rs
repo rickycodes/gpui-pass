@@ -85,7 +85,6 @@ impl PassApp {
                 .rounded(px(theme.radii.control))
                 .typography(theme, Type::BUTTON)
                 .text_color(rgb(colors.muted))
-                .cursor_pointer()
                 .when(selected, |segment| {
                     segment
                         .bg(rgb(colors.accent_surface))
@@ -160,7 +159,7 @@ impl PassApp {
             .gap(px(space::SM))
             .typography(&self.state.theme, Type::SECONDARY)
             .text_color(rgb(self.state.theme.colors.muted))
-            .cursor_pointer()
+            .hover(|style| style.text_color(rgb(self.state.theme.colors.ink)))
             .on_click(cx.listener(move |app, _, _, cx| {
                 if toggle_digits {
                     app.state.generation_digits = !app.state.generation_digits;

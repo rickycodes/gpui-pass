@@ -7,6 +7,18 @@ impl PassApp {
         navigation: Option<gpui::AnyElement>,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
+        let logo = if self.can_focus_search() {
+            self.state
+                .theme
+                .control("home-logo")
+                .role(gpui::Role::Button)
+                .aria_label(i18n::label("your-entries"))
+                .hover(|style| style.bg(rgb(self.state.theme.colors.nav_hover)))
+                .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(|app, _, window, cx| app.focus_search(window, cx)))
+        } else {
+            div().id("home-logo")
+        };
         let right = div()
             .flex()
             .items_center()
@@ -33,20 +45,10 @@ impl PassApp {
                 cx.stop_propagation();
             })
             .child(
-                div()
-                    .id("home-logo")
-                    .when(!self.state.lock.locked(), |logo| {
-                        logo.tab_index(0)
-                            .role(gpui::Role::Button)
-                            .aria_label(i18n::label("your-entries"))
-                            .focus_visible(|style| style.bg(rgb(self.state.theme.colors.nav_hover)))
-                    })
+                logo.rounded(px(self.state.theme.radii.control))
                     .flex()
                     .items_center()
                     .ml(px(space::LG))
-                    .cursor_pointer()
-                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(cx.listener(|app, _, window, cx| app.focus_search(window, cx)))
                     .child(self.brand_logotype()),
             )
             .child(right)
@@ -139,7 +141,6 @@ impl PassApp {
             .flex()
             .items_center()
             .justify_center()
-            .cursor_pointer()
             .hover(move |style| style.border_color(rgb(border)).bg(rgb(hover)))
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(

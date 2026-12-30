@@ -123,6 +123,7 @@ impl PassApp {
                         .bg(rgb(surface_color))
                         .cursor_pointer()
                         .hover(move |style| style.bg(rgb(hover_color)))
+                        .active(|style| style.bg(rgb(self.state.theme.colors.accent_surface)))
                         .on_click(cx.listener(move |app, _, _, cx| {
                             app.select_onboarding_recipient(index, cx)
                         }))

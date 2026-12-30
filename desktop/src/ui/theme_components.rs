@@ -51,17 +51,22 @@ impl Theme {
 
     pub fn control(&self, id: &'static str) -> Stateful<Div> {
         let color = gpui::Hsla::from(rgb(self.colors.ink));
-        div().id(id).tab_index(0).focus_visible(move |style| {
-            style
-                .border_color(color.opacity(0.75))
-                .shadow(vec![gpui::BoxShadow {
-                    color: color.opacity(0.5),
-                    offset: Default::default(),
-                    blur_radius: px(1.),
-                    spread_radius: px(2.),
-                    inset: false,
-                }])
-        })
+        div()
+            .id(id)
+            .tab_index(0)
+            .cursor_pointer()
+            .active(|style| style.opacity(0.8))
+            .focus_visible(move |style| {
+                style
+                    .border_color(color.opacity(0.75))
+                    .shadow(vec![gpui::BoxShadow {
+                        color: color.opacity(0.5),
+                        offset: Default::default(),
+                        blur_radius: px(1.),
+                        spread_radius: px(2.),
+                        inset: false,
+                    }])
+            })
     }
 
     fn labeled_button(&self, id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
@@ -97,7 +102,6 @@ impl Theme {
             } else {
                 colors.nav_background
             }))
-            .cursor_pointer()
             .hover(move |style| style.bg(rgb(hover)))
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
     }
@@ -180,7 +184,6 @@ impl Theme {
 
     fn button_base(&self, id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
         self.button_frame(self.labeled_button(id, text))
-            .cursor_pointer()
     }
 
     pub fn disabled_button(&self, id: &'static str, text: SharedString) -> Stateful<Div> {

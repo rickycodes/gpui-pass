@@ -24,6 +24,7 @@ impl PassApp {
                 Some(color) => row.bg(gpui::Hsla::from(rgb(color)).opacity(0.65)),
                 None => row.hover(|style| style.bg(rgb(colors.hover))),
             })
+            .active(|style| style.bg(rgb(colors.accent_surface)))
     }
 
     fn entry_row(&self, index: usize, depth: usize, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
@@ -284,7 +285,7 @@ impl PassApp {
                             .aria_label(open_store.clone())
                             .typography(&self.state.theme, Type::SECONDARY)
                             .text_color(rgb(self.state.theme.colors.accent))
-                            .cursor_pointer()
+                            .hover(|style| style.underline())
                             .on_click(cx.listener(|app, _, window, cx| app.open_store(window, cx)))
                             .flex()
                             .items_center()

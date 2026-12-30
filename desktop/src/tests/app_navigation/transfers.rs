@@ -43,6 +43,7 @@ fn file_buttons_stay_put_and_ignore_clicks_during_entry_access(cx: &mut gpui::Te
         }
         if copying {
             assert!(!button_clickable(&mut visual, "reveal-password"));
+            assert!(!button_clickable(&mut visual, "copying-entry"));
             visual.simulate_click(initial[0].center(), gpui::Modifiers::default());
             visual.run_until_parked();
             window

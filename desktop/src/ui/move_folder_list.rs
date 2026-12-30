@@ -92,6 +92,7 @@ impl PassApp {
             .when(!selected, |row| {
                 row.hover(|style| style.bg(rgb(self.state.theme.colors.hover)))
             })
+            .active(|style| style.bg(rgb(self.state.theme.colors.accent_surface)))
             .on_click(cx.listener(move |app, _, window, cx| {
                 app.state.keyboard[FocusTarget::Folders].focus(window, cx);
                 app.select_move_folder(folder.to_string(), cx);
