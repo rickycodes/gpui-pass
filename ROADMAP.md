@@ -4,6 +4,26 @@ The latest published release is [v1.3.0](https://github.com/rickycodes/gpui-pass
 
 ## Unreleased
 
+### Interface
+
+- Reveal, Copy and QR code sit above Edit, Move, Duplicate and Delete.
+  Unavailable actions stay in place during an unlock or copy. Delete stays
+  with the other file actions and uses red text to distinguish it.
+- Long entries scroll inside the password preview so Reveal and Hide stay
+  in the same place. The larger mask dots line up with the first line of text.
+- The sidebar uses a shorter search prompt. An empty store offers **New entry**;
+  a search with no matches suggests trying another search.
+- The composer groups its three modes in a segmented control and keeps the
+  save button in place when switching modes. Move and Duplicate share a
+  simpler destination picker.
+- Requesting a QR code for a hidden entry keeps the entry visible and its
+  contents masked until decryption succeeds. Long titles truncate so the
+  code and Cancel button fit in compact windows.
+- The titlebar, sidebar, dialogs and entry controls share spacing, typography,
+  icons, borders and focus treatments.
+
+### Typography and localization
+
 - The interface uses Space Grotesk with semibold headings and JetBrains Mono
   for fixed-width text. Sofia Sans Extra Condensed remains available as a bundled alternative.
   Override them with `ui_font`, `title_font` and `mono_font` under
@@ -15,6 +35,9 @@ The latest published release is [v1.3.0](https://github.com/rickycodes/gpui-pass
   and configuration errors use the English Fluent catalog.
 - The onboarding key picker now uses the singular form when only one
   GPG key is available.
+
+### Store operations and recovery
+
 - Interrupted setup leaves the recipient field editable. Opening an empty
   store reports unsafe `.gpg-id` files, and copying a hidden entry reports
   a missing GnuPG executable separately from a missing store.
@@ -28,7 +51,15 @@ The latest published release is [v1.3.0](https://github.com/rickycodes/gpui-pass
 
 ## Next maintenance priorities
 
-- Keep 300 lines as a review guideline, not a hard limit.
+- Make it clear when a password preview has more content below the fold.
+  Keep the actions stationary and avoid an indicator when the entry fits.
+- Automate the visual regression pass in CI with fictional entries and
+  disposable stores. The local X11 pass covered 20 states at 940×640 and
+  1120×780 with default and maximum font sizes. Check clipping and action
+  placement during reveal, cancellation and recovery.
+- Review oversized modules, repeated view code and hardcoded styles that
+  could use existing theme tokens. Treat 300 lines as a review guideline,
+  not a hard limit.
 - [Verify YubiKey use alongside Git signing](#gnupg-smart-card-reliability-and-coexistence)
   on real hardware.
 
