@@ -215,6 +215,29 @@ Remaining hardware validation:
 - Verify coexistence with Git signing, including repeated insert/remove and
   concurrent app/external GnuPG workflows.
 
+### Post-quantum OpenPGP readiness
+
+Explore [RFC 9980](https://www.rfc-editor.org/rfc/rfc9980.html) for existing
+`pass` stores. Start with entry encryption: someone who saves ciphertext
+today may be able to decrypt it later. Evaluate signatures on `.gpg-id`
+separately. Changing OpenPGP implementations alone protects neither.
+
+- Test [GnuPG’s `--allow-9980` mode](https://lists.gnupg.org/pipermail/gnupg-announce/2026q3/000516.html)
+  first. Distinguish it from GnuPG’s earlier LibrePGP Kyber support. Keep
+  the current GnuPG baseline for existing stores.
+- Evaluate [Sequoia PGP](https://sequoia-pgp.org/blog/2025/11/15/202511-post-quantum-cryptography/)
+  as another OpenPGP implementation for the same `.gpg` files, not a new
+  store format. Verify support in the specific build, including key access,
+  agent and smartcard workflows.
+- Use disposable stores to test encryption and decryption in both directions
+  with the app and `pass`. Check nested `.gpg-id` policies, mixed recipients
+  and older clients. If post-quantum protection is required, stop before
+  writing if any recipient would get a classical-only copy of the session key.
+- Make migration explicit. Check that every device can read the new format,
+  require a recoverable backup and verify re-encrypted entries before cutover.
+  Re-encryption cannot protect earlier copies in Git history or backups.
+  Rotate credentials that may still be recoverable from those copies.
+
 ### YubiKey setup and store migration
 
 This is a post-v1 feature. V1 consumes an existing GnuPG/YubiKey setup and does
