@@ -196,6 +196,41 @@ fn escape_returns_from_composer_then_card_status(cx: &mut gpui::TestAppContext) 
 }
 
 #[gpui::test]
+fn horizontal_navigation_targets_the_immediate_parent_without_changing_selection(
+    cx: &mut gpui::TestAppContext,
+) {
+    let (window, _directory) = open_test_store(cx);
+    window
+        .update(cx, |app, window, cx| {
+            app.state
+                .entries
+                .push(Entry::from_relative_file("work/team/login.gpg").unwrap());
+            app.filter(cx);
+            app.toggle_folder("work", cx);
+            app.toggle_folder("work/team", cx);
+            app.navigate(1, cx);
+            for delta in [1, 1, -1, -1, 1] {
+                assert!(app.move_sidebar_horizontally(delta, window, cx));
+                assert!(matches!(
+                    &app.state.sidebar_rows[app.state.sidebar_cursor],
+                    SidebarRow::Folder { path, .. } if path == "work/team"
+                ));
+                assert_eq!(app.state.folder_expanded("work/team"), delta > 0);
+                assert!(app.state.folder_expanded("work"));
+                assert_eq!(
+                    app.state.session.selected().unwrap().name(),
+                    "work/team/login"
+                );
+            }
+            app.navigate(1, cx);
+            app.move_sidebar_horizontally(-1, window, cx);
+            assert!(!app.state.folder_expanded("work/team"));
+            assert!(app.state.folder_expanded("work"));
+        })
+        .unwrap();
+}
+
+#[gpui::test]
 fn path_search_reveals_collapsed_results_and_restores_browsing(cx: &mut gpui::TestAppContext) {
     let (window, _directory) = open_test_store(cx);
     window

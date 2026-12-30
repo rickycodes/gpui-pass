@@ -5,6 +5,15 @@ impl PassApp {
         if self.state.saving.is_some() {
             return;
         }
+        if let Some(position) = self.state.sidebar_rows.iter().position(
+            |row| matches!(row, SidebarRow::Entry { index: row_index, .. } if *row_index == index),
+        ) {
+            self.state.sidebar_cursor = position;
+        }
+        self.select_entry(index, cx);
+    }
+
+    fn select_entry(&mut self, index: usize, cx: &mut Context<Self>) {
         self.clear_qr();
         self.cancel_edit(cx);
         self.state
@@ -13,11 +22,6 @@ impl PassApp {
         self.state.reveal = None;
         self.state.copy_pending = None;
         self.clear_message();
-        if let Some(position) = self.state.sidebar_rows.iter().position(
-            |row| matches!(row, SidebarRow::Entry { index: row_index, .. } if *row_index == index),
-        ) {
-            self.state.sidebar_cursor = position;
-        }
         cx.notify();
     }
 
@@ -33,7 +37,9 @@ impl PassApp {
             as usize;
         self.state.sidebar_cursor = next;
         if let SidebarRow::Entry { index, .. } = self.state.sidebar_rows[next] {
-            self.choose(index, cx);
+            if self.state.saving.is_none() {
+                self.select_entry(index, cx);
+            }
         } else {
             cx.notify();
         }

@@ -253,9 +253,7 @@ impl PassApp {
             self.state.reveal = None;
             self.state.revealed_revision = None;
         }
-        self.state.sidebar_rows.clear();
-        self.state.sidebar_cursor = 0;
-        self.rebuild_sidebar_rows();
+        self.reset_sidebar_rows();
         self.state
             .list_scroll
             .scroll_to_item(self.state.sidebar_cursor, ScrollStrategy::Center);

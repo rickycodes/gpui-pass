@@ -253,10 +253,10 @@ impl PassApp {
     }
     pub(super) fn activate_row(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.state.keyboard[FocusTarget::Sidebar].is_focused(window)
-            && let Some(SidebarRow::Folder { path, .. }) =
+            && let Some(SidebarRow::Folder { .. }) =
                 self.state.sidebar_rows.get(self.state.sidebar_cursor)
         {
-            self.toggle_folder(&path.clone(), cx);
+            self.toggle_folder_at(self.state.sidebar_cursor, cx);
         } else {
             self.reveal(window, cx);
         }

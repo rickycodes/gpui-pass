@@ -30,14 +30,13 @@ impl PassApp {
         self.state.search_terms = Entry::search_terms(&self.state.query);
         self.state.search_collapsed.clear();
         self.state.update_filtered();
-        self.state.sidebar_rows.clear();
         let first = self
             .state
             .filtered
             .first()
             .map(|index| self.state.entries[*index].clone());
         self.state.session.select(first);
-        self.rebuild_sidebar_rows();
+        self.reset_sidebar_rows();
         self.state
             .list_scroll
             .scroll_to_item(0, ScrollStrategy::Top);
@@ -90,7 +89,7 @@ impl PassApp {
         }
     }
 
-    pub(super) fn rebuild_sidebar_rows(&mut self) {
+    fn rebuild_sidebar_rows(&mut self) {
         let mut tree = FolderTree::default();
         for &index in &self.state.filtered {
             let mut node = &mut tree;
@@ -102,56 +101,50 @@ impl PassApp {
             node.entries.push(index);
         }
         let mut rows = std::mem::take(&mut self.state.sidebar_rows);
-        let cursor = self.state.sidebar_cursor;
-        let previous = (cursor < rows.len()).then(|| rows.swap_remove(cursor));
         rows.clear();
         Self::flatten_sidebar_rows(&tree, 0, &self.state, &mut rows);
         self.state.sidebar_rows = rows;
-        self.state.sidebar_cursor = previous
-            .and_then(|row| {
-                self.state
-                    .sidebar_rows
-                    .iter()
-                    .position(|candidate| *candidate == row)
-            })
-            .or_else(|| {
-                self.state.session.selected().and_then(|selected| {
-                    self.state.sidebar_rows.iter().position(|row| {
-                        matches!(
-                            row,
-                            SidebarRow::Entry { index, .. }
-                                if self.state.entries[*index] == *selected
-                        )
-                    })
-                })
-            })
-            .or_else(|| {
-                self.state
-                    .sidebar_rows
-                    .iter()
-                    .position(|row| matches!(row, SidebarRow::Entry { .. }))
-            })
-            .unwrap_or(0);
+    }
+
+    pub(super) fn reset_sidebar_rows(&mut self) {
+        self.rebuild_sidebar_rows();
+        let selected = self.state.session.selected();
+        let mut first = None;
+        for (position, row) in self.state.sidebar_rows.iter().enumerate() {
+            if let SidebarRow::Entry { index, .. } = row {
+                first.get_or_insert(position);
+                if selected == Some(&self.state.entries[*index]) {
+                    self.state.sidebar_cursor = position;
+                    return;
+                }
+            }
+        }
+        self.state.sidebar_cursor = first.unwrap_or(0);
     }
 
     pub(crate) fn toggle_folder(&mut self, path: &str, cx: &mut Context<Self>) {
+        if let Some(position) = self.state.sidebar_rows.iter().position(
+            |row| matches!(row, SidebarRow::Folder { path: folder, .. } if folder == path),
+        ) {
+            self.toggle_folder_at(position, cx);
+        }
+    }
+
+    pub(crate) fn toggle_folder_at(&mut self, position: usize, cx: &mut Context<Self>) {
+        let SidebarRow::Folder { path, .. } = &self.state.sidebar_rows[position] else {
+            return;
+        };
         let folders = if self.state.search_terms.is_empty() {
             &mut self.state.expanded_folders
         } else {
             &mut self.state.search_collapsed
         };
         if !folders.remove(path) {
-            folders.insert(path.to_owned());
+            folders.insert(path.clone());
         }
+        // Only descendants change, so the folder keeps its row position.
         self.rebuild_sidebar_rows();
-        self.state.sidebar_cursor = self
-            .state
-            .sidebar_rows
-            .iter()
-            .position(
-                |row| matches!(row, SidebarRow::Folder { path: row_path, .. } if row_path == path),
-            )
-            .unwrap_or(self.state.sidebar_cursor);
+        self.state.sidebar_cursor = position;
         cx.notify();
     }
 
@@ -167,37 +160,29 @@ impl PassApp {
         {
             return false;
         }
-        let Some(row) = self
-            .state
-            .sidebar_rows
-            .get(self.state.sidebar_cursor)
-            .cloned()
-        else {
+        let cursor = self.state.sidebar_cursor;
+        let rows = &self.state.sidebar_rows;
+        let Some(row) = rows.get(cursor) else {
             return false;
         };
         let path = match row {
-            SidebarRow::Folder { path, .. } => path,
-            SidebarRow::Entry { index, .. } => self.state.entries[index].folder().to_owned(),
+            SidebarRow::Folder { path, .. } => path.as_str(),
+            SidebarRow::Entry { index, .. } => self.state.entries[*index].folder(),
         };
         if path.is_empty() {
             return true;
         }
-        if delta < 0 {
-            self.state.expanded_folders.remove(&path);
-        } else {
-            self.state.expanded_folders.insert(path.clone());
+        // The parent precedes its entries, so search backwards from the cursor.
+        if let Some(position) = rows[..=cursor].iter().rposition(
+            |row| matches!(row, SidebarRow::Folder { path: folder, .. } if folder == path),
+        ) {
+            if self.state.folder_expanded(path) != (delta >= 0) {
+                self.toggle_folder_at(position, cx);
+            } else if cursor != position {
+                self.state.sidebar_cursor = position;
+                cx.notify();
+            }
         }
-        self.rebuild_sidebar_rows();
-        self.state.sidebar_cursor = self
-            .state
-            .sidebar_rows
-            .iter()
-            .position(|row| match row {
-                SidebarRow::Folder { path: row_path, .. } => row_path == &path,
-                SidebarRow::Entry { index, .. } => self.state.entries[*index].folder() == path,
-            })
-            .unwrap_or(self.state.sidebar_cursor);
-        cx.notify();
         true
     }
 }
