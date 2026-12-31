@@ -20,7 +20,8 @@ pub struct Session<T = Instant> {
     selected: Option<Entry>,
     generation: u64,
     pending: Option<PendingReveal>,
-    visible: Option<(Secret, T)>,
+    visible: Option<Secret>,
+    deadline: Option<T>,
 }
 
 impl<T> Default for Session<T> {
@@ -30,6 +31,7 @@ impl<T> Default for Session<T> {
             generation: 0,
             pending: None,
             visible: None,
+            deadline: None,
         }
     }
 }
@@ -55,6 +57,11 @@ impl<T> Session<T> {
         if let Some(pending) = self.pending.take() {
             pending.cancellation.cancel();
         }
+        self.visible = None;
+        self.deadline = None;
+    }
+    /// Drop a stale original without removing the timeout on an unsaved edit.
+    pub fn invalidate_original(&mut self) {
         self.visible = None;
     }
     pub fn begin_reveal(&mut self) -> Option<RevealRequest> {
@@ -90,7 +97,8 @@ impl<T> Session<T> {
         if !active {
             return false;
         }
-        self.visible = Some((secret, now + REVEAL_DURATION));
+        self.visible = Some(secret);
+        self.deadline = Some(now + REVEAL_DURATION);
         true
     }
     pub fn fail_reveal(&mut self, request: &RevealRequest) -> bool {
@@ -109,7 +117,7 @@ impl<T> Session<T> {
     pub fn deactivate(&mut self) {
         // Pinentry may take focus during an ongoing request. Let it finish, but only
         // publish its result if the app has regained focus at completion.
-        if self.visible.is_some() {
+        if self.deadline.is_some() {
             self.hide();
         }
     }
@@ -118,9 +126,9 @@ impl<T> Session<T> {
 impl<T: Ord> Session<T> {
     pub fn expire(&mut self, now: T) -> bool {
         if self
-            .visible
+            .deadline
             .as_ref()
-            .is_some_and(|(_, deadline)| &now >= deadline)
+            .is_some_and(|deadline| &now >= deadline)
         {
             self.hide();
             true
@@ -131,14 +139,29 @@ impl<T: Ord> Session<T> {
     pub fn revealed(&self, now: T) -> Option<&Secret> {
         self.visible
             .as_ref()
-            .filter(|(_, deadline)| &now < deadline)
-            .map(|(secret, _)| secret)
+            .filter(|_| self.reveal_deadline(&now).is_some())
+    }
+
+    pub fn reveal_deadline(&self, now: &T) -> Option<&T> {
+        self.deadline.as_ref().filter(|deadline| now < *deadline)
+    }
+
+    /// Only actual edits extend the reveal. Late input must never revive it.
+    pub fn record_edit(&mut self, now: T) -> bool
+    where
+        T: std::ops::Add<Duration, Output = T>,
+    {
+        if self.reveal_deadline(&now).is_none() {
+            return false;
+        }
+        self.deadline = Some(now + REVEAL_DURATION);
+        true
     }
 }
 
 impl Session<Instant> {
     pub fn remaining_seconds(&self, now: Instant) -> u64 {
-        self.visible.as_ref().map_or(0, |(_, deadline)| {
+        self.deadline.as_ref().map_or(0, |deadline| {
             deadline
                 .saturating_duration_since(now)
                 .as_secs()

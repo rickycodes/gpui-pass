@@ -32,6 +32,12 @@ impl PassApp {
             app.set_window_active(window.is_window_active());
             cx.notify();
         });
+        cx.on_focus(&state.composer_content_focus, window, |app, _, cx| {
+            if app.active_screen() == Screen::Entries {
+                app.begin_edit(cx);
+            }
+        })
+        .detach();
         state.search_focus.focus(window, cx);
         // A conditional control (e.g. Restore clipboard) can disappear while focused.
         cx.on_focus_lost(window, |app, window, cx| app.state.focus.focus(window, cx))
@@ -105,6 +111,7 @@ impl PassApp {
         if !qr_decryption_pending {
             self.clear_qr();
             self.state.session.deactivate();
+            self.clear_edit();
         }
     }
 
@@ -124,7 +131,7 @@ impl PassApp {
     }
 
     pub(crate) fn refresh(&mut self, cx: &mut Context<Self>) {
-        if !self.can_refresh_shortcut() {
+        if !self.can_refresh_shortcut() || self.defer_edit_exit(EditExit::Refresh, cx) {
             return;
         }
         self.state.store_picker = None;
@@ -132,6 +139,7 @@ impl PassApp {
     }
 
     pub(crate) fn refresh_store(&mut self, remember_path: bool, cx: &mut Context<Self>) {
+        self.clear_edit();
         self.clear_qr();
         self.clear_loaded_entries();
         self.state.lock.policy = None;

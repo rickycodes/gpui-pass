@@ -14,6 +14,15 @@ fn poll_decryption<T>(receiver: &Receiver<Result<T, Error>>) -> Option<Result<T,
 }
 
 impl PassApp {
+    pub(super) fn visible_entry(&self, now: Instant) -> Option<&str> {
+        if self.state.entry_edit.editing {
+            self.state.session.reveal_deadline(&now)?;
+            Some(self.state.composer_content.as_str())
+        } else {
+            self.state.session.revealed(now).map(Secret::expose)
+        }
+    }
+
     pub(super) fn reveal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.state.focus.focus(window, cx);
         if self.state.saving.is_some()
@@ -24,7 +33,7 @@ impl PassApp {
         {
             return;
         }
-        if self.state.session.revealed(Instant::now()).is_some() {
+        if self.state.entry_edit.editing || self.state.session.revealed(Instant::now()).is_some() {
             self.hide(cx);
             return;
         }
@@ -62,18 +71,25 @@ impl PassApp {
     }
 
     pub(super) fn show_entry_qr(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.state.session.selected().is_none() {
+        if self.state.session.selected().is_none() || self.state.saving.is_some() {
             return;
         }
         self.state.keyboard.remember(window, cx);
-        if let Some(secret) = self.state.session.revealed(Instant::now()) {
-            let image = QrCodeImage::for_entry(secret.expose());
+        let now = Instant::now();
+        if let Some(text) = self.visible_entry(now) {
+            let image = QrCodeImage::for_entry(text);
+            if !self.state.entry_edit.dirty {
+                self.clear_edit();
+            }
             self.display_entry_qr(image, self.state.revealed_revision);
             self.state.focus.focus(window, cx);
             cx.notify();
             return;
         }
 
+        if self.state.entry_edit.editing {
+            return self.cancel_edit(cx);
+        }
         self.state.qr = QrState::PreparingEntry;
         cx.notify();
         self.reveal(window, cx);
@@ -84,16 +100,19 @@ impl PassApp {
     }
 
     pub(super) fn copy_selected(&mut self, cx: &mut Context<Self>) {
-        if self.state.foreground_card_active() {
+        if self.state.foreground_card_active() || self.state.saving.is_some() {
             return;
         }
         let Some(entry) = self.state.session.selected().cloned() else {
             return;
         };
         self.clear_message();
-        if let Some(secret) = self.state.session.revealed(Instant::now()) {
-            self.copy_to_clipboard(secret.expose().to_owned(), entry.name().to_owned(), cx);
+        if let Some(text) = self.visible_entry(Instant::now()) {
+            self.copy_to_clipboard(text.to_owned(), entry.name().to_owned(), cx);
             return;
+        }
+        if self.state.entry_edit.editing {
+            return self.cancel_edit(cx);
         }
         let status =
             OperationStatus::working("status-copying-entry", "status-follow-prompt-for-copy");

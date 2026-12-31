@@ -153,6 +153,7 @@ impl TestStoreApp {
                 app.state.revealed_revision = Some(revision);
                 if editing {
                     app.state.entry_edit.editing = true;
+                    app.state.entry_edit.dirty = true;
                     app.state.entry_edit.revision = Some(revision);
                     app.state.composer_content = Zeroizing::new("unsaved edit".to_owned());
                 }

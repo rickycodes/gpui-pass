@@ -1,3 +1,27 @@
+use super::{Entry, PathBuf, Range, Zeroizing};
+
+// A rescan can reorder the sidebar while the warning is visible. Keep identities, not offsets.
+pub(super) enum EditExit {
+    Hide,
+    Choose(Entry),
+    Folder {
+        path: String,
+        toggle: bool,
+    },
+    Search {
+        range: Range<usize>,
+        text: Zeroizing<String>,
+    },
+    Create,
+    Refresh,
+    CardStatus,
+    OpenStore,
+    SwitchStore {
+        path: PathBuf,
+        preview: bool,
+    },
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Page {
     #[default]

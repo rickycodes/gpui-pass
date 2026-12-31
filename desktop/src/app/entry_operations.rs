@@ -1,20 +1,21 @@
 use super::*;
 
 impl PassApp {
+    pub(super) fn clear_edit(&mut self) {
+        if self.state.entry_edit.editing {
+            self.state.entry_edit = Default::default();
+            self.state.composer_content.zeroize();
+            self.state.composer_input.reset();
+        }
+        if !self.state.navigation.composer_open() {
+            self.state.composer_editor_layout = None;
+        }
+    }
+
     pub(super) fn cancel_edit(&mut self, cx: &mut Context<Self>) {
-        if !self.state.entry_edit.editing || self.state.saving.is_some() {
-            return;
-        }
-        let had_conflict = self.state.entry_edit.conflict;
-        self.state.entry_edit = Default::default();
-        if had_conflict {
-            self.state.session.hide();
-            self.state.revealed_revision = None;
-        }
-        self.state.composer_content.zeroize();
-        self.state.composer_input.set_cursor(0);
-        self.state.composer_input.marked = None;
-        self.state.composer_editor_layout = None;
+        self.state.session.hide();
+        self.state.revealed_revision = None;
+        self.clear_edit();
         cx.notify();
     }
 
@@ -28,10 +29,12 @@ impl PassApp {
         if self.state.demo || self.state.store.is_none() || self.state.onboarding.is_some() {
             return self.show_error(i18n::text("custom-entry-store-required"), cx);
         }
+        if self.defer_edit_exit(EditExit::Create, cx) {
+            return;
+        }
         self.cancel_edit(cx);
         self.state.device_verification.cancel();
         self.state.copy_pending = None;
-        self.state.session.hide();
         self.state.reveal = None;
         self.clear_create_entry();
         self.state.keyboard.remember(window, cx);
@@ -45,7 +48,7 @@ impl PassApp {
         self.state.saving.is_none()
             && self.state.pending_confirmation.is_none()
             && self.state.move_dialog.is_none()
-            && !self.state.entry_edit.editing
+            && !self.state.entry_edit.dirty
             && !self.state.session.is_pending()
             && self.state.copy_pending.is_none()
     }
@@ -56,6 +59,7 @@ impl PassApp {
         }
         if let Some(entry) = self.state.session.selected().cloned() {
             self.clear_qr();
+            self.clear_edit();
             self.state.session.hide();
             self.state.reveal = None;
             self.state.pending_confirmation = Some(PendingConfirmation::Delete(entry));
@@ -65,25 +69,19 @@ impl PassApp {
         }
     }
 
-    pub(super) fn begin_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.state.saving.is_some() {
+    pub(super) fn begin_edit(&mut self, cx: &mut Context<Self>) {
+        if self.state.entry_edit.editing || self.state.saving.is_some() {
             return;
         }
-        self.clear_qr();
         let Some(secret) = self.state.session.revealed(Instant::now()) else {
-            return self.show_error(i18n::text("edit-entry-reveal-required"), cx);
+            return;
         };
         if !editor_input::supported(secret.expose()) {
-            return self.show_error(i18n::text("editor-limit"), cx);
+            return;
         }
         self.state.composer_content = Zeroizing::new(secret.expose().to_owned());
-        let len = self.state.composer_content.len();
-        self.state.composer_input.move_to_end(len);
         self.state.entry_edit.revision = self.state.revealed_revision;
         self.state.entry_edit.editing = true;
-        self.state.entry_edit.conflict = false;
-        self.state.composer_editor_layout = None;
-        self.state.composer_content_focus.focus(window, cx);
         cx.notify();
     }
 
@@ -116,7 +114,16 @@ impl PassApp {
     }
 
     pub(super) fn save_edit(&mut self, cx: &mut Context<Self>) {
-        if self.state.saving.is_some() || self.state.move_dialog.is_some() {
+        if !self.state.entry_edit.dirty
+            || self.state.entry_edit.pending_exit.is_some()
+            || self
+                .state
+                .session
+                .reveal_deadline(&Instant::now())
+                .is_none()
+            || self.state.saving.is_some()
+            || self.state.move_dialog.is_some()
+        {
             return;
         }
         let Some(entry) = self.state.session.selected().cloned() else {

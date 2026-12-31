@@ -175,6 +175,9 @@ impl EntityInputHandler for PassApp {
         } else {
             self.replace_search(range, text, cx)
         };
+        if self.state.entry_edit.pending_exit.is_some() {
+            return;
+        }
         let (source, marked) = if name_focused {
             (
                 self.state.composer_content.as_str(),

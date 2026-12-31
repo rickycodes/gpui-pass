@@ -18,7 +18,7 @@ use card_refresh::{CardProbe, CardRefresh, ProbeResult};
 
 #[path = "app/navigation.rs"]
 mod navigation;
-use navigation::{Navigation, Page};
+use navigation::{EditExit, Navigation, Page};
 
 #[cfg(test)]
 #[path = "tests/app_navigation/mod.rs"]

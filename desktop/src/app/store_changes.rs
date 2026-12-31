@@ -223,11 +223,14 @@ impl PassApp {
 
         if selected_revision_changed {
             self.clear_qr();
-            self.state.session.hide();
             self.state.reveal = None;
             self.state.revealed_revision = None;
-            if self.state.entry_edit.editing {
+            if self.state.entry_edit.dirty {
+                self.state.session.invalidate_original();
                 self.state.entry_edit.conflict = true;
+            } else {
+                self.state.session.hide();
+                self.clear_edit();
             }
         }
 

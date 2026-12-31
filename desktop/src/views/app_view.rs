@@ -9,7 +9,7 @@ impl Render for PassApp {
         let screen = self.active_screen();
         self.state.keyboard.sync_focus(
             screen,
-            self.state.entry_edit.editing,
+            self.state.entry_edit.pending_exit.is_some(),
             &self.state.focus,
             &self.state.search_focus,
             window,

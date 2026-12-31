@@ -53,6 +53,8 @@ impl Drop for RecipientDiscovery {
 #[derive(Default)]
 pub(super) struct EntryEditState {
     pub(super) editing: bool,
+    pub(super) dirty: bool,
+    pub(super) pending_exit: Option<EditExit>,
     pub(super) conflict: bool,
     pub(super) revision: Option<EntryRevision>,
 }

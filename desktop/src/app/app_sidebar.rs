@@ -16,14 +16,21 @@ fn folder_paths(folder: &str) -> impl Iterator<Item = &str> {
 }
 
 impl PassApp {
+    pub(crate) fn apply_search(&mut self, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
+        let cursor = range.start + text.len();
+        self.state.query.replace_range(range, text);
+        self.state.selection = cursor..cursor;
+        self.state.marked = None;
+        self.filter(cx);
+    }
+
     pub(crate) fn filter(&mut self, cx: &mut Context<Self>) {
         if self.state.saving.is_some() {
             return;
         }
-        self.cancel_edit(cx);
+        self.clear_edit();
         self.clear_qr();
         self.state.clear_delete_confirmation();
-        self.state.session.hide();
         self.state.copy_pending = None;
         self.state.reveal = None;
         self.clear_message();
@@ -40,6 +47,7 @@ impl PassApp {
         self.state
             .list_scroll
             .scroll_to_item(0, ScrollStrategy::Top);
+        cx.notify();
     }
 
     pub(crate) fn path_label(&self) -> SharedString {
@@ -134,6 +142,16 @@ impl PassApp {
         let SidebarRow::Folder { path, .. } = &self.state.sidebar_rows[position] else {
             return;
         };
+        if self.state.entry_edit.dirty {
+            self.defer_edit_exit(
+                EditExit::Folder {
+                    path: path.clone(),
+                    toggle: true,
+                },
+                cx,
+            );
+            return;
+        }
         let folders = if self.state.search_terms.is_empty() {
             &mut self.state.expanded_folders
         } else {
@@ -179,8 +197,18 @@ impl PassApp {
             if self.state.folder_expanded(path) != (delta >= 0) {
                 self.toggle_folder_at(position, cx);
             } else if cursor != position {
-                self.state.sidebar_cursor = position;
-                cx.notify();
+                if self.state.entry_edit.dirty {
+                    self.defer_edit_exit(
+                        EditExit::Folder {
+                            path: path.to_owned(),
+                            toggle: false,
+                        },
+                        cx,
+                    );
+                } else {
+                    self.state.sidebar_cursor = position;
+                    cx.notify();
+                }
             }
         }
         true

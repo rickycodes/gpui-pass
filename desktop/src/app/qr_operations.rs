@@ -76,10 +76,21 @@ impl PassApp {
         image: Result<QrCodeImage, QrCodeError>,
         revision: Option<EntryRevision>,
     ) {
-        self.state.session.hide();
-        self.state.reveal = None;
-        self.state.revealed_revision = None;
-        self.state.qr = QrState::Entry(QrDisplay::new(image), revision);
+        let mut display = QrDisplay::new(image);
+        if self.state.entry_edit.dirty {
+            // Return to the draft on dismissal, never outlive its reveal.
+            let now = Instant::now();
+            let Some(deadline) = self.state.session.reveal_deadline(&now) else {
+                return;
+            };
+            display.deadline = *deadline;
+            display.seconds = self.state.session.remaining_seconds(now);
+        } else {
+            self.state.session.hide();
+            self.state.reveal = None;
+            self.state.revealed_revision = None;
+        }
+        self.state.qr = QrState::Entry(display, revision);
     }
 
     pub(super) fn show_composer_qr(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -1,8 +1,80 @@
 use super::*;
 
 impl PassApp {
+    pub(crate) fn defer_edit_exit(&mut self, exit: EditExit, cx: &mut Context<Self>) -> bool {
+        if !self.state.entry_edit.dirty {
+            return false;
+        }
+        self.state.entry_edit.pending_exit = Some(exit);
+        cx.notify();
+        true
+    }
+
+    pub(crate) fn keep_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.state.entry_edit.pending_exit = None;
+        self.state.composer_content_focus.focus(window, cx);
+        cx.notify();
+    }
+
+    pub(crate) fn discard_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.saving.is_some() {
+            return;
+        }
+        let Some(exit) = self.state.entry_edit.pending_exit.take() else {
+            return;
+        };
+        self.cancel_edit(cx);
+        self.state.focus.focus(window, cx);
+        match exit {
+            EditExit::Hide => {}
+            EditExit::Choose(entry) => {
+                if let Some(index) = self.state.entries.iter().position(|item| *item == entry) {
+                    self.choose(index, cx);
+                    self.focus_sidebar(window, cx);
+                }
+            }
+            EditExit::Folder { path, toggle } => {
+                if let Some(position) = self.state.sidebar_rows.iter().position(
+                    |row| matches!(row, SidebarRow::Folder { path: folder, .. } if *folder == path),
+                ) {
+                    if toggle {
+                        self.toggle_folder_at(position, cx);
+                    } else {
+                        self.state.sidebar_cursor = position;
+                    }
+                    self.focus_sidebar(window, cx);
+                }
+            }
+            EditExit::Search { range, text } => {
+                self.apply_search(range, &text, cx);
+                self.state.search_focus.focus(window, cx);
+            }
+            EditExit::Create => self.open_create_entry(window, cx),
+            EditExit::Refresh => self.refresh(cx),
+            EditExit::CardStatus => self.show_card_status(window, cx),
+            EditExit::OpenStore => self.open_store(window, cx),
+            EditExit::SwitchStore { path, preview } => {
+                self.apply_open_store_selection(path, preview, cx);
+            }
+        }
+    }
+
+    fn focus_sidebar(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.state.keyboard[FocusTarget::Sidebar].focus(window, cx);
+        self.state
+            .list_scroll
+            .scroll_to_item(self.state.sidebar_cursor, ScrollStrategy::Center);
+    }
+
     pub(crate) fn choose(&mut self, index: usize, cx: &mut Context<Self>) {
         if self.state.saving.is_some() {
+            return;
+        }
+        if self.state.entry_edit.dirty {
+            let entry = &self.state.entries[index];
+            if self.state.session.selected() != Some(entry) {
+                self.defer_edit_exit(EditExit::Choose(entry.clone()), cx);
+            }
             return;
         }
         if let Some(position) = self.state.sidebar_rows.iter().position(
@@ -15,7 +87,7 @@ impl PassApp {
 
     fn select_entry(&mut self, index: usize, cx: &mut Context<Self>) {
         self.clear_qr();
-        self.cancel_edit(cx);
+        self.clear_edit();
         self.state
             .session
             .select(self.state.entries.get(index).cloned());
@@ -35,6 +107,23 @@ impl PassApp {
             .min(self.state.sidebar_rows.len().saturating_sub(1));
         let next = (position as isize + delta).clamp(0, self.state.sidebar_rows.len() as isize - 1)
             as usize;
+        if self.state.entry_edit.dirty {
+            if next != position {
+                match &self.state.sidebar_rows[next] {
+                    SidebarRow::Entry { index, .. } => self.choose(*index, cx),
+                    SidebarRow::Folder { path, .. } => {
+                        self.defer_edit_exit(
+                            EditExit::Folder {
+                                path: path.clone(),
+                                toggle: false,
+                            },
+                            cx,
+                        );
+                    }
+                }
+            }
+            return;
+        }
         self.state.sidebar_cursor = next;
         if let SidebarRow::Entry { index, .. } = self.state.sidebar_rows[next] {
             if self.state.saving.is_none() {
@@ -49,8 +138,12 @@ impl PassApp {
     }
 
     pub(crate) fn show_card_status(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.saving.is_some() || self.defer_edit_exit(EditExit::CardStatus, cx) {
+            return;
+        }
         self.clear_qr();
         if self.active_screen() == Screen::Entries {
+            self.hide(cx);
             self.state.keyboard.remember(window, cx);
         }
         self.state.navigation.go_to(Page::CardDetails);
@@ -96,12 +189,11 @@ impl PassApp {
         matches!(self.active_screen(), Screen::Entries | Screen::CardStatus)
             && self.state.store.is_some()
             && !self.state.demo
-            && !self.state.entry_edit.editing
+            && self.state.saving.is_none()
     }
 
     pub(crate) fn can_refresh_shortcut(&self) -> bool {
         matches!(self.active_screen(), Screen::Entries | Screen::CardStatus)
-            && !self.state.entry_edit.editing
             && self.state.saving.is_none()
             && self.state.load.is_none()
     }
@@ -144,9 +236,15 @@ impl PassApp {
             }
             Screen::Composer => return self.close_composer(cx),
             Screen::CardStatus => return self.leave_card_status(cx),
-            Screen::Entries if self.state.entry_edit.editing => return self.cancel_edit(cx),
+            Screen::Entries if self.state.entry_edit.editing => {
+                if !self.defer_edit_exit(EditExit::Hide, cx) {
+                    self.cancel_edit(cx);
+                }
+                return;
+            }
             Screen::Entries | Screen::Onboarding => {
                 self.clear_qr();
+                self.clear_edit();
                 self.state.session.hide();
                 self.state.copy_pending = None;
                 self.state.reveal = None;

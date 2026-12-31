@@ -76,7 +76,7 @@ impl PassApp {
         text: &str,
         cx: &mut Context<Self>,
     ) -> Range<usize> {
-        if self.state.saving.is_some() {
+        if self.state.saving.is_some() || !self.text_editor_active() {
             let cursor = self.state.composer_input.cursor;
             return cursor..cursor;
         }
@@ -98,6 +98,20 @@ impl PassApp {
             self.show_error(crate::i18n::text("editor-limit"), cx);
             return start..start;
         };
+        if self.state.entry_edit.editing {
+            let now = Instant::now();
+            if next != self.state.composer_content && !self.state.session.record_edit(now) {
+                self.cancel_edit(cx);
+                return 0..0;
+            }
+            self.state.entry_edit.pending_exit = None;
+            self.state.entry_edit.dirty = self.state.entry_edit.conflict
+                || self
+                    .state
+                    .session
+                    .revealed(now)
+                    .is_none_or(|secret| secret.expose() != next.as_str());
+        }
         self.state.composer_content = next;
         self.state.composer_editor_layout = None;
         let inserted = start..start + text.len();
@@ -135,12 +149,23 @@ impl PassApp {
             .filter(|c| !c.is_control())
             .take(room)
             .collect();
-        self.state.query.replace_range(start..end, &text);
         let inserted = start..start + text.len();
-        self.state.selection = inserted.end..inserted.end;
-        self.state.marked = None;
-        self.filter(cx);
-        cx.notify();
+        if self.state.query[start..end] == text {
+            self.state.selection = inserted.end..inserted.end;
+            self.state.marked = None;
+            cx.notify();
+        } else if self.state.entry_edit.dirty {
+            self.defer_edit_exit(
+                EditExit::Search {
+                    range: start..end,
+                    text: Zeroizing::new(text),
+                },
+                cx,
+            );
+            return start..start;
+        } else {
+            self.apply_search(start..end, &text, cx);
+        }
         inserted
     }
 }

@@ -22,6 +22,7 @@ impl PassApp {
         self.state
             .theme
             .input_field("entry-editor-field", focused)
+            .debug_selector(|| "entry-editor-field".to_owned())
             // The editor can hold a complete decrypted entry. Never expose its value.
             .role(gpui::Role::PasswordInput)
             .when(window.is_a11y_active(), |field| {
@@ -56,10 +57,20 @@ impl PassApp {
                     .w_full()
                     .min_w_0()
                     .overflow_x_scroll()
+                    .when(!self.state.navigation.composer_open(), |editor| {
+                        editor.h_full().overflow_y_scroll()
+                    })
                     .text_color(rgb(self.state.theme.colors.ink))
                     .child(crate::entry_editor::EntryTextElement {
                         editor: cx.entity(),
-                        content: |app| app.state.composer_content.as_str(),
+                        content: |app| {
+                            if app.state.navigation.composer_open() {
+                                app.state.composer_content.as_str()
+                            } else {
+                                app.visible_entry(std::time::Instant::now())
+                                    .unwrap_or_default()
+                            }
+                        },
                         focus: self.state.composer_content_focus.clone(),
                         selection: self.state.composer_input.selection.clone(),
                         cursor: self.state.composer_input.cursor,

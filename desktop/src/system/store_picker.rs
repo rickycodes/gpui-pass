@@ -1,28 +1,29 @@
 use super::*;
 
 impl PassApp {
-    fn can_switch_store(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.state.store_picker.is_some()
-            || self.state.saving.is_some()
-            || !matches!(self.active_screen(), Screen::Entries | Screen::Onboarding)
-            || self
+    fn can_switch_store(&self) -> bool {
+        self.state.store_picker.is_none()
+            && self.state.saving.is_none()
+            && matches!(self.active_screen(), Screen::Entries | Screen::Onboarding)
+            && self
                 .state
                 .onboarding
                 .as_ref()
-                .is_some_and(|setup| setup.pending.is_some())
-        {
-            return false;
-        }
-        if self.state.entry_edit.editing {
-            self.show_error(i18n::text("finish-edit-before-switching"), cx);
-            return false;
-        }
-        true
+                .is_none_or(|setup| setup.pending.is_none())
     }
 
-    fn apply_open_store_selection(&mut self, path: PathBuf, preview: bool, cx: &mut Context<Self>) {
+    pub(crate) fn apply_open_store_selection(
+        &mut self,
+        path: PathBuf,
+        preview: bool,
+        cx: &mut Context<Self>,
+    ) {
         // The user can start another operation while the native picker is open.
-        if !self.can_switch_store(cx) {
+        if !self.can_switch_store() {
+            return;
+        }
+        if self.state.entry_edit.dirty {
+            self.defer_edit_exit(EditExit::SwitchStore { path, preview }, cx);
             return;
         }
         self.clear_store_context();
@@ -35,7 +36,7 @@ impl PassApp {
     }
 
     pub(super) fn open_store(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.can_switch_store(cx) {
+        if !self.can_switch_store() || self.defer_edit_exit(EditExit::OpenStore, cx) {
             return;
         }
         let preview = self.state.preview_store_load

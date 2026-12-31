@@ -15,6 +15,12 @@ impl PassApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.active_screen() == Screen::Entries {
+            self.begin_edit(cx);
+            if !self.state.entry_edit.editing {
+                return;
+            }
+        }
         self.state.composer_content_focus.focus(window, cx);
         if let Some(byte) = self.edit_mouse_position(point) {
             if click_count >= 2 {
@@ -74,6 +80,7 @@ impl PassApp {
 
     pub(crate) fn copy_edit_selection(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.text_editor_active()
+            && (!self.state.entry_edit.editing || self.visible_entry(Instant::now()).is_some())
             && self.state.composer_content_focus.is_focused(window)
             && !self.state.composer_input.selection.is_empty()
         {

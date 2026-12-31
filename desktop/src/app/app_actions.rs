@@ -170,8 +170,6 @@ impl PassApp {
             .on_action(cx.listener(|app, _: &Copy, window, cx| app.copy_edit_selection(window, cx)))
             .on_action(cx.listener(|app, _: &CopyEntry, window, cx| {
                 if app.entries_shortcuts_available()
-                    && !app.state.entry_edit.editing
-                    && !app.state.composer_content_focus.is_focused(window)
                     && !app.state.custom_entry_name_focus.is_focused(window)
                 {
                     app.copy_selected(cx);

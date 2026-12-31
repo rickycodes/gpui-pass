@@ -18,6 +18,7 @@ impl PassApp {
             return;
         };
         self.clear_qr();
+        self.clear_edit();
         self.state.session.hide();
         self.state.reveal = None;
         self.state.revealed_revision = None;

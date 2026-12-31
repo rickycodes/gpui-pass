@@ -214,6 +214,22 @@ fn reveal_expires_and_does_not_extend_when_read() {
 }
 
 #[test]
+fn editing_extends_only_live_reveals_and_conflicts_keep_the_deadline() {
+    let mut session = Session::default();
+    session.select(Some(entry("first.gpg")));
+    let request = session.begin_reveal().unwrap();
+    assert!(session.finish_reveal(&request, secret(), true, Duration::ZERO));
+    assert!(session.record_edit(Duration::from_secs(25)));
+    assert!(session.revealed(Duration::from_secs(31)).is_some());
+    session.invalidate_original();
+    assert!(session.revealed(Duration::from_secs(31)).is_none());
+    assert!(!session.expire(Duration::from_secs(54)));
+    assert!(!session.record_edit(Duration::from_secs(55)));
+    assert!(session.expire(Duration::from_secs(55)));
+    assert!(!session.record_edit(Duration::from_secs(56)));
+}
+
+#[test]
 fn deactivation_hides_visible_but_allows_pinentry_and_rejects_background_completion() {
     let mut session = Session::default();
     session.select(Some(entry("first.gpg")));

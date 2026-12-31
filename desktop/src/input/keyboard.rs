@@ -22,13 +22,13 @@ focus_targets! {
     EntryQr,
     GeneratedQr,
     Save,
-    Edit,
+    KeepEditing,
 }
 
 pub(super) struct Keyboard {
     handles: [FocusHandle; TARGET_COUNT],
     screen: Screen,
-    editing: bool,
+    confirming_discard: bool,
     history: Vec<(Screen, FocusHandle)>,
 }
 
@@ -45,7 +45,7 @@ impl Keyboard {
         Self {
             handles: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
             screen: Screen::Entries,
-            editing: false,
+            confirming_discard: false,
             history: Vec::new(),
         }
     }
@@ -64,16 +64,16 @@ impl Keyboard {
     pub fn sync_focus(
         &mut self,
         screen: Screen,
-        editing: bool,
+        confirming_discard: bool,
         root: &FocusHandle,
         search: &FocusHandle,
         window: &mut Window,
         cx: &mut App,
     ) {
-        let was_editing = std::mem::replace(&mut self.editing, editing);
+        let was_confirming = std::mem::replace(&mut self.confirming_discard, confirming_discard);
         if screen == self.screen {
-            if screen == Screen::Entries && was_editing && !self.editing {
-                self[FocusTarget::Edit].focus(window, cx);
+            if screen == Screen::Entries && confirming_discard && !was_confirming {
+                self[FocusTarget::KeepEditing].focus(window, cx);
             }
             return;
         }

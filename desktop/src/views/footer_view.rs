@@ -105,21 +105,20 @@ impl PassApp {
             let text_input_focused = self.state.custom_entry_name_focus.is_focused(window)
                 || self.state.composer_content_focus.is_focused(window);
             let show_search = self.can_focus_search();
-            let entry_actions_available =
-                screen == Screen::Entries && !text_input_focused && !self.state.entry_edit.editing;
+            let entry_actions_available = screen == Screen::Entries && !text_input_focused;
             let selected_entry = self.state.session.selected().is_some();
-            let entry_revealed =
-                selected_entry && self.state.session.revealed(Instant::now()).is_some();
+            let entry_revealed = selected_entry && self.visible_entry(Instant::now()).is_some();
             let show_browse = entry_actions_available && !self.state.sidebar_rows.is_empty();
             let show_reveal = entry_actions_available && selected_entry && !entry_revealed;
             let show_copy = entry_actions_available && selected_entry;
             let show_refresh = self.can_refresh_shortcut();
             let show_new_entry = self.can_create_entry_shortcut();
-            let show_hide = entry_actions_available && entry_revealed;
+            let show_hide =
+                screen == Screen::Entries && entry_revealed && self.state.saving.is_none();
             let show_cancel = matches!(
                 screen,
                 Screen::CardStatus | Screen::Composer | Screen::QrCode
-            ) || (screen == Screen::Entries && self.state.entry_edit.editing);
+            ) || (screen == Screen::Entries && self.state.saving.is_some());
             let available =
                 window.viewport_size().width - px(2. * self.state.theme.spacing.footer_horizontal);
             footer_bar(&self.state.theme)

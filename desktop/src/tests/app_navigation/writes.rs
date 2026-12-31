@@ -83,7 +83,9 @@ fn cancelling_an_edit_waits_for_the_result_and_blocks_further_changes(
     let sender = window
         .update(cx, |app, window, cx| {
             reveal_demo_entry(app, Instant::now());
-            app.begin_edit(window, cx);
+            app.begin_edit(cx);
+            app.state.composer_content_focus.focus(window, cx);
+            app.replace_composer_content(None, "updated ", cx);
             pending_save(app, SaveKind::Edit)
         })
         .unwrap();
@@ -95,7 +97,7 @@ fn cancelling_an_edit_waits_for_the_result_and_blocks_further_changes(
     window
         .update(cx, |app, _, cx| {
             assert!(app.state.entry_edit.editing);
-            assert_eq!(app.state.composer_content.as_str(), "demo secret");
+            assert_eq!(app.state.composer_content.as_str(), "updated demo secret");
             assert!(
                 app.state
                     .saving

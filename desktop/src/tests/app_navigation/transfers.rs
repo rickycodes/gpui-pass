@@ -8,7 +8,7 @@ fn file_buttons_stay_put_and_ignore_clicks_during_entry_access(cx: &mut gpui::Te
     visual.run_until_parked();
     let buttons = ["move-entry", "duplicate-entry", "delete-entry"];
     let original = buttons.map(|id| visual.debug_bounds(id).unwrap());
-    let access = ["reveal", "copy-password", "show-entry-qr", "edit-entry"];
+    let access = ["reveal", "copy-password", "show-entry-qr"];
     let initial = access.map(|id| visual.debug_bounds(id).unwrap());
     visual.simulate_accessibility_activation();
     assert!(button_clickable(&mut visual, "reveal-password"));
@@ -38,7 +38,7 @@ fn file_buttons_stay_put_and_ignore_clicks_during_entry_access(cx: &mut gpui::Te
             .unwrap();
         visual.run_until_parked();
         assert_eq!(access.map(|id| visual.debug_bounds(id).unwrap()), initial);
-        for label in ["edit-entry", "move-entry", "duplicate-entry", "delete"] {
+        for label in ["move-entry", "duplicate-entry", "delete"] {
             assert!(!button_clickable(&mut visual, label));
         }
         if copying {

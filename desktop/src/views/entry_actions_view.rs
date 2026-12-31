@@ -4,6 +4,7 @@ use super::*;
 const REVEAL_LABEL_EM: f32 = 4.;
 const QR_LABEL_EM: f32 = 4.5;
 const COPY_LABEL_EM: f32 = 5.25;
+const SAVE_LABEL_EM: f32 = 7.5;
 
 impl PassApp {
     pub(super) fn entry_actions(&self, revealed: bool, cx: &mut Context<Self>) -> Div {
@@ -17,13 +18,18 @@ impl PassApp {
         } else {
             "reveal-password"
         };
-        let reveal = if preparing_qr || self.state.copy_pending.is_some() {
+        let saving = self
+            .state
+            .saving
+            .as_ref()
+            .is_some_and(|save| save.kind == SaveKind::Edit);
+        let reveal = if saving || preparing_qr || self.state.copy_pending.is_some() {
             theme.disabled_button("reveal", i18n::label(label))
         } else {
             theme
                 .button("reveal", i18n::label(label), ButtonStyle::Secondary)
-                .on_click(cx.listener(|app, _, window, cx| {
-                    if app.state.session.is_pending() {
+                .on_click(cx.listener(move |app, _, window, cx| {
+                    if revealed || app.state.session.is_pending() {
                         app.hide(cx);
                     } else {
                         app.reveal(window, cx);
@@ -35,26 +41,23 @@ impl PassApp {
             .flex_wrap()
             .items_center()
             .gap(px(space::SM))
+            .child(self.copy_button(cx))
             .child(
                 reveal
                     .min_w(theme.button_min_width(REVEAL_LABEL_EM))
                     .debug_selector(|| "reveal".to_owned()),
-            );
-        let editing = self.state.entry_edit.editing;
-        let row = if editing {
-            self.edit_actions(row, cx)
-        } else {
-            self.access_actions(row, preparing_qr, cx)
-        };
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(space::SM))
-            .child(row)
-            .when(!editing, |actions| actions.child(self.file_actions(cx)))
+            )
+            .child(self.qr_button(preparing_qr, cx));
+        div().flex().flex_col().gap(px(space::SM)).child(row).child(
+            if saving || self.state.entry_edit.dirty {
+                self.edit_actions(saving, cx)
+            } else {
+                self.file_actions(cx)
+            },
+        )
     }
 
-    fn access_actions(&self, row: Div, preparing_qr: bool, cx: &mut Context<Self>) -> Div {
+    fn copy_button(&self, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
         let theme = &self.state.theme;
         let pending = self.state.session.is_pending();
         let copy_label = if self.state.copy_pending.is_some() {
@@ -62,7 +65,7 @@ impl PassApp {
         } else {
             "copy-entry"
         };
-        let copy = if pending || self.state.copy_pending.is_some() {
+        let copy = if pending || self.state.copy_pending.is_some() || self.state.saving.is_some() {
             theme.disabled_button("copy-password", i18n::label(copy_label))
         } else {
             theme
@@ -73,12 +76,21 @@ impl PassApp {
                 )
                 .on_click(cx.listener(|app, _, _, cx| app.copy_selected(cx)))
         };
+        copy.min_w(theme.button_min_width(COPY_LABEL_EM))
+            .debug_selector(|| "copy-password".to_owned())
+    }
+
+    fn qr_button(&self, preparing_qr: bool, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
+        let theme = &self.state.theme;
+        let pending = self.state.session.is_pending();
         let qr_label = i18n::label(if preparing_qr {
             "cancel"
         } else {
             "show-qr-code"
         });
-        let qr = if preparing_qr || (!pending && self.state.copy_pending.is_none()) {
+        let qr = if self.state.saving.is_none()
+            && (preparing_qr || (!pending && self.state.copy_pending.is_none()))
+        {
             theme
                 .button("show-entry-qr", qr_label, ButtonStyle::Secondary)
                 .track_focus(&self.state.keyboard[FocusTarget::EntryQr])
@@ -92,45 +104,73 @@ impl PassApp {
         } else {
             theme.disabled_button("show-entry-qr", qr_label)
         };
-        row.child(
-            copy.min_w(theme.button_min_width(COPY_LABEL_EM))
-                .debug_selector(|| "copy-password".to_owned()),
-        )
-        .child(
-            qr.min_w(theme.button_min_width(QR_LABEL_EM))
-                .debug_selector(|| "show-entry-qr".to_owned()),
-        )
+        qr.min_w(theme.button_min_width(QR_LABEL_EM))
+            .debug_selector(|| "show-entry-qr".to_owned())
     }
 
-    fn edit_actions(&self, row: Div, cx: &mut Context<Self>) -> Div {
+    fn edit_actions(&self, saving: bool, cx: &mut Context<Self>) -> Div {
         let theme = &self.state.theme;
-        row.when(!self.state.entry_edit.conflict, |row| {
-            let saving = self
-                .state
-                .saving
-                .as_ref()
-                .is_some_and(|save| save.kind == SaveKind::Edit);
-            let label = if saving {
-                "saving-changes"
-            } else {
-                "save-changes"
-            };
+        let row = div().flex().flex_wrap().items_center().gap(px(space::SM));
+        if !saving && self.state.entry_edit.pending_exit.is_some() {
+            return row
+                .child(
+                    status_text("unsaved-changes", i18n::label("unsaved-changes"), true)
+                        .typography(theme, Type::SECONDARY)
+                        .text_color(rgb(theme.colors.danger))
+                        .debug_selector(|| "unsaved-changes".to_owned()),
+                )
+                .child(
+                    theme
+                        .button(
+                            "keep-editing",
+                            i18n::label("keep-editing"),
+                            ButtonStyle::Secondary,
+                        )
+                        .px(px(space::SM))
+                        .track_focus(&self.state.keyboard[FocusTarget::KeepEditing])
+                        .debug_selector(|| "keep-editing".to_owned())
+                        .on_click(cx.listener(|app, _, window, cx| app.keep_editing(window, cx))),
+                )
+                .child(
+                    theme
+                        .button(
+                            "discard-changes",
+                            i18n::label("discard-changes"),
+                            ButtonStyle::Danger,
+                        )
+                        .px(px(space::SM))
+                        .debug_selector(|| "discard-changes".to_owned())
+                        .on_click(cx.listener(|app, _, window, cx| app.discard_edit(window, cx))),
+                );
+        }
+        let label = i18n::label(if saving {
+            "saving-changes"
+        } else {
+            "save-changes"
+        });
+        let save = if saving || self.state.entry_edit.conflict {
+            theme.disabled_button("save-entry-edit", label)
+        } else {
+            theme
+                .button("save-entry-edit", label, ButtonStyle::Primary)
+                .on_click(cx.listener(|app, _, _, cx| app.save_edit(cx)))
+        };
+        row.child(
+            save.min_w(theme.button_min_width(SAVE_LABEL_EM))
+                .debug_selector(|| "save-entry-edit".to_owned()),
+        )
+        .when(saving, |row| {
             row.child(
                 theme
-                    .button("save-entry-edit", i18n::label(label), ButtonStyle::Primary)
-                    .on_click(cx.listener(|app, _, _, cx| app.save_edit(cx))),
+                    .button(
+                        "cancel-entry-edit",
+                        i18n::label("cancel"),
+                        ButtonStyle::Secondary,
+                    )
+                    .debug_selector(|| "cancel-entry-edit".to_owned())
+                    .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
             )
         })
-        .child(
-            theme
-                .button(
-                    "cancel-entry-edit",
-                    i18n::label("cancel"),
-                    ButtonStyle::Secondary,
-                )
-                .debug_selector(|| "cancel-entry-edit".to_owned())
-                .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
-        )
     }
 
     fn file_actions(&self, cx: &mut Context<Self>) -> Div {
@@ -158,12 +198,6 @@ impl PassApp {
             .flex_wrap()
             .items_center()
             .gap(px(space::SM))
-            .child(action(
-                "edit-entry",
-                "edit-entry",
-                FocusTarget::Edit,
-                Self::begin_edit,
-            ))
             .when(!self.state.demo && self.state.store.is_some(), |row| {
                 row.child(action(
                     "move-entry",

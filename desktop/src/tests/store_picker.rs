@@ -145,6 +145,7 @@ fn switch_cannot_discard_a_draft_or_retarget_a_move(cx: &mut gpui::TestAppContex
     window
         .update(cx, |app, window, cx| {
             app.state.entry_edit.editing = true;
+            app.state.entry_edit.dirty = true;
             app.state.composer_content.push_str("draft");
             app.open_store(window, cx);
             app.refresh(cx);

@@ -144,6 +144,7 @@ impl PassApp {
             cx.notify();
         }
         if self.state.session.expire(now) {
+            self.clear_edit();
             if matches!(self.state.qr, QrState::PreparingEntry | QrState::Entry(..)) {
                 self.clear_qr();
             }
@@ -209,19 +210,19 @@ impl PassApp {
             Err(Error::Cancelled) if cancelled => self.set_message(i18n::text("error-cancelled")),
             Err(error) => {
                 let conflict = matches!(error, Error::EntryConflict);
-                self.state.entry_edit.conflict =
-                    conflict && save.kind == SaveKind::Edit && self.state.entry_edit.editing;
-                let message = if self.state.entry_edit.conflict {
-                    i18n::text("edit-conflict-notice")
-                } else if conflict && save.kind != SaveKind::Edit {
-                    i18n::text("overwrite-entry-conflict")
-                } else {
-                    i18n::core_error(&error)
-                };
+                let message =
+                    if conflict && save.kind == SaveKind::Edit && self.state.entry_edit.editing {
+                        self.state.entry_edit.conflict = true;
+                        self.state.session.invalidate_original();
+                        i18n::text("edit-conflict-notice")
+                    } else if conflict && save.kind != SaveKind::Edit {
+                        i18n::text("overwrite-entry-conflict")
+                    } else {
+                        i18n::core_error(&error)
+                    };
                 self.set_error(message);
             }
             Ok(None) => {
-                self.state.entry_edit.conflict = false;
                 self.set_error(i18n::text("entry-save-interrupted"));
             }
         }

@@ -1,6 +1,6 @@
 use super::*;
 
-const MAX_PREVIEW_BYTES: usize = 16 * 1024;
+const MAX_PREVIEW_BYTES: usize = editor_input::MAX_EDIT_BYTES;
 
 fn split_preview(text: &str) -> (&str, &str) {
     let mut end = text.len().min(MAX_PREVIEW_BYTES);
@@ -22,11 +22,10 @@ impl PassApp {
         let Some(entry) = self.state.session.selected() else {
             return detail.child(self.empty_detail(cx)).into_any_element();
         };
-        let revealed = self.state.session.revealed(Instant::now());
-        let editing = self.state.entry_edit.editing;
-        let preview = revealed
-            .filter(|_| !editing)
-            .map(|secret| split_preview(secret.expose()));
+        let revealed = self.visible_entry(Instant::now());
+        let editable = revealed
+            .is_some_and(|text| self.state.entry_edit.editing || editor_input::supported(text));
+        let preview = revealed.filter(|_| !editable).map(split_preview);
         let body = div()
             .id("detail-scroll")
             .role(gpui::Role::Region)
@@ -42,22 +41,26 @@ impl PassApp {
             .flex_col()
             .gap(px(space::XL))
             .child(self.password_heading(revealed.is_some(), window))
-            .child(self.password_panel(preview.map(|(text, _)| text), window, cx))
-            .when(editing && self.state.entry_edit.conflict, |body| {
-                body.child(self.edit_conflict_panel(cx))
-            })
-            .child(self.entry_actions(revealed.is_some(), cx))
+            .child(self.password_panel(editable, preview.map(|(text, _)| text), window, cx))
             .when(
-                preview.is_some_and(|(_, omitted)| !omitted.is_empty()),
-                |body| {
-                    body.child(
-                        div()
-                            .typography(&self.state.theme, Type::SECONDARY)
-                            .text_color(rgb(self.state.theme.colors.muted))
-                            .child(i18n::label("long-content-truncated")),
-                    )
-                },
-            );
+                self.state.entry_edit.conflict && self.state.entry_edit.pending_exit.is_none(),
+                |body| body.child(self.edit_conflict_panel(cx)),
+            )
+            .child(self.entry_actions(revealed.is_some(), cx))
+            .when(preview.is_some(), |body| {
+                body.child(
+                    div()
+                        .typography(&self.state.theme, Type::SECONDARY)
+                        .text_color(rgb(self.state.theme.colors.muted))
+                        .child(i18n::label(
+                            if preview.is_some_and(|(_, omitted)| !omitted.is_empty()) {
+                                "long-content-truncated"
+                            } else {
+                                "editor-limit"
+                            },
+                        )),
+                )
+            });
         detail
             .child(self.entry_header(entry))
             .child(body)
@@ -124,6 +127,7 @@ impl PassApp {
 
     fn password_panel(
         &self,
+        editing: bool,
         preview: Option<&str>,
         window: &Window,
         cx: &mut Context<Self>,
@@ -132,7 +136,6 @@ impl PassApp {
         // Scroll long previews inside the panel so Reveal and Hide stay under the pointer.
         let preview_height = 3. * Type::PASSWORD.line_height;
         let height = preview_height + 2. * theme.spacing.panel_padding + 2.;
-        let editing = self.state.entry_edit.editing;
         let password = if editing {
             div().flex()
         } else {
@@ -140,7 +143,7 @@ impl PassApp {
         }
         .w_full()
         .min_w_0()
-        .min_h(px(height))
+        .h(px(height))
         .flex_shrink_0();
         if editing {
             password.child(self.composer_content_field(window, cx))

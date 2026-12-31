@@ -68,7 +68,7 @@ The app saves the absolute store path after successful initialization or when yo
 
 On launch, `--store` takes precedence over `PASSWORD_STORE_DIR`, then the saved path, then `~/.password-store`. If the saved store is missing, the app returns to setup at that path rather than switching stores.
 
-Save or cancel an edit before opening another store. Switching stores clears the search and cancels pending reveals and copies. Refreshing the current store keeps the search.
+Switching stores clears the search and cancels pending reveals and copies. Refreshing the current store keeps the search.
 
 During a save, move or duplicate, `Esc` requests cancellation. Wait for the result: a write that already finished stays on disk. If you cancel a generated password save, the app won't copy the password when the result arrives.
 
@@ -81,12 +81,12 @@ On Linux the folder picker tries the desktop portal and falls back to `zenity`. 
 ![Entries view showing fictional demo entries](docs/screenshots/entries.png)
 
 - **Search** full entry paths without decrypting anything. Type `work/email` for a continuous path or `email work` to match both terms in any order. Search ignores case, highlights matches, and temporarily expands matching folders. Clear the query to restore your folder layout.
-- **Reveal** a selected entry with `Enter`. The first line is shown as the password. Revealed content hides after 30 seconds, on `Escape`, on selection or search changes, on refresh, or when the window deactivates.
+- **Reveal** a selected entry with `Enter`. Click the revealed text or tab to it to edit. Use `Shift+Enter` for notes. **Save changes** appears only when the text differs from the original. Copy uses the complete draft and QR code uses its first line.
+- **Hide**, `Escape`, or navigating away asks you to keep editing or discard unsaved changes. **Switching windows or letting the 30-second timer expire discards edits without prompting.** Changing the text restarts the timer.
 - **Lock** the app with `Ctrl+L`. This hides entry names, clears search and discards unsaved drafts. It doesn't lock other apps or clear the GnuPG agent's cache. Press `Enter` to unlock with a software key or smartcard authorized for the store root. GnuPG may use cached authorization. `Escape` cancels the request and leaves the app locked. Demo mode skips verification.
 - **Show QR code** for a selected entry or a generated memorable password. For a hidden entry, the app stays on Entries during decryption. Use Cancel or Escape to stop it. The code opens after unlocking when the app has focus. Entry codes contain only the first line; anyone who sees the QR can read the secret. Codes render locally without external tools, files, or clipboard use, and close on Escape, selection/search changes, refresh, deactivation, or timeout.
 - **Copy** the complete entry, including notes, with `Ctrl+Shift+C` without revealing it. The previous clipboard item is restored after 45 seconds by default unless you've copied something else in the meantime.
 - **Create** an entry with `Ctrl+N`. The composer opens on **Pass default** and shows the configured password length and character pool before you save. Choose **Manual** to type the contents yourself or **Memorable phrase** to generate text you can edit.
-- **Edit** a revealed entry in place. Use `Shift+Enter` to add a line for notes. Replacing or deleting an entry requires confirmation.
 - **Move or rename** an entry by choosing an existing folder or entering a relative destination path. Choosing a folder keeps any new name you typed. Missing folders are created. Matching recipient sets preserve ciphertext; different recipients trigger GnuPG re-encryption before the original is removed. If the source changes during re-encryption, both copies are retained for recovery.
 - **Duplicate** creates an independent copy and selects it in the sidebar. Choose a different folder or enter a new name. The original stays in place and existing entries are never overwritten. Matching recipients require no unlock; different recipients may prompt for a PIN or touch to re-encrypt the copy.
 
