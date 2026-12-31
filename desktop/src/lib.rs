@@ -7,6 +7,8 @@ use device_verification::{DeviceVerification, State as VerificationState};
 #[path = "system/diagnostics.rs"]
 mod diagnostics;
 use diagnostics::trace;
+#[path = "system/operation_log.rs"]
+mod operation_log;
 #[path = "system/store_change_state.rs"]
 mod store_change_state;
 #[path = "system/store_config.rs"]

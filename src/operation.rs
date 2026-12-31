@@ -54,11 +54,20 @@ impl OperationStatus {
     }
 }
 
+/// Numeric fields only. The GnuPG location and recipient fields can identify a key.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GpgCodes {
+    pub error: Option<u32>,
+    pub failure: Option<u32>,
+    pub recipient_reason: Option<u8>,
+}
+
 /// A latest-value slot: status floods cannot build an unbounded event queue.
 /// Create a fresh slot per operation so obsolete workers cannot update a newer operation's UI.
 struct ProgressState {
     status: OperationStatus,
     card_observation: Option<CardObservation>,
+    codes: GpgCodes,
 }
 
 #[derive(Clone)]
@@ -73,6 +82,7 @@ impl OperationProgress {
             Arc::new(Mutex::new(ProgressState {
                 status: initial,
                 card_observation: None,
+                codes: GpgCodes::default(),
             })),
             #[cfg(all(test, unix))]
             Arc::default(),
@@ -99,6 +109,23 @@ impl OperationProgress {
             )
             .unwrap();
         assert_eq!(state.status.title, title, "operation hint was not received");
+    }
+
+    pub fn gpg_codes(&self) -> GpgCodes {
+        self.0
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .codes
+    }
+
+    pub(crate) fn update_codes(&self, update: impl FnOnce(&mut GpgCodes)) {
+        update(
+            &mut self
+                .0
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .codes,
+        );
     }
 
     pub fn snapshot(&self) -> OperationStatus {

@@ -210,6 +210,8 @@ See [GnuPG's smartcard documentation](https://www.gnupg.org/documentation/manual
 
 The startup output prints the diagnostics log path: `$XDG_STATE_HOME/gpui-pass/diagnostics.log`, or `~/.local/state/gpui-pass/diagnostics.log` when `XDG_STATE_HOME` is unset. Set `GPUI_PASS_LOG` to override it. Events also appear on stderr. The log includes renderer and card-operation timing, numeric errors and retry decisions; it excludes entry contents, PINs, card serials, key fingerprints, and raw subprocess output. It rotates at 1 MiB, retaining one previous file.
 
+For a failed unlock or save, look for `operation.failed`. Match `id` and `pid` to `operation.start` to identify the request. The result includes the operation kind, elapsed milliseconds, a fixed error label and the latest detected card and USB state. `gpg_error`, `gpg_failure`, `recipient_reason` and `last_card_event` appear only when reported. A connected card doesn't guarantee that GnuPG can use the required key. A successful operation records `operation.success`; cancellation records `operation.cancelled`. Copying or showing a QR code from already visible text doesn't launch GnuPG.
+
 Check `renderer.start` in the log for the graphics device GPUI selected. `software=true` means rendering is running on the CPU, as expected with Lavapipe in headless CI. On a desktop, check your graphics drivers if you see `llvmpipe` instead of your GPU.
 
 Launch with `GPUI_PASS_PERF=1 cargo run --manifest-path desktop/Cargo.toml` for five-second samples of renders, timer ticks, and render-tree build time (not layout, paint, or GPU work). An idle entries view should settle to zero renders. Use `--release` to measure the fully optimized build.

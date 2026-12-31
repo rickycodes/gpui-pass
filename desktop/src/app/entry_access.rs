@@ -46,12 +46,17 @@ impl PassApp {
         if self.state.demo {
             let _ = sender.send(demo_secret().map(|secret| (secret, None)));
         } else {
-            let Some(gpg) = self.operation_gpg(cx) else {
+            let Some(store) = self.state.store.clone() else {
                 self.state.session.fail_reveal(&request);
                 self.clear_qr();
                 return;
             };
-            let Some(store) = self.state.store.clone() else {
+            let kind = if matches!(self.state.qr, QrState::PreparingEntry) {
+                "qr"
+            } else {
+                "reveal"
+            };
+            let Some((gpg, operation)) = self.operation_gpg(kind, cx) else {
                 self.state.session.fail_reveal(&request);
                 self.clear_qr();
                 return;
@@ -60,10 +65,10 @@ impl PassApp {
             let cancel = request.cancellation.clone();
             let progress = request.progress.clone();
             std::thread::spawn(move || {
-                let _ = sender.send(
-                    gpg.decrypt_with_revision(&store, &entry, &cancel, &progress)
-                        .map(|(secret, revision)| (secret, Some(revision))),
-                );
+                let result = gpg
+                    .decrypt_with_revision(&store, &entry, &cancel, &progress)
+                    .map(|(secret, revision)| (secret, Some(revision)));
+                let _ = sender.send(operation.finish(result, Some(&progress)));
             });
         }
         self.state.reveal = Some((request, receiver));
@@ -128,12 +133,13 @@ impl PassApp {
             let Some(store) = self.state.store.clone() else {
                 return self.show_error(i18n::text("copy-entry-store-required"), cx);
             };
-            let Some(gpg) = self.operation_gpg(cx) else {
+            let Some((gpg, operation)) = self.operation_gpg("copy", cx) else {
                 return;
             };
             let worker_entry = entry.clone();
             Worker::start(status, move |cancel, progress| {
-                gpg.decrypt_with_progress(&store, &worker_entry, cancel, progress)
+                let result = gpg.decrypt_with_progress(&store, &worker_entry, cancel, progress);
+                operation.finish(result, Some(progress))
             })
         };
         self.state.copy_pending = Some(PendingCopy { entry, worker });

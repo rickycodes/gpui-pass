@@ -70,6 +70,7 @@ impl PassApp {
             self.state.yubikey_status.info = None;
         }
         self.apply_card_presence_hint(present, cx);
+        self.update_diagnostic_card();
     }
 
     fn clear_cached_card_identity(&mut self, cx: &mut Context<Self>) {

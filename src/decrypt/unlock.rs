@@ -12,8 +12,17 @@ impl Store {
 
 impl Gpg {
     /// Prove decryption access without reading an entry or writing a challenge to disk.
-    #[cfg(target_os = "linux")]
     pub fn verify_access(&self, policy: &UnlockPolicy, cancel: &Cancellation) -> Result<(), Error> {
+        self.verify_access_with_progress(policy, cancel, &OperationProgress::new(ENCRYPTING))
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn verify_access_with_progress(
+        &self,
+        policy: &UnlockPolicy,
+        cancel: &Cancellation,
+        progress: &OperationProgress,
+    ) -> Result<(), Error> {
         use rustix::fs::{MemfdFlags, memfd_create};
         use std::io::Seek;
 
@@ -28,15 +37,14 @@ impl Gpg {
             *byte = b'A' + (*byte & 31);
         }
         let challenge = Secret::from_bytes(bytes)?;
-        let progress = OperationProgress::new(ENCRYPTING);
         let ciphertext =
-            self.encrypt_secret(&challenge, &policy.0.recipients, cancel, &progress, false)?;
+            self.encrypt_secret(&challenge, &policy.0.recipients, cancel, progress, false)?;
         let mut file = File::from(
             memfd_create("gpui-pass-unlock", MemfdFlags::CLOEXEC).map_err(io::Error::from)?,
         );
         file.write_all(&ciphertext)?;
         file.rewind()?;
-        let answer = self.decrypt_file(file, cancel, &progress)?;
+        let answer = self.decrypt_file(file, cancel, progress)?;
         if answer.expose() != challenge.expose() {
             return Err(Error::DecryptionFailed);
         }
@@ -44,7 +52,12 @@ impl Gpg {
     }
 
     #[cfg(not(target_os = "linux"))]
-    pub fn verify_access(&self, _: &UnlockPolicy, _: &Cancellation) -> Result<(), Error> {
+    pub fn verify_access_with_progress(
+        &self,
+        _: &UnlockPolicy,
+        _: &Cancellation,
+        _: &OperationProgress,
+    ) -> Result<(), Error> {
         Err(Error::UnsupportedPlatform)
     }
 }

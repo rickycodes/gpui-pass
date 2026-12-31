@@ -16,7 +16,9 @@ pub use generator::{
     generate_memorable_password, generate_pass_default_password,
 };
 pub use hardening::harden_process;
-pub use operation::{CardEvent, CardObservation, OperationProgress, OperationStatus, StatusKind};
+pub use operation::{
+    CardEvent, CardObservation, GpgCodes, OperationProgress, OperationStatus, StatusKind,
+};
 pub use secret::Secret;
 pub use session::{REVEAL_DURATION, RevealRequest, Session};
 pub use store::{

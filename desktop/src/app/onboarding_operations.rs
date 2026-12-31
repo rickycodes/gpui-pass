@@ -134,12 +134,13 @@ impl PassApp {
         onboarding.recipient_pending = None;
         onboarding.recipient_choices.clear();
         onboarding.pending = Some(receiver);
+        let operation = self.start_operation("initialize");
         std::thread::spawn(move || {
             let result = (|| {
                 let signing_keys = configured_signing_keys()?;
                 initialize_store(&path, &executable, &recipients, &signing_keys)
             })();
-            let _ = sender.send(result);
+            let _ = sender.send(operation.finish(result, None));
         });
         self.clear_message();
         cx.notify();

@@ -56,12 +56,14 @@ fn reports_card_wait_before_completion_but_still_rejects_failed_plaintext() {
 #[test]
 fn missing_secret_key_status_returns_actionable_failure() {
     let (_dir, gpg, store, entry) = fake_gpg(
-        "sys.stderr.buffer.write(b'[GNUPG:] NO_SECKEY DEADBEEF12345678\\n[GNUPG:] DECRYPTION_FAILED\\n')\nsys.stderr.flush()\nsys.exit(2)",
+        "sys.stderr.buffer.write(b'[GNUPG:] NO_SECKEY DEADBEEF12345678\\n[GNUPG:] ERROR pkdecrypt_failed 67108881\\n[GNUPG:] DECRYPTION_FAILED\\n')\nsys.stderr.flush()\nsys.exit(2)",
     );
+    let progress = OperationProgress::new(UNLOCKING);
     assert!(matches!(
-        gpg.decrypt(&store, &entry, &Cancellation::default()),
+        gpg.decrypt_with_progress(&store, &entry, &Cancellation::default(), &progress),
         Err(Error::MissingSecretKey)
     ));
+    assert_eq!(progress.gpg_codes().error, Some(67108881));
     assert!(
         Error::MissingSecretKey
             .to_string()

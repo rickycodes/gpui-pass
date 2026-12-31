@@ -111,12 +111,18 @@ impl PassApp {
         let worker_cancel = cancel.clone();
         let (sender, result) = mpsc::sync_channel(1);
         self.state.lock.state = LockState::Checking(UnlockRequest { cancel, result });
+        let operation = self.start_operation("unlock");
         std::thread::spawn(move || {
+            let progress = OperationProgress::new(OperationStatus::working(
+                "status-unlocking-entry",
+                "status-entry-hidden-during-unlock",
+            ));
             let verified = Gpg::new(executable).and_then(|gpg| {
                 gpg.with_card_preflight(preflight)
-                    .verify_access(&policy, &worker_cancel)
+                    .verify_access_with_progress(&policy, &worker_cancel, &progress)
             });
-            let _ = sender.send(verified.map(|()| Instant::now()));
+            let result = verified.map(|()| Instant::now());
+            let _ = sender.send(operation.finish(result, Some(&progress)));
         });
         cx.notify();
     }

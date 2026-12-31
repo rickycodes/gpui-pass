@@ -128,11 +128,16 @@ impl PassApp {
                 Err(error) => return self.show_error(i18n::core_error(&error), cx),
             }
         };
-        let Some(gpg) = self.operation_gpg(cx) else {
-            return;
-        };
         let Some(store) = self.state.store.clone() else {
             return self.show_error(i18n::text("custom-entry-store-required"), cx);
+        };
+        let label = if revision.is_some() {
+            "replace"
+        } else {
+            "create"
+        };
+        let Some((gpg, operation)) = self.operation_gpg(label, cx) else {
+            return;
         };
         let kind = if revision.is_some() {
             SaveKind::Replace { pass_default }
@@ -152,36 +157,42 @@ impl PassApp {
             },
         );
         self.invalidate_store_change_scan();
-        self.state.saving = Some(PendingSave::start(kind, status, move |cancel, progress| {
-            if pass_default && revision.is_none() {
-                let secret = gpg.generate_pass_default_entry(&store, &entry, cancel, progress)?;
-                return Ok(SavedEntry::Composed {
-                    entry,
-                    generated: Some(secret),
-                });
-            }
-            let secret = match secret {
-                Some(secret) => secret,
-                None => generate_pass_default_password()?,
-            };
-            if let Some(revision) = revision {
-                if pass_default {
-                    gpg.update_generated_entry_if_unchanged(
-                        &store, &entry, &secret, &revision, cancel, progress,
-                    )?;
-                } else {
-                    gpg.update_entry_if_unchanged(
-                        &store, &entry, &secret, &revision, cancel, progress,
-                    )?;
+        self.state.saving = Some(PendingSave::start(
+            kind,
+            status,
+            operation,
+            move |cancel, progress| {
+                if pass_default && revision.is_none() {
+                    let secret =
+                        gpg.generate_pass_default_entry(&store, &entry, cancel, progress)?;
+                    return Ok(SavedEntry::Composed {
+                        entry,
+                        generated: Some(secret),
+                    });
                 }
-            } else {
-                gpg.create_entry(&store, &entry, &secret, cancel, progress)?;
-            }
-            Ok(SavedEntry::Composed {
-                entry,
-                generated: pass_default.then_some(secret),
-            })
-        }));
+                let secret = match secret {
+                    Some(secret) => secret,
+                    None => generate_pass_default_password()?,
+                };
+                if let Some(revision) = revision {
+                    if pass_default {
+                        gpg.update_generated_entry_if_unchanged(
+                            &store, &entry, &secret, &revision, cancel, progress,
+                        )?;
+                    } else {
+                        gpg.update_entry_if_unchanged(
+                            &store, &entry, &secret, &revision, cancel, progress,
+                        )?;
+                    }
+                } else {
+                    gpg.create_entry(&store, &entry, &secret, cancel, progress)?;
+                }
+                Ok(SavedEntry::Composed {
+                    entry,
+                    generated: pass_default.then_some(secret),
+                })
+            },
+        ));
         self.clear_message();
         cx.notify();
     }

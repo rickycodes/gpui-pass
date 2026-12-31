@@ -82,7 +82,11 @@ impl PassApp {
         let Some(store) = self.state.store.clone() else {
             return self.show_error(i18n::text("edit-entry-store-required"), cx);
         };
-        let Some(gpg) = self.operation_gpg(cx) else {
+        let label = match kind {
+            EntryTransfer::Move => "move",
+            EntryTransfer::Duplicate => "duplicate",
+        };
+        let Some((gpg, operation)) = self.operation_gpg(label, cx) else {
             return;
         };
         self.invalidate_store_change_scan();
@@ -99,7 +103,9 @@ impl PassApp {
         let pending = PendingMove {
             destination: destination.clone(),
             worker: Worker::start(status, move |cancel, progress| {
-                gpg.transfer_entry(kind, &store, &source, &destination, cancel, progress)
+                let result =
+                    gpg.transfer_entry(kind, &store, &source, &destination, cancel, progress);
+                operation.finish(result, Some(progress))
             }),
         };
         if let Some(dialog) = &mut self.state.move_dialog {

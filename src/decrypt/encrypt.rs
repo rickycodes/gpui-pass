@@ -17,6 +17,7 @@ impl Gpg {
             return Err(Error::MissingRecipients);
         }
         progress.update(ENCRYPTING);
+        progress.update_codes(|codes| *codes = Default::default());
         let mut command = Command::new(&self.executable);
         command.args(GPG_BASE_ARGS).args(GPG_STREAM_ARGS).args([
             "--no-encrypt-to",
@@ -85,6 +86,15 @@ impl Gpg {
                                 error.kind(),
                                 io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
                             ) => {}
+                        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {
+                            // GPG may reject a recipient before reading stdin.
+                            statuses
+                                .drain(&mut stderr, progress)
+                                .map_err(|_| Error::EncryptionFailed)?;
+                            return Err(statuses
+                                .failure()
+                                .map_or(Error::EncryptionFailed, GpgFailure::into_error));
+                        }
                         Err(_) => return Err(Error::EncryptionFailed),
                     }
                 }
@@ -119,6 +129,10 @@ impl Gpg {
             }
             if let Some(status) = child.0.try_wait().map_err(|_| Error::EncryptionFailed)? {
                 if !status.success() {
+                    // The child may have written its failure after the previous drain.
+                    statuses
+                        .drain(&mut stderr, progress)
+                        .map_err(|_| Error::EncryptionFailed)?;
                     return Err(statuses
                         .failure()
                         .map_or(Error::EncryptionFailed, GpgFailure::into_error));

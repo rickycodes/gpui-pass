@@ -161,17 +161,20 @@ fn detached_recipient_signatures_require_configured_trust_key() {
 #[test]
 fn unusable_recipient_status_returns_actionable_failure() {
     let (_dir, gpg, _, _) = fake_gpg(
-        "sys.stderr.buffer.write(b'[GNUPG:] INV_RECP 1 missing@example.test\\n[GNUPG:] NO_RECP 0\\n')\nsys.stderr.flush()\nsys.exit(2)",
+        "sys.stderr.buffer.write(b'[GNUPG:] INV_RECP 1 missing@example.test\\n[GNUPG:] NO_RECP 0\\n[GNUPG:] FAILURE encrypt 53\\n')\nsys.stderr.flush()\nsys.exit(2)",
     );
     let secret = Secret::from_bytes(Zeroizing::new(b"secret".to_vec())).unwrap();
+    let progress = OperationProgress::new(ENCRYPTING);
     assert!(matches!(
         gpg.encrypt_secret(
             &secret,
             &["missing@example.test".into()],
             &Cancellation::default(),
-            &OperationProgress::new(ENCRYPTING),
+            &progress,
             false,
         ),
         Err(Error::RecipientUnavailable)
     ));
+    assert_eq!(progress.gpg_codes().recipient_reason, Some(1));
+    assert_eq!(progress.gpg_codes().failure, Some(53));
 }

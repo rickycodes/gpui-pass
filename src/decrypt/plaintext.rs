@@ -9,6 +9,7 @@ impl Gpg {
         progress: &OperationProgress,
     ) -> Result<Secret, Error> {
         use rustix::fs::{OFlags, fcntl_setfl};
+        progress.update_codes(|codes| *codes = Default::default());
         if self.card_preflight {
             self.check_card_before_decrypt(&mut encrypted, cancel, progress)?;
         }
@@ -92,6 +93,9 @@ impl Gpg {
             if let Some(status) = child.0.try_wait().map_err(|_| Error::DecryptionFailed)? {
                 // GPG can emit plaintext before detecting an integrity failure. Never publish it.
                 if !status.success() {
+                    statuses
+                        .drain(&mut stderr, progress)
+                        .map_err(|_| Error::DecryptionFailed)?;
                     return Err(statuses
                         .failure()
                         .map_or(Error::DecryptionFailed, GpgFailure::into_error));

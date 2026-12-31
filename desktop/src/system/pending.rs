@@ -74,11 +74,14 @@ impl PendingSave {
     pub fn start(
         kind: SaveKind,
         status: OperationStatus,
+        operation: operation_log::Operation,
         work: impl FnOnce(&Cancellation, &OperationProgress) -> SaveResult + Send + 'static,
     ) -> Self {
         Self {
             kind,
-            worker: Worker::start(status, work),
+            worker: Worker::start(status, move |cancel, progress| {
+                operation.finish(work(cancel, progress), Some(progress))
+            }),
         }
     }
 }

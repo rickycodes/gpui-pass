@@ -175,6 +175,7 @@ pub(crate) struct AppState {
     pub(super) navigation: Navigation,
     pub(super) notification: Option<TransientNotification>,
     pub(super) last_operation_status: Option<OperationStatus>,
+    pub(super) operation_log: operation_log::OperationLog,
 }
 
 impl AppState {
@@ -297,6 +298,7 @@ impl AppState {
             navigation: Navigation::default(),
             notification: None,
             last_operation_status: None,
+            operation_log: Default::default(),
         }
     }
 }

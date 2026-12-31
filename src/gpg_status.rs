@@ -105,7 +105,9 @@ impl StatusReader {
     fn push(&mut self, byte: u8, progress: &OperationProgress) {
         if byte == b'\n' {
             if !self.discard_line {
-                if let Some((status, card_event, failure)) = decode(&self.line[..self.used]) {
+                let line = &self.line[..self.used];
+                record_codes(line, progress);
+                if let Some((status, card_event, failure)) = decode(line) {
                     if let Some(status) = status {
                         progress.update(status);
                     }
@@ -140,6 +142,44 @@ impl StatusReader {
             }
         }
     }
+}
+
+// Never interpret other numeric tokens (notably NO_SECKEY key IDs) as diagnostics.
+fn record_codes(line: &[u8], progress: &OperationProgress) {
+    let Some(payload) = line.strip_prefix(b"[GNUPG:] ") else {
+        return;
+    };
+    let mut fields = payload
+        .split(|byte| byte.is_ascii_whitespace())
+        .filter(|part| !part.is_empty());
+    let Some(tag) = fields.next() else { return };
+    let value = match tag {
+        b"ERROR" | b"FAILURE" => fields.nth(1),
+        b"INV_RECP" => fields.next().filter(|_| fields.next().is_some()),
+        _ => return,
+    };
+    let Some(value) = value.filter(|v| v.len() <= 10 && is_number(v)) else {
+        return;
+    };
+    let Some(code) = std::str::from_utf8(value)
+        .ok()
+        .and_then(|v| v.parse::<u32>().ok())
+    else {
+        return;
+    };
+    progress.update_codes(|codes| match tag {
+        b"ERROR" => {
+            codes.error.get_or_insert(code);
+        }
+        b"FAILURE" => {
+            codes.failure.get_or_insert(code);
+        }
+        _ => {
+            if let Ok(reason) = u8::try_from(code) {
+                codes.recipient_reason.get_or_insert(reason);
+            }
+        }
+    });
 }
 
 fn decode(
@@ -213,6 +253,37 @@ mod tests {
         ] {
             assert!(decode(line).is_none());
         }
+    }
+
+    #[test]
+    fn diagnostic_codes_ignore_identifiers_malformed_and_overflowing_fields() {
+        let progress = OperationProgress::new(UNLOCKING);
+        let mut reader = StatusReader::new();
+        for line in [
+            "[GNUPG:] NO_SECKEY 1234567890123456",
+            "[GNUPG:] USERID_HINT 123 456",
+            "[GNUPG:] ERROR private-location 4294967296",
+            "[GNUPG:] ERROR private-location +22",
+            "[GNUPG:] FAILURE location 42junk",
+            "untrusted [GNUPG:] ERROR location 22",
+            "[GNUPG:] INV_RECP 256 user@example.invalid",
+            "[GNUPG:] INV_RECP 3",
+        ] {
+            reader.drain(&mut line.as_bytes(), &progress).unwrap();
+            reader.push(b'\n', &progress);
+        }
+        assert_eq!(progress.gpg_codes(), crate::GpgCodes::default());
+        reader
+            .drain(&mut &b"[GNUPG:] ERROR private-location 12"[..], &progress)
+            .unwrap();
+        assert_eq!(progress.gpg_codes().error, None);
+        reader
+            .drain(
+                &mut &b"3 private text\n[GNUPG:] ERROR later 456\n"[..],
+                &progress,
+            )
+            .unwrap();
+        assert_eq!(progress.gpg_codes().error, Some(123));
     }
 
     #[test]

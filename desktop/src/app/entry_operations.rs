@@ -139,7 +139,7 @@ impl PassApp {
             Ok(secret) => secret,
             Err(error) => return self.show_error(i18n::core_error(&error), cx),
         };
-        let Some(gpg) = self.operation_gpg(cx) else {
+        let Some((gpg, operation)) = self.operation_gpg("edit", cx) else {
             return;
         };
         let status = OperationStatus::working(
@@ -150,6 +150,7 @@ impl PassApp {
         self.state.saving = Some(PendingSave::start(
             SaveKind::Edit,
             status,
+            operation,
             move |cancel, progress| {
                 let revision = gpg.update_entry_if_unchanged(
                     &store, &entry, &secret, &revision, cancel, progress,

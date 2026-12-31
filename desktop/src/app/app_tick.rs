@@ -259,11 +259,33 @@ impl PassApp {
         cx.notify();
     }
 
-    pub(crate) fn operation_gpg(&mut self, cx: &mut Context<Self>) -> Option<Gpg> {
+    pub(crate) fn update_diagnostic_card(&self) {
+        self.state.operation_log.update(
+            self.state.card_status.connection,
+            self.state.yubikey_usb_watcher.present,
+            self.state.card_status.details.is_some(),
+        );
+    }
+
+    pub(crate) fn start_operation(&self, kind: &'static str) -> operation_log::Operation {
+        self.update_diagnostic_card();
+        self.state.operation_log.start(kind)
+    }
+
+    pub(crate) fn operation_gpg(
+        &mut self,
+        kind: &'static str,
+        cx: &mut Context<Self>,
+    ) -> Option<(Gpg, operation_log::Operation)> {
+        let operation = self.start_operation(kind);
         match Gpg::new(&self.state.gpg) {
-            Ok(gpg) => Some(gpg.with_card_preflight(self.state.needs_card_preflight())),
+            Ok(gpg) => Some((
+                gpg.with_card_preflight(self.state.needs_card_preflight()),
+                operation,
+            )),
             Err(error) => {
                 self.show_error(i18n::core_error(&error), cx);
+                let _ = operation.finish::<()>(Err(error), None);
                 None
             }
         }

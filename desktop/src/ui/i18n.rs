@@ -68,7 +68,7 @@ pub fn text_with_args(id: &str, args: &FluentArgs<'_>) -> String {
         .format(id, Some(args))
         .into_owned()
 }
-fn core_error_id(error: &gpui_pass_core::Error) -> &'static str {
+pub(crate) fn core_error_id(error: &gpui_pass_core::Error) -> &'static str {
     use gpui_pass_core::Error;
 
     match error {
