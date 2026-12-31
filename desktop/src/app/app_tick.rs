@@ -175,19 +175,36 @@ impl PassApp {
         };
         let save = self.state.saving.take().expect("save was pending");
         let cancelled = save.worker.cancellation.is_cancelled();
-        if save.kind == SaveKind::Edit {
-            if cancelled || matches!(result, Some(Ok(_))) {
+        if cancelled {
+            if save.kind == SaveKind::Edit {
                 self.cancel_edit(cx);
+            } else {
+                self.close_composer(cx);
             }
-        } else if cancelled {
-            self.close_composer(cx);
         }
         match result.transpose() {
-            Ok(Some((entry, _))) if save.kind == SaveKind::Edit => {
-                self.state.session.select(Some(entry));
+            Ok(Some(SavedEntry::Edited {
+                entry,
+                revision,
+                secret,
+            })) => {
+                let now = Instant::now();
+                if self.state.active
+                    && self.state.entry_edit.editing
+                    && self.state.session.accept_saved_edit(&entry, secret, now)
+                {
+                    let edit = &mut self.state.entry_edit;
+                    edit.dirty = false;
+                    edit.conflict = false;
+                    edit.revision = Some(revision);
+                    self.state.revealed_revision = Some(revision);
+                    self.state.seconds = self.state.session.remaining_seconds(now);
+                } else {
+                    self.clear_edit();
+                }
                 self.set_success(i18n::text("entry-updated"));
             }
-            Ok(Some((entry, generated))) => {
+            Ok(Some(SavedEntry::Composed { entry, generated })) => {
                 let index = self.state.insert_entry(entry);
                 self.state.query.clear();
                 self.state.selection = 0..0;

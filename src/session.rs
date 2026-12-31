@@ -160,6 +160,15 @@ impl<T: Ord> Session<T> {
 }
 
 impl Session<Instant> {
+    /// Advance an existing reveal only. A late write must never reopen a secret.
+    pub fn accept_saved_edit(&mut self, entry: &Entry, secret: Secret, now: Instant) -> bool {
+        if self.selected() != Some(entry) || !self.record_edit(now) {
+            return false;
+        }
+        self.visible = Some(secret);
+        true
+    }
+
     pub fn remaining_seconds(&self, now: Instant) -> u64 {
         self.deadline.as_ref().map_or(0, |deadline| {
             deadline

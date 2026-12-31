@@ -5,6 +5,9 @@ impl PassApp {
         if !self.state.entry_edit.dirty {
             return false;
         }
+        if self.state.saving.is_some() {
+            return true;
+        }
         self.state.entry_edit.pending_exit = Some(exit);
         cx.notify();
         true

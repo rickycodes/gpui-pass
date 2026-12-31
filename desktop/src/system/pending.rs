@@ -1,7 +1,19 @@
 use super::*;
 
 pub(super) type MoveResult = Result<bool, Error>;
-type SaveResult = Result<(Entry, Option<Secret>), Error>;
+pub(super) enum SavedEntry {
+    Edited {
+        entry: Entry,
+        revision: EntryRevision,
+        secret: Secret,
+    },
+    Composed {
+        entry: Entry,
+        generated: Option<Secret>,
+    },
+}
+
+type SaveResult = Result<SavedEntry, Error>;
 
 /// Keep cancellation tied to ownership of the result, even when a screen closes.
 pub(super) struct Worker<T> {

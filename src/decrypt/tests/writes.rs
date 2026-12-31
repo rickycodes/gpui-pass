@@ -45,6 +45,29 @@ fn checked_updates_preserve_external_changes_before_or_during_encryption() {
 }
 
 #[test]
+fn checked_save_returns_the_revision_for_a_followup_edit() {
+    let (dir, gpg, store, entry) =
+        fake_gpg("sys.stdout.buffer.write(b'cipher:' + sys.stdin.buffer.read())");
+    fs::write(dir.path().join(".gpg-id"), b"fixture-recipient\n").unwrap();
+    let secret = Secret::from_bytes(Zeroizing::new(b"updated".to_vec())).unwrap();
+    let update = |revision: &EntryRevision| {
+        gpg.update_entry_if_unchanged(
+            &store,
+            &entry,
+            &secret,
+            revision,
+            &Cancellation::default(),
+            &OperationProgress::new(ENCRYPTING),
+        )
+    };
+    let first = update(&store.entry_revision(&entry).unwrap()).unwrap();
+    let second = update(&first).unwrap();
+    assert_eq!(second, store.entry_revision(&entry).unwrap());
+    fs::write(dir.path().join("entry.gpg"), b"another writer").unwrap();
+    assert!(matches!(update(&second), Err(Error::EntryConflict)));
+}
+
+#[test]
 fn edits_preserve_exact_multiline_bytes_and_generated_entries_add_one_newline() {
     let (dir, gpg, store, entry) =
         fake_gpg("sys.stdout.buffer.write(b'cipher:' + sys.stdin.buffer.read())");

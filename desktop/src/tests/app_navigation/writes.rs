@@ -1,10 +1,7 @@
 use super::*;
 
 // Deliver the worker result explicitly so both sides of the commit race are deterministic.
-fn pending_save(
-    app: &mut PassApp,
-    kind: SaveKind,
-) -> mpsc::SyncSender<Result<(Entry, Option<Secret>), Error>> {
+fn pending_save(app: &mut PassApp, kind: SaveKind) -> mpsc::SyncSender<Result<SavedEntry, Error>> {
     let (sender, receiver) = mpsc::sync_channel(1);
     app.state.saving = Some(PendingSave {
         kind,
@@ -60,7 +57,12 @@ fn escape_after_publication_keeps_entry_without_copying_password(cx: &mut gpui::
             );
             let entry = Entry::from_relative_file("created.gpg").unwrap();
             let secret = Secret::from_bytes(Zeroizing::new(b"generated".to_vec())).unwrap();
-            sender.send(Ok((entry.clone(), Some(secret)))).unwrap();
+            sender
+                .send(Ok(SavedEntry::Composed {
+                    entry: entry.clone(),
+                    generated: Some(secret),
+                }))
+                .unwrap();
             app.tick(cx);
             assert_eq!(app.active_screen(), Screen::Entries);
             assert!(app.state.entries.contains(&entry));
@@ -76,24 +78,108 @@ fn escape_after_publication_keeps_entry_without_copying_password(cx: &mut gpui::
 }
 
 #[gpui::test]
+fn saved_edit_becomes_the_new_baseline_without_reopening_a_hidden_entry(
+    cx: &mut gpui::TestAppContext,
+) {
+    let (window, _directory) = open_test_store(cx);
+    window
+        .update(cx, |app, _, cx| {
+            let entry = app.state.session.selected().unwrap().clone();
+            let revision = app
+                .state
+                .store
+                .as_ref()
+                .unwrap()
+                .entry_revision(&entry)
+                .unwrap();
+            for boundary in ["visible", "deactivate", "expire", "cancel"] {
+                app.set_window_active(true);
+                reveal_demo_entry(app, Instant::now());
+                app.begin_edit(cx);
+                app.replace_composer_content(None, "updated ", cx);
+                let secret = app.state.composer_secret().unwrap();
+                let sender = pending_save(app, SaveKind::Edit);
+                match boundary {
+                    "deactivate" => {
+                        app.set_window_active(false);
+                        app.set_window_active(true);
+                    }
+                    "expire" => {
+                        app.state
+                            .session
+                            .record_edit(Instant::now() - gpui_pass_core::REVEAL_DURATION);
+                    }
+                    "cancel" => app.hide(cx),
+                    _ => {
+                        app.state
+                            .session
+                            .record_edit(Instant::now() - Duration::from_secs(20));
+                    }
+                }
+                sender
+                    .send(Ok(SavedEntry::Edited {
+                        entry: entry.clone(),
+                        revision,
+                        secret,
+                    }))
+                    .unwrap();
+                app.tick(cx);
+                assert!(!app.state.entry_edit.dirty);
+                assert!(app.state.saving.is_none());
+                if boundary == "visible" {
+                    assert_eq!(app.state.seconds, 30);
+                    assert_eq!(app.state.entry_edit.revision, Some(revision));
+                    assert_eq!(app.state.revealed_revision, Some(revision));
+                    assert_eq!(
+                        app.visible_entry(Instant::now()),
+                        Some("updated demo secret")
+                    );
+                    assert!(app.can_modify_entry());
+                    app.replace_composer_content(Some(0..8), "", cx);
+                    assert!(app.state.entry_edit.dirty);
+                    app.replace_composer_content(Some(0..0), "updated ", cx);
+                    assert!(!app.state.entry_edit.dirty);
+                    app.hide(cx);
+                }
+                assert!(app.visible_entry(Instant::now()).is_none());
+                assert!(app.state.composer_content.is_empty());
+            }
+        })
+        .unwrap();
+}
+
+#[gpui::test]
 fn cancelling_an_edit_waits_for_the_result_and_blocks_further_changes(
     cx: &mut gpui::TestAppContext,
 ) {
     let (window, _directory) = open_test_store(cx);
-    let sender = window
+    window
         .update(cx, |app, window, cx| {
             reveal_demo_entry(app, Instant::now());
             app.begin_edit(cx);
             app.state.composer_content_focus.focus(window, cx);
             app.replace_composer_content(None, "updated ", cx);
-            pending_save(app, SaveKind::Edit)
         })
         .unwrap();
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_accessibility_activation();
     visual.run_until_parked();
+    let save = visual.debug_bounds("save-entry-edit").unwrap();
+    let sender = window
+        .update(cx, |app, _, cx| {
+            let sender = pending_save(app, SaveKind::Edit);
+            cx.notify();
+            sender
+        })
+        .unwrap();
+    visual.run_until_parked();
+    assert_eq!(visual.debug_bounds("save-entry-edit"), Some(save));
+    assert!(!accessibility::button_clickable(
+        &mut visual,
+        "save-changes"
+    ));
     visual.simulate_input("not saved");
-    let cancel = visual.debug_bounds("cancel-entry-edit").unwrap();
-    visual.simulate_click(cancel.center(), gpui::Modifiers::default());
+    visual.simulate_keystrokes("escape");
     window
         .update(cx, |app, _, cx| {
             assert!(app.state.entry_edit.editing);

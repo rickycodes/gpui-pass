@@ -155,7 +155,10 @@ impl PassApp {
         self.state.saving = Some(PendingSave::start(kind, status, move |cancel, progress| {
             if pass_default && revision.is_none() {
                 let secret = gpg.generate_pass_default_entry(&store, &entry, cancel, progress)?;
-                return Ok((entry, Some(secret)));
+                return Ok(SavedEntry::Composed {
+                    entry,
+                    generated: Some(secret),
+                });
             }
             let secret = match secret {
                 Some(secret) => secret,
@@ -174,7 +177,10 @@ impl PassApp {
             } else {
                 gpg.create_entry(&store, &entry, &secret, cancel, progress)?;
             }
-            Ok((entry, pass_default.then_some(secret)))
+            Ok(SavedEntry::Composed {
+                entry,
+                generated: pass_default.then_some(secret),
+            })
         }));
         self.clear_message();
         cx.notify();

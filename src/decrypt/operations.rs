@@ -218,8 +218,10 @@ impl Gpg {
         }
         let revision = store.entry_revision(entry)?;
         self.update_entry_if_unchanged(store, entry, secret, &revision, cancel, progress)
+            .map(drop)
     }
 
+    /// Return the revision of the file published by this update.
     pub fn update_entry_if_unchanged(
         &self,
         store: &Store,
@@ -228,7 +230,7 @@ impl Gpg {
         expected: &EntryRevision,
         cancel: &Cancellation,
         progress: &OperationProgress,
-    ) -> Result<(), Error> {
+    ) -> Result<EntryRevision, Error> {
         if cancel.is_cancelled() {
             return Err(Error::Cancelled);
         }
@@ -262,7 +264,9 @@ impl Gpg {
         if cancel.is_cancelled() {
             return Err(Error::Cancelled);
         }
-        store.replace_entry(entry, &ciphertext, expected, &policy)
+        store
+            .replace_entry(entry, &ciphertext, expected, &policy)
+            .map(drop)
     }
 
     pub(crate) fn encrypt_new_entry(

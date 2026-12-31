@@ -30,7 +30,7 @@ mod cli;
 mod clipboard;
 #[path = "system/pending.rs"]
 mod pending;
-use pending::{MoveResult, PendingCopy, PendingMove, PendingSave, SaveKind, Worker};
+use pending::{MoveResult, PendingCopy, PendingMove, PendingSave, SaveKind, SavedEntry, Worker};
 #[path = "system/process_output.rs"]
 mod process_output;
 use clipboard::ClipboardState;

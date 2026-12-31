@@ -60,6 +60,7 @@ impl Store {
         policy: &RecipientPolicy,
     ) -> Result<(), Error> {
         self.write_entry(entry, None, policy, ciphertext, || Ok(()))
+            .map(drop)
     }
 
     /// Atomically replace an existing encrypted entry within the pinned store.
@@ -69,9 +70,11 @@ impl Store {
         ciphertext: &[u8],
         expected: &EntryRevision,
         policy: &RecipientPolicy,
-    ) -> Result<(), Error> {
+    ) -> Result<EntryRevision, Error> {
         self.check_revision(entry, expected)?;
-        self.write_entry(entry, Some(expected), policy, ciphertext, || Ok(()))
+        let published = self.write_entry(entry, Some(expected), policy, ciphertext, || Ok(()))?;
+        // A new lookup by name could pick up a different writer's replacement.
+        EntryRevision::from_file(&published)
     }
 
     pub fn entry_revision(&self, entry: &Entry) -> Result<EntryRevision, Error> {
@@ -149,7 +152,7 @@ impl Store {
         policy: &RecipientPolicy,
         mut ciphertext: impl Read,
         before_publish: impl FnOnce() -> Result<(), Error>,
-    ) -> Result<(), Error> {
+    ) -> Result<File, Error> {
         #[cfg(unix)]
         {
             use rustix::fs::{AtFlags, Mode, OFlags, linkat, openat, renameat, unlinkat};
@@ -179,7 +182,7 @@ impl Store {
                     .collect::<String>()
             );
             let temporary_os = std::ffi::OsStr::new(&temporary);
-            let file = File::from(
+            let mut file = File::from(
                 openat(
                     parent,
                     temporary_os,
@@ -193,7 +196,6 @@ impl Store {
                 .map_err(std::io::Error::from)?,
             );
             let write_result = (|| {
-                let mut file = file;
                 std::io::copy(&mut ciphertext, &mut file)?;
                 file.sync_all()?;
                 before_publish()?;
@@ -234,7 +236,7 @@ impl Store {
                 let _ = unlinkat(parent, temporary_os, AtFlags::empty());
                 return Err(error);
             }
-            Ok(())
+            Ok(file)
         }
         #[cfg(not(unix))]
         {

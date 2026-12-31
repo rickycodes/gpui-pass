@@ -146,34 +146,21 @@ impl PassApp {
                         .debug_selector(|| "unsaved-changes".to_owned()),
                 );
         }
-        let label = i18n::label(if saving {
-            "saving-changes"
-        } else {
-            "save-changes"
-        });
+        let label = i18n::label("save-changes");
         let save = if saving || self.state.entry_edit.conflict {
             theme.disabled_button("save-entry-edit", label)
         } else {
             theme
                 .button("save-entry-edit", label, ButtonStyle::Primary)
-                .on_click(cx.listener(|app, _, _, cx| app.save_edit(cx)))
+                .on_click(cx.listener(|app, _, window, cx| {
+                    app.state.composer_content_focus.focus(window, cx);
+                    app.save_edit(cx);
+                }))
         };
         row.child(
             save.min_w(theme.button_min_width(SAVE_LABEL_EM))
                 .debug_selector(|| "save-entry-edit".to_owned()),
         )
-        .when(saving, |row| {
-            row.child(
-                theme
-                    .button(
-                        "cancel-entry-edit",
-                        i18n::label("cancel"),
-                        ButtonStyle::Secondary,
-                    )
-                    .debug_selector(|| "cancel-entry-edit".to_owned())
-                    .on_click(cx.listener(|app, _, _, cx| app.hide(cx))),
-            )
-        })
     }
 
     fn file_actions(&self, cx: &mut Context<Self>) -> Div {
@@ -235,7 +222,10 @@ impl PassApp {
                 i18n::label("edit-conflict-overwrite"),
                 ButtonStyle::Danger,
             )
-            .on_click(cx.listener(|app, _, _, cx| app.overwrite_conflicted_edit(cx)));
+            .on_click(cx.listener(|app, _, window, cx| {
+                app.state.composer_content_focus.focus(window, cx);
+                app.overwrite_conflicted_edit(cx);
+            }));
         let discard = theme
             .button(
                 "discard-conflicted-edit",

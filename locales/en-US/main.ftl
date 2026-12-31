@@ -92,7 +92,6 @@ cancel-operation = Cancel operation
 move-entry-complete = Entry moved; the encrypted file was preserved.
 move-entry-reencrypted = Entry moved and re-encrypted for the destination recipients.
 move-entry-incomplete = The move could not be confirmed. Refresh the store and inspect both paths before retrying.
-saving-changes = Saving…
 copy-entry = Copy
 copying-entry = Copying…
 restore-now = Restore now

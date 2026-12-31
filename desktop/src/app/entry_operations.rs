@@ -151,10 +151,14 @@ impl PassApp {
             SaveKind::Edit,
             status,
             move |cancel, progress| {
-                gpg.update_entry_if_unchanged(
+                let revision = gpg.update_entry_if_unchanged(
                     &store, &entry, &secret, &revision, cancel, progress,
                 )?;
-                Ok((entry, None))
+                Ok(SavedEntry::Edited {
+                    entry,
+                    revision,
+                    secret,
+                })
             },
         ));
         self.clear_message();
