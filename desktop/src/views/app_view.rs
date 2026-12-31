@@ -60,12 +60,7 @@ impl Render for PassApp {
                 })
                 .when(screen == Screen::Locked, |view| view.key_context("Locked"))
                 .track_focus(&self.state.focus)
-                .when(
-                    matches!(screen, Screen::Entries | Screen::CardStatus),
-                    |view| {
-                        view.child(self.titlebar("titlebar", Some(self.navigation_links(cx)), cx))
-                    },
-                )
+                .child(self.titlebar(screen, cx))
                 .child(main_content)
                 .when(
                     !matches!(

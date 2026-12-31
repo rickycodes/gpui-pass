@@ -230,7 +230,12 @@ impl PassApp {
             .scrollable_form(window, "onboarding-content-scroll", panel)
             .aria_label(title)
             .when_some(dry_run, |form, label| form.aria_description(label));
-        self.form_window("onboarding-window", form, cx)
+        div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .child(form)
             .children(menu)
             .into_any_element()
     }

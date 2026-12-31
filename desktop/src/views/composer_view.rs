@@ -33,10 +33,9 @@ impl PassApp {
             ))
             .child(self.composer_footer(cx));
 
-        let form = theme
+        theme
             .scrollable_form(window, "composer-content-scroll", panel)
-            .aria_label(title);
-        self.form_window("composer-window", form, cx)
+            .aria_label(title)
             .into_any_element()
     }
 }

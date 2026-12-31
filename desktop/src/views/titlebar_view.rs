@@ -1,28 +1,7 @@
 use super::*;
 
 impl PassApp {
-    pub(super) fn form_window(
-        &self,
-        id: &'static str,
-        form: gpui::Stateful<Div>,
-        cx: &mut Context<Self>,
-    ) -> gpui::Stateful<Div> {
-        div()
-            .id(id)
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .flex_col()
-            .child(self.titlebar("form-titlebar", None, cx))
-            .child(form)
-    }
-
-    pub(super) fn titlebar(
-        &self,
-        id: &'static str,
-        navigation: Option<gpui::AnyElement>,
-        cx: &mut Context<Self>,
-    ) -> gpui::AnyElement {
+    pub(super) fn titlebar(&self, screen: Screen, cx: &mut Context<Self>) -> gpui::AnyElement {
         let logo = if self.can_focus_search() {
             self.state
                 .theme
@@ -35,15 +14,30 @@ impl PassApp {
         } else {
             div().id("home-logo")
         };
+        // Keep Tab inside the dialog even when window controls are visible.
+        let tab_stop = !matches!(
+            screen,
+            Screen::MoveEntry | Screen::Confirmation | Screen::QrCode
+        );
         let right = div()
             .flex()
             .items_center()
             .gap(px(space::SM))
-            .children(navigation)
-            .child(self.window_control_button("minimize-window", false, cx))
-            .child(self.window_control_button("close-window", true, cx));
+            .when(
+                matches!(screen, Screen::Entries | Screen::CardStatus),
+                |bar| bar.child(self.navigation_links(cx)),
+            )
+            .child(
+                self.window_control_button("minimize-window", false, cx)
+                    .tab_stop(tab_stop),
+            )
+            .child(
+                self.window_control_button("close-window", true, cx)
+                    .tab_stop(tab_stop),
+            );
         div()
-            .id(id)
+            .id("titlebar")
+            .debug_selector(|| "titlebar".to_owned())
             .w_full()
             .h(px(self.state.theme.spacing.chrome_height))
             .flex_shrink_0()
@@ -129,7 +123,7 @@ impl PassApp {
         id: &'static str,
         close: bool,
         cx: &mut Context<Self>,
-    ) -> gpui::AnyElement {
+    ) -> gpui::Stateful<Div> {
         let colors = &self.state.theme.colors;
         let (border, hover) = if close {
             (colors.danger_border, colors.danger_surface_hover)
@@ -159,13 +153,9 @@ impl PassApp {
                 .size(px(theme::chrome::ICON)),
             );
         if close {
-            button
-                .on_click(cx.listener(|_, _, _, cx| cx.quit()))
-                .into_any_element()
+            button.on_click(cx.listener(|_, _, _, cx| cx.quit()))
         } else {
-            button
-                .on_click(cx.listener(|_, _, window, _| window.minimize_window()))
-                .into_any_element()
+            button.on_click(cx.listener(|_, _, window, _| window.minimize_window()))
         }
     }
 }

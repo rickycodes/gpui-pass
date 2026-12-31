@@ -53,17 +53,10 @@ impl PassApp {
                         })),
                 )
             });
-        div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .child(self.titlebar("locked-titlebar", None, cx))
-            .child(
-                centered_screen("lock-screen")
-                    .role(gpui::Role::Dialog)
-                    .aria_label(title)
-                    .child(content),
-            )
+        centered_screen("lock-screen")
+            .role(gpui::Role::Dialog)
+            .aria_label(title)
+            .child(content)
             .into_any_element()
     }
 }

@@ -8,7 +8,7 @@ fn qr_screen_hides_entry_secret_and_expires(cx: &mut gpui::TestAppContext) {
     visual.simulate_resize(size(px(940.), px(640.)));
     visual.run_until_parked();
     let panel = visual.debug_bounds("qr-code-panel").unwrap();
-    assert!(panel.top() >= px(0.));
+    assert!(panel.top() >= visual.debug_bounds("titlebar").unwrap().bottom());
     assert!(panel.bottom() <= px(640. - Theme::default().spacing.chrome_height));
     window
         .update(cx, |app, _, cx| {

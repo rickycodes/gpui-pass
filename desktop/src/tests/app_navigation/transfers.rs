@@ -86,11 +86,16 @@ fn move_picker_previews_destination_and_dismisses_with_escape(cx: &mut gpui::Tes
     let (window, _directory) = open_test_store(cx);
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
+    visual.simulate_resize(size(px(940.), px(640.)));
+    visual.run_until_parked();
+    let titlebar = visual.debug_bounds("titlebar").unwrap();
     let move_button = visual.debug_bounds("move-entry").unwrap();
     let search = visual.debug_bounds("search-field").unwrap().center();
     visual.simulate_click(move_button.center(), gpui::Modifiers::default());
     visual.run_until_parked();
-    assert!(visual.debug_bounds("move-entry-dialog").is_some());
+    let dialog = visual.debug_bounds("move-entry-dialog").unwrap();
+    assert_eq!(visual.debug_bounds("titlebar"), Some(titlebar));
+    assert!(dialog.top() >= titlebar.bottom());
     visual.simulate_accessibility_activation();
     let confirm = visual.debug_bounds("confirm-move-entry").unwrap();
     let cancel = visual.debug_bounds("cancel-move-entry").unwrap();
