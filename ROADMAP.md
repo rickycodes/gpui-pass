@@ -9,7 +9,7 @@ The latest published release is [v1.3.0](https://github.com/rickycodes/gpui-pass
 - Copy, Reveal and QR code sit above Move, Duplicate and Delete.
   Unavailable actions stay in place during an unlock or copy. Delete stays
   with the other file actions and uses red text to distinguish it.
-- Edit revealed text directly. Save changes replaces the file actions until
+- Edit revealed text directly. **Save** replaces the file actions until
   the text matches the original. Hide and navigation ask before discarding
   edits inline; timeout, lock and window deactivation still clear them.
 - Long entries scroll inside the password preview so Reveal and Hide stay

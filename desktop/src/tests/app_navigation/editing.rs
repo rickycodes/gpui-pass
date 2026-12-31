@@ -41,7 +41,9 @@ fn reverting_restores_file_actions_and_discard_hides_without_moving_buttons(
     click(&mut visual, "reveal");
     assert_eq!(visual.debug_bounds("reveal"), Some(hide));
     let discard = visual.debug_bounds("discard-changes").unwrap();
-    assert!(discard.bottom() <= px(640. - Theme::default().spacing.chrome_height));
+    let question = visual.debug_bounds("unsaved-changes").unwrap();
+    assert!(question.top() >= discard.bottom());
+    assert!(question.bottom() <= px(640. - Theme::default().spacing.chrome_height));
     assert_eq!(
         discard.top(),
         visual.debug_bounds("keep-editing").unwrap().top()

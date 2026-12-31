@@ -4,7 +4,7 @@ use super::*;
 const REVEAL_LABEL_EM: f32 = 4.;
 const QR_LABEL_EM: f32 = 4.5;
 const COPY_LABEL_EM: f32 = 5.25;
-const SAVE_LABEL_EM: f32 = 7.5;
+const SAVE_LABEL_EM: f32 = 4.5;
 
 impl PassApp {
     pub(super) fn entry_actions(&self, revealed: bool, cx: &mut Context<Self>) -> Div {
@@ -112,13 +112,7 @@ impl PassApp {
         let theme = &self.state.theme;
         let row = div().flex().flex_wrap().items_center().gap(px(space::SM));
         if !saving && self.state.entry_edit.pending_exit.is_some() {
-            return row
-                .child(
-                    status_text("unsaved-changes", i18n::label("unsaved-changes"), true)
-                        .typography(theme, Type::SECONDARY)
-                        .text_color(rgb(theme.colors.danger))
-                        .debug_selector(|| "unsaved-changes".to_owned()),
-                )
+            let buttons = row
                 .child(
                     theme
                         .button(
@@ -126,7 +120,6 @@ impl PassApp {
                             i18n::label("keep-editing"),
                             ButtonStyle::Secondary,
                         )
-                        .px(px(space::SM))
                         .track_focus(&self.state.keyboard[FocusTarget::KeepEditing])
                         .debug_selector(|| "keep-editing".to_owned())
                         .on_click(cx.listener(|app, _, window, cx| app.keep_editing(window, cx))),
@@ -138,9 +131,19 @@ impl PassApp {
                             i18n::label("discard-changes"),
                             ButtonStyle::Danger,
                         )
-                        .px(px(space::SM))
                         .debug_selector(|| "discard-changes".to_owned())
                         .on_click(cx.listener(|app, _, window, cx| app.discard_edit(window, cx))),
+                );
+            return div()
+                .flex()
+                .flex_col()
+                .gap(px(space::SM))
+                .child(buttons)
+                .child(
+                    status_text("unsaved-changes", i18n::label("unsaved-changes"), true)
+                        .typography(theme, Type::BODY)
+                        .text_color(rgb(theme.colors.muted))
+                        .debug_selector(|| "unsaved-changes".to_owned()),
                 );
         }
         let label = i18n::label(if saving {
