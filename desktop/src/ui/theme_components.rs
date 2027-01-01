@@ -126,7 +126,7 @@ impl Theme {
                     .rounded(px(self.radii.control.min(theme_tokens::DEFAULT_RADIUS)))
                     .border_1()
                     .border_color(self.colors.divider())
-                    .bg(rgb(self.colors.nav_background))
+                    .bg(rgb(self.colors.shortcut_background))
                     .text_color(rgb(self.colors.nav_muted))
                     .typography(self, Type::METADATA)
                     .child(keys),

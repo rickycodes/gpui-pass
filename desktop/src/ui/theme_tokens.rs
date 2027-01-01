@@ -84,9 +84,10 @@ palette! {
     nav_highlight: 0x3c4749,
     nav_muted: 0xadb6b5,
     nav_selected: 0x88d6b4,
-    nav_background: 0x141718,
+    nav_background: 0x1e2224,
     nav_foreground: 0xeff2f1,
-    nav_hover: 0x303537,
+    nav_hover: 0x353b3d,
+    shortcut_background: 0x141718,
     selection: 0x88d6b459,
 }
 
