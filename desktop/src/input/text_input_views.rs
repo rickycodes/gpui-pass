@@ -22,6 +22,10 @@ impl PassApp {
         self.state
             .theme
             .input_field("entry-editor-field", focused)
+            .when(!focused && self.state.saving.is_none(), |field| {
+                let border = rgb(self.state.theme.colors.muted);
+                field.hover(move |style| style.border_color(border))
+            })
             .debug_selector(|| "entry-editor-field".to_owned())
             // The editor can hold a complete decrypted entry. Never expose its value.
             .role(gpui::Role::PasswordInput)

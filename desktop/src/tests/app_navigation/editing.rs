@@ -29,7 +29,12 @@ fn reverting_restores_file_actions_and_discard_hides_without_moving_buttons(
     visual.simulate_keystrokes("ctrl-a");
     visual.simulate_input("new value");
     visual.run_until_parked();
-    assert!(visual.debug_bounds("save-entry-edit").is_some());
+    let save = visual.debug_bounds("save-entry-edit").unwrap();
+    assert_eq!(save.top(), hide.top());
+    assert_eq!(
+        save.right(),
+        visual.debug_bounds("entry-editor-field").unwrap().right()
+    );
     assert!(visual.debug_bounds("delete-entry").is_none());
     visual.simulate_keystrokes("ctrl-a");
     visual.simulate_input("demo secret");

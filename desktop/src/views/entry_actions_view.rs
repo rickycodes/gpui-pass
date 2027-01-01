@@ -48,13 +48,19 @@ impl PassApp {
                     .debug_selector(|| "reveal".to_owned()),
             )
             .child(self.qr_button(preparing_qr, cx));
-        div().flex().flex_col().gap(px(space::SM)).child(row).child(
-            if saving || self.state.entry_edit.dirty {
-                self.edit_actions(saving, cx)
-            } else {
-                self.file_actions(cx)
-            },
-        )
+        let editing = saving || self.state.entry_edit.dirty;
+        let confirming = !saving && self.state.entry_edit.pending_exit.is_some();
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(space::SM))
+            .child(row.when(editing && !confirming, |row| {
+                row.child(self.save_button(saving, cx).ml_auto())
+            }))
+            .when(confirming, |actions| {
+                actions.child(self.discard_actions(cx))
+            })
+            .when(!editing, |actions| actions.child(self.file_actions(cx)))
     }
 
     fn copy_button(&self, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
@@ -108,44 +114,49 @@ impl PassApp {
             .debug_selector(|| "show-entry-qr".to_owned())
     }
 
-    fn edit_actions(&self, saving: bool, cx: &mut Context<Self>) -> Div {
+    fn discard_actions(&self, cx: &mut Context<Self>) -> Div {
         let theme = &self.state.theme;
-        let row = div().flex().flex_wrap().items_center().gap(px(space::SM));
-        if !saving && self.state.entry_edit.pending_exit.is_some() {
-            let buttons = row
-                .child(
-                    theme
-                        .button(
-                            "keep-editing",
-                            i18n::label("keep-editing"),
-                            ButtonStyle::Secondary,
-                        )
-                        .track_focus(&self.state.keyboard[FocusTarget::KeepEditing])
-                        .debug_selector(|| "keep-editing".to_owned())
-                        .on_click(cx.listener(|app, _, window, cx| app.keep_editing(window, cx))),
-                )
-                .child(
-                    theme
-                        .button(
-                            "discard-changes",
-                            i18n::label("discard-changes"),
-                            ButtonStyle::Danger,
-                        )
-                        .debug_selector(|| "discard-changes".to_owned())
-                        .on_click(cx.listener(|app, _, window, cx| app.discard_edit(window, cx))),
-                );
-            return div()
-                .flex()
-                .flex_col()
-                .gap(px(space::SM))
-                .child(buttons)
-                .child(
-                    status_text("unsaved-changes", i18n::label("unsaved-changes"), true)
-                        .typography(theme, Type::BODY)
-                        .text_color(rgb(theme.colors.muted))
-                        .debug_selector(|| "unsaved-changes".to_owned()),
-                );
-        }
+        let buttons = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(space::SM))
+            .child(
+                theme
+                    .button(
+                        "keep-editing",
+                        i18n::label("keep-editing"),
+                        ButtonStyle::Secondary,
+                    )
+                    .track_focus(&self.state.keyboard[FocusTarget::KeepEditing])
+                    .debug_selector(|| "keep-editing".to_owned())
+                    .on_click(cx.listener(|app, _, window, cx| app.keep_editing(window, cx))),
+            )
+            .child(
+                theme
+                    .button(
+                        "discard-changes",
+                        i18n::label("discard-changes"),
+                        ButtonStyle::Danger,
+                    )
+                    .debug_selector(|| "discard-changes".to_owned())
+                    .on_click(cx.listener(|app, _, window, cx| app.discard_edit(window, cx))),
+            );
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(space::SM))
+            .child(buttons)
+            .child(
+                status_text("unsaved-changes", i18n::label("unsaved-changes"), true)
+                    .typography(theme, Type::BODY)
+                    .text_color(rgb(theme.colors.muted))
+                    .debug_selector(|| "unsaved-changes".to_owned()),
+            )
+    }
+
+    fn save_button(&self, saving: bool, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
+        let theme = &self.state.theme;
         let label = i18n::label("save-changes");
         let save = if saving || self.state.entry_edit.conflict {
             theme.disabled_button("save-entry-edit", label)
@@ -157,10 +168,8 @@ impl PassApp {
                     app.save_edit(cx);
                 }))
         };
-        row.child(
-            save.min_w(theme.button_min_width(SAVE_LABEL_EM))
-                .debug_selector(|| "save-entry-edit".to_owned()),
-        )
+        save.min_w(theme.button_min_width(SAVE_LABEL_EM))
+            .debug_selector(|| "save-entry-edit".to_owned())
     }
 
     fn file_actions(&self, cx: &mut Context<Self>) -> Div {

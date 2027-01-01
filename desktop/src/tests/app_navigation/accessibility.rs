@@ -80,6 +80,25 @@ fn reveal_and_lock_announce_state_without_exposing_contents(cx: &mut gpui::TestA
             .any(|action| action == "Click")
     );
     assert!(!tree.to_string().contains("demo secret"));
+    window
+        .update(cx, |app, _, cx| {
+            app.begin_edit(cx);
+            app.replace_composer_content(Some(0..4), "private draft", cx);
+        })
+        .unwrap();
+    let tree = snapshot(&mut visual);
+    named(&tree, "Status", &i18n::text("entry-unsaved-warning"));
+    assert!(!tree.to_string().contains("private draft"));
+    window
+        .update(cx, |app, _, cx| {
+            app.replace_composer_content(Some(0.."private draft".len()), "demo", cx);
+        })
+        .unwrap();
+    named(
+        &snapshot(&mut visual),
+        "Status",
+        &i18n::text("entry-visible"),
+    );
     window.update(cx, |app, _, cx| app.lock(cx)).unwrap();
     let tree = snapshot(&mut visual);
     named(&tree, "Dialog", &i18n::text("store-locked"));

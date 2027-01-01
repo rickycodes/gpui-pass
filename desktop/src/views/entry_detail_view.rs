@@ -87,13 +87,16 @@ impl PassApp {
 
     fn password_heading(&self, revealed: bool, window: &Window) -> Div {
         let theme = &self.state.theme;
+        let unsaved = self.state.entry_edit.dirty && self.state.saving.is_none();
         div()
             .flex()
             .items_center()
             .justify_between()
             .child(theme.label(i18n::label("password")))
             .when(window.is_a11y_active(), |row| {
-                let label = if revealed {
+                let label = if revealed && unsaved {
+                    "entry-unsaved-warning"
+                } else if revealed {
                     "entry-visible"
                 } else if self.state.session.is_pending() {
                     "entry-unlocking"
@@ -105,11 +108,16 @@ impl PassApp {
             .when(revealed, |row| {
                 let mut args = FluentArgs::new();
                 args.set("seconds", format!("{:02}", self.state.seconds));
+                let (label, color) = if unsaved {
+                    ("entry-discards-in", theme.colors.danger)
+                } else {
+                    ("entry-hides-in", theme.colors.accent)
+                };
                 row.child(
                     div()
                         .typography(theme, Type::COUNTER)
-                        .text_color(rgb(theme.colors.accent))
-                        .child(i18n::text_with_args("entry-hides-in", &args)),
+                        .text_color(rgb(color))
+                        .child(i18n::text_with_args(label, &args)),
                 )
             })
     }
