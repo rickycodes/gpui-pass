@@ -69,10 +69,9 @@ impl PassApp {
 
     fn entry_header(&self, entry: &Entry) -> Div {
         let theme = &self.state.theme;
-        let folder = if entry.folder().is_empty() {
-            i18n::label("root-folder")
-        } else {
-            entry.folder().into()
+        let folder = match entry.folder() {
+            "" => i18n::label("root-folder"),
+            path => path.into(),
         };
         div()
             .px(px(theme.spacing.content_horizontal))
@@ -82,18 +81,8 @@ impl PassApp {
             .flex()
             .flex_col()
             .gap(px(space::MD))
-            .child(theme.label(folder))
+            .child(theme.label(folder).truncate())
             .child(theme.page_title(entry.title()).truncate())
-            .when(!entry.folder().is_empty(), |header| {
-                header.child(
-                    div()
-                        .typography(theme, Type::METADATA)
-                        .text_color(rgb(theme.colors.muted))
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .child(SharedString::from(entry.name())),
-                )
-            })
     }
 
     fn password_heading(&self, revealed: bool, window: &Window) -> Div {
