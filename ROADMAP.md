@@ -235,6 +235,16 @@ Remaining hardware validation:
 
 - Verify coexistence with Git signing, including repeated insert/remove and
   concurrent app/external GnuPG workflows.
+- Investigate cases where USB sees the YubiKey but `gpg --card-status all`
+  repeatedly exits successfully with no output, even across app restarts.
+  Before reseating the key, check for reader contention. With other smartcard
+  operations idle, try `gpgconf --kill scdaemon` followed by `gpg --card-status`.
+  Verify whether this consistently restores both card detection and Reveal.
+- Aim for automatic recovery without a new button or a second click on
+  Reveal. If the card becomes ready within a bounded wait, continue the
+  original request only if it is still current. Respect cancellation, lock
+  and selection changes. If recovery fails, show the existing error. Never
+  restart shared daemons automatically or repeat PIN prompts.
 
 ### Post-quantum OpenPGP readiness
 
