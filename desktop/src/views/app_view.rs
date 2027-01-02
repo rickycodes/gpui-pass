@@ -70,6 +70,16 @@ impl Render for PassApp {
                     |view| view.child(self.footer(window, cx)),
                 ),
         )
+        .when(!window.is_maximized() && !window.is_fullscreen(), |view| {
+            // Keep the frame out of layout and behind the resize targets.
+            view.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .border_1()
+                    .border_color(self.state.theme.colors.divider()),
+            )
+        })
         .children(resize_handles())
     }
 }
