@@ -1,7 +1,10 @@
 use super::*;
 
 // Deliver the worker result explicitly so both sides of the commit race are deterministic.
-fn pending_save(app: &mut PassApp, kind: SaveKind) -> mpsc::SyncSender<Result<SavedEntry, Error>> {
+pub(super) fn pending_save(
+    app: &mut PassApp,
+    kind: SaveKind,
+) -> mpsc::SyncSender<Result<SavedEntry, Error>> {
     let (sender, receiver) = mpsc::sync_channel(1);
     app.state.saving = Some(PendingSave {
         kind,

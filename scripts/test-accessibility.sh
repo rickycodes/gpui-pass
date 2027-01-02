@@ -10,6 +10,7 @@ export HOME="$work" XDG_RUNTIME_DIR="$work/runtime" XDG_CONFIG_HOME="$work/confi
 export XDG_STATE_HOME="$work/state" XDG_CACHE_HOME="$work/cache" XDG_DATA_HOME="$work/data"
 export GNUPGHOME="$work/gnupg" GSETTINGS_BACKEND=memory LC_ALL=C.UTF-8
 unset WAYLAND_DISPLAY AT_SPI_BUS_ADDRESS DBUS_SESSION_BUS_ADDRESS PASSWORD_STORE_DIR
+unset PASSWORD_STORE_KEY PASSWORD_STORE_SIGNING_KEY GPUI_PASS_LOG
 mkdir -m 700 "$XDG_RUNTIME_DIR" "$GNUPGHOME"
 
 # Mesa changed the Lavapipe manifest name between Ubuntu releases.

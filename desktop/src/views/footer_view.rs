@@ -90,6 +90,7 @@ impl PassApp {
                             i18n::label("restore-now"),
                             ButtonStyle::Secondary,
                         )
+                        .debug_selector(|| "restore-clipboard-now".to_owned())
                         .flex_shrink_0()
                         .py_0()
                         .h(px(self
@@ -233,6 +234,7 @@ fn notification_bar(
         .bg(rgb(background))
         .child(
             status_text("notification", message, kind == NotificationKind::Error)
+                .debug_selector(|| "footer-message".to_owned())
                 .flex_1()
                 .min_w_0()
                 .text_color(rgb(text)),

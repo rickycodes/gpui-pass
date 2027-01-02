@@ -171,6 +171,7 @@ impl PassApp {
                 }),
         };
         row.role(gpui::Role::TreeItem)
+            .debug_selector(move || format!("sidebar-row-{position}"))
             .when(focused, |row| row.aria_active_descendant())
             .into_any_element()
     }

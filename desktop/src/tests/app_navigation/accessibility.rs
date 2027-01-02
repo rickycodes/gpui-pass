@@ -106,6 +106,41 @@ fn reveal_and_lock_announce_state_without_exposing_contents(cx: &mut gpui::TestA
 }
 
 #[gpui::test]
+fn read_only_previews_never_export_decrypted_text(cx: &mut gpui::TestAppContext) {
+    let window = open_demo_shortcut_view(cx, Screen::Entries, false);
+    let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_accessibility_activation();
+    for content in [
+        format!(
+            "private-preview{}",
+            "x".repeat(editor_input::MAX_EDIT_BYTES)
+        ),
+        format!(
+            "private-preview{}",
+            "\n".repeat(editor_input::MAX_EDIT_LINES)
+        ),
+    ] {
+        window
+            .update(cx, |app, _, cx| {
+                let request = app.state.session.begin_reveal().unwrap();
+                let secret = Secret::from_bytes(Zeroizing::new(content.into_bytes())).unwrap();
+                assert!(
+                    app.state
+                        .session
+                        .finish_reveal(&request, secret, true, Instant::now())
+                );
+                cx.notify();
+            })
+            .unwrap();
+        let tree = snapshot(&mut visual);
+        named(&tree, "Status", &i18n::text("entry-visible"));
+        assert!(!nodes(&tree).any(|n| n["role"] == "PasswordInput"));
+        assert!(!tree.to_string().contains("private-preview"));
+        window.update(cx, |app, _, cx| app.hide(cx)).unwrap();
+    }
+}
+
+#[gpui::test]
 fn composer_exposes_options_but_not_the_password_or_qr_payload(cx: &mut gpui::TestAppContext) {
     let window = open_demo_shortcut_view(cx, Screen::Composer, false);
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);

@@ -44,9 +44,13 @@ impl Theme {
     }
 
     pub fn list_focus(&self, style: gpui::StyleRefinement) -> gpui::StyleRefinement {
-        style
-            .border_2()
-            .border_color(gpui::Hsla::from(rgb(self.colors.accent)).opacity(0.65))
+        style.shadow(vec![gpui::BoxShadow {
+            color: gpui::Hsla::from(rgb(self.colors.accent)).opacity(0.65),
+            offset: Default::default(),
+            blur_radius: px(0.),
+            spread_radius: px(2.),
+            inset: true,
+        }])
     }
 
     pub fn control(&self, id: &'static str) -> Stateful<Div> {

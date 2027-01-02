@@ -75,7 +75,7 @@ jobs:
             libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev \
             libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libvulkan-dev \
             at-spi2-core dbus gir1.2-atspi-2.0 python3-dbus python3-gi \
-            mesa-vulkan-drivers xauth xdotool xvfb
+            gnupg mesa-vulkan-drivers python3-xlib xauth xdotool xvfb
       - name: Check formatting
         run: |
           cargo fmt --all --check

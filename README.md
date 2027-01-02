@@ -297,9 +297,9 @@ cargo install deslop-please --version '=0.3.0' --locked
 deslop-please --lang rust
 (cd desktop && deslop-please --lang rust)
 
-# Drive the demo binary via AT-SPI in a private Xvfb and D-Bus session.
+# Exercise demo, onboarding and a disposable encrypted store over AT-SPI in Xvfb.
 # Ubuntu: at-spi2-core dbus gir1.2-atspi-2.0 python3-dbus python3-gi
-#         mesa-vulkan-drivers xauth xdotool xvfb
+#         gnupg mesa-vulkan-drivers python3-xlib xauth xdotool xvfb
 bash scripts/test-accessibility.sh
 
 # Requires gpg, gpg-agent, pass, and Python 3; uses disposable keys and store
