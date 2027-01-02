@@ -4,7 +4,14 @@ use serde_json::Value;
 fn snapshot(visual: &mut gpui::VisualTestContext) -> Value {
     visual.run_until_parked();
     let json = visual.update(|window, _| window.debug_a11y_tree_json().unwrap());
-    serde_json::from_str(&json).unwrap()
+    let tree = serde_json::from_str(&json).unwrap();
+    for node in nodes(&tree).filter(|node| node["role"] == "PasswordInput") {
+        assert!(
+            node.get("value").is_none(),
+            "password input exported a value"
+        );
+    }
+    tree
 }
 
 fn nodes(tree: &Value) -> impl Iterator<Item = &Value> {
@@ -110,20 +117,23 @@ fn read_only_previews_never_export_decrypted_text(cx: &mut gpui::TestAppContext)
     let window = open_demo_shortcut_view(cx, Screen::Entries, false);
     let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
     visual.simulate_accessibility_activation();
+    cx.update(|cx| cx.set_global(TextProbe::default()));
     for content in [
         format!(
-            "private-preview{}",
-            "x".repeat(editor_input::MAX_EDIT_BYTES)
+            "start-a3j{}end-c8k",
+            "middle-r5x ".repeat(editor_input::MAX_EDIT_BYTES / 10)
         ),
         format!(
-            "private-preview{}",
-            "\n".repeat(editor_input::MAX_EDIT_LINES)
+            "start-a3j{}end-c8k",
+            "middle-r5x\n".repeat(editor_input::MAX_EDIT_LINES)
         ),
     ] {
+        let expected = &content[..content.len().min(editor_input::MAX_EDIT_BYTES)];
         window
             .update(cx, |app, _, cx| {
                 let request = app.state.session.begin_reveal().unwrap();
-                let secret = Secret::from_bytes(Zeroizing::new(content.into_bytes())).unwrap();
+                let secret =
+                    Secret::from_bytes(Zeroizing::new(content.as_bytes().to_vec())).unwrap();
                 assert!(
                     app.state
                         .session
@@ -135,7 +145,16 @@ fn read_only_previews_never_export_decrypted_text(cx: &mut gpui::TestAppContext)
         let tree = snapshot(&mut visual);
         named(&tree, "Status", &i18n::text("entry-visible"));
         assert!(!nodes(&tree).any(|n| n["role"] == "PasswordInput"));
-        assert!(!tree.to_string().contains("private-preview"));
+        let preview = rendered_text(&mut visual);
+        assert!(preview.bounds().size.height > px(0.));
+        assert!(
+            preview.text() == expected,
+            "missing or incorrect read-only preview"
+        );
+        let json = tree.to_string();
+        for marker in ["start-a3j", "middle-r5x", "end-c8k"] {
+            assert!(!json.contains(marker), "preview contents exposed");
+        }
         window.update(cx, |app, _, cx| app.hide(cx)).unwrap();
     }
 }
@@ -166,8 +185,7 @@ fn composer_exposes_options_but_not_the_password_or_qr_payload(cx: &mut gpui::Te
     let slider = named(&tree, "Slider", &i18n::text("memorable-strength"));
     assert_eq!(slider["min_numeric_value"], MIN_MEMORABLE_WORDS as f64);
     assert_eq!(slider["max_numeric_value"], MAX_MEMORABLE_WORDS as f64);
-    let editor = named(&tree, "PasswordInput", &i18n::text("custom-entry-contents"));
-    assert!(editor.get("value").is_none());
+    named(&tree, "PasswordInput", &i18n::text("custom-entry-contents"));
     assert!(!tree.to_string().contains(SECRET));
     window
         .update(cx, |app, window, cx| app.show_composer_qr(window, cx))

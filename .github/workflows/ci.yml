@@ -39,6 +39,7 @@ jobs:
               - '.cargo/**'
               - 'desktop/tests/fixtures/**'
               - 'desktop/tests/accessibility.py'
+              - 'desktop/tests/window_frame.py'
               - 'scripts/test-accessibility.sh'
               - 'assets/**'
               - 'locales/**'
@@ -97,6 +98,8 @@ jobs:
         run: cargo test --manifest-path desktop/Cargo.toml --locked
       - name: Test desktop accessibility over AT-SPI
         run: bash scripts/test-accessibility.sh
+      - name: Test X11 window frame transitions
+        run: bash scripts/test-accessibility.sh window_frame
 
 
   dependency-audit:

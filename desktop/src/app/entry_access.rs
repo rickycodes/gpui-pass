@@ -221,7 +221,8 @@ impl PassApp {
     ) {
         self.clear_qr();
         let timeout = std::env::var("PASSWORD_STORE_CLIP_TIME").ok();
-        let deadline = clipboard::clipboard_deadline(Instant::now(), timeout.as_deref());
+        let deadline =
+            clipboard::clipboard_deadline(cx.background_executor().now(), timeout.as_deref());
         let item = self
             .state
             .clipboard

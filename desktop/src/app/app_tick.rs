@@ -131,13 +131,18 @@ impl PassApp {
             self.state.notification = None;
             cx.notify();
         }
-        let clipboard_seconds = self.state.clipboard.remaining_seconds(now);
+        let clipboard_now = cx.background_executor().now();
+        let clipboard_seconds = self.state.clipboard.remaining_seconds(clipboard_now);
         // Wayland ignores clipboard writes from unfocused windows; retain the lease until focus returns.
         if self.state.active && self.state.clipboard_seconds != clipboard_seconds {
-            if let Some(item) = self.state.clipboard.poll(cx.read_from_clipboard(), now) {
+            if let Some(item) = self
+                .state
+                .clipboard
+                .poll(cx.read_from_clipboard(), clipboard_now)
+            {
                 cx.write_to_clipboard(item);
             }
-            self.state.clipboard_seconds = self.state.clipboard.remaining_seconds(now);
+            self.state.clipboard_seconds = self.state.clipboard.remaining_seconds(clipboard_now);
             cx.notify();
         }
         if self.state.qr.tick(now) {

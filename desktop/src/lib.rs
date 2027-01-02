@@ -26,6 +26,15 @@ use navigation::{EditExit, Navigation, Page};
 #[path = "tests/app_navigation/mod.rs"]
 mod app_navigation_tests;
 
+fn layout_text(_cx: &mut App, text: impl Into<SharedString>) -> gpui::StyledText {
+    let text = gpui::StyledText::new(text);
+    #[cfg(test)]
+    if let Some(probe) = _cx.try_global::<app_navigation_tests::TextProbe>() {
+        probe.0.replace(Some(text.layout().clone()));
+    }
+    text
+}
+
 #[path = "system/cli.rs"]
 mod cli;
 #[path = "system/clipboard.rs"]

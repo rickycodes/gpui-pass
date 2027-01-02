@@ -10,6 +10,15 @@ mod shortcuts;
 mod transfers;
 mod writes;
 
+// Observe the layout after GPUI has shaped and wrapped the actual text child.
+#[derive(Default)]
+pub(super) struct TextProbe(pub std::cell::RefCell<Option<gpui::TextLayout>>);
+impl gpui::Global for TextProbe {}
+
+fn rendered_text(visual: &mut gpui::VisualTestContext) -> gpui::TextLayout {
+    visual.update(|_, cx| cx.global::<TextProbe>().0.take().expect("no text rendered"))
+}
+
 fn reveal_demo_entry(app: &mut PassApp, now: Instant) {
     let request = app.state.session.begin_reveal().unwrap();
     let secret = Secret::from_bytes(Zeroizing::new(b"demo secret".to_vec())).unwrap();

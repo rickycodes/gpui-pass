@@ -151,7 +151,7 @@ impl PassApp {
                     .secret_text("password-text")
                     .h(px(preview_height))
                     .overflow_y_scroll()
-                    .child(SharedString::from(text)),
+                    .child(layout_text(cx, SharedString::from(text))),
             )
         } else {
             password.child(

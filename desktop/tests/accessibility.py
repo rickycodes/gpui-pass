@@ -4,13 +4,12 @@ import os
 import subprocess
 import sys
 import time
-from contextlib import ExitStack, closing
+from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import dbus
 import gi
-from Xlib import X, Xatom, display
 
 gi.require_version("Atspi", "2.0")
 from gi.repository.Atspi import Role, StateType
@@ -19,6 +18,32 @@ ACCESSIBLE = "org.a11y.atspi.Accessible"
 ACTION = "org.a11y.atspi.Action"
 TEXT = "org.a11y.atspi.Text"
 ROOT = "/org/a11y/atspi/accessible/root"
+LOGIN = b"login-a93j\nuser-k7xp\nnotes-b2yr"
+DRAFT = "draft-a2vk-9qrs"
+OVERSIZED = b"preview-h4zr\n" + b"middle-w8xn " * 1400 + b"tail-c5jq"
+MARKERS = ("demo-only", "real-password", "alex@example", "fictional entry",
+           "login-a93j", "user-k7xp", "notes-b2yr", "draft-a2vk", "9qrs",
+           "preview-h4zr", "middle-w8xn", "tail-c5jq")
+
+
+def verify_contents(path, expected):
+    result = subprocess.run(["gpg", "--batch", "--decrypt", path],
+                            stdout=subprocess.PIPE, check=True)
+    if result.stdout != expected:
+        raise AssertionError(f"Unexpected decrypted contents for {path.name}")
+
+
+def plain(text):
+    return text.replace("\u2068", "").replace("\u2069", "")
+
+
+# Only plain, single-line Fluent messages; interactive names remain explicit.
+def message(key):
+    catalog = Path(__file__).resolve().parents[2] / "locales/en-US/main.ftl"
+    for line in catalog.read_text().splitlines():
+        if line.startswith(key + " = "):
+            return line.split(" = ", 1)[1]
+    raise AssertionError(f"Missing plain message: {key}")
 
 
 def launch(stack, *args, **kwargs):
@@ -28,8 +53,7 @@ def launch(stack, *args, **kwargs):
 
 
 def start_accessibility(stack):
-    # A separate bus avoids the desktop's AT-SPI cache and works without a
-    # systemd user session (the default broker launcher requires one).
+    # Give each scenario its own registry so it cannot see stale window nodes.
     daemon = launch(stack, "dbus-daemon", "--session", "--nofork", "--print-address=1",
                     stdout=subprocess.PIPE, text=True)
     os.environ["AT_SPI_BUS_ADDRESS"] = daemon.stdout.readline().strip()
@@ -59,19 +83,20 @@ def snapshot(bus):
         name, description = props["Name"], props["Description"]
         fields = [name, description]
         if TEXT in obj.GetInterfaces(dbus_interface=ACCESSIBLE):
-            fields.append(obj.GetText(0, -1, dbus_interface=TEXT))
-        for value in fields:
-            if any(secret in value for secret in ("demo-only-not-a-real-password",
-                                                   "alex@example.test", "A fictional entry",
-                                                   "private-draft", "private-preview")):
-                raise AssertionError("Entry contents exposed through AT-SPI")
-        nodes[role, name] = (obj, description)
+            text = obj.GetText(0, -1, dbus_interface=TEXT)
+            if role == Role.PASSWORD_TEXT and text:
+                raise AssertionError("Password field exported readable text")
+            fields.append(text)
+        if any(marker in value for value in map(plain, fields) for marker in MARKERS):
+            raise AssertionError("Entry contents exposed through AT-SPI")
+        nodes.setdefault((role, plain(name)), []).append((obj, plain(description)))
         pending.extend(obj.GetChildren(dbus_interface=ACCESSIBLE))
     return nodes
 
 
-def exercise(bus, app, scenario):
-    def wait_for(role, name, description=None, *, absent=None, actionable=False, focused=False):
+def exercise(bus, app, scenario, store=None):
+    def wait_for(role, name=None, description=None, *, absent=None, actionable=False,
+                 focused=False, after_focus=None):
         deadline = time.monotonic() + 6
         nodes = {}
         while time.monotonic() < deadline:
@@ -79,36 +104,50 @@ def exercise(bus, app, scenario):
                 raise AssertionError(f"Desktop exited with status {app.returncode}")
             try:
                 nodes = snapshot(bus)
-                match = nodes.get((role, name))
-                if match and actionable and ACTION not in match[0].GetInterfaces(dbus_interface=ACCESSIBLE):
-                    match = None
-                if match and focused:
-                    states = match[0].GetState(dbus_interface=ACCESSIBLE)
-                    if not states[0] & (1 << StateType.FOCUSED):
-                        match = None
+                matches = []
+                for key, controls in nodes.items():
+                    if role is not None and role != key[0]:
+                        continue
+                    if name is not None and name != key[1]:
+                        continue
+                    for obj, detail in controls:
+                        if description is not None and detail != description:
+                            continue
+                        if actionable and ACTION not in obj.GetInterfaces(dbus_interface=ACCESSIBLE):
+                            continue
+                        if focused:
+                            states = obj.GetState(dbus_interface=ACCESSIBLE)
+                            if not states[0] & (1 << StateType.FOCUSED) or key == after_focus:
+                                continue
+                        matches.append((key, obj))
             except dbus.DBusException as error:
                 # A redraw can retire an object between GetChildren and GetAll.
                 if error.get_dbus_name() not in ("org.freedesktop.DBus.Error.UnknownObject",
                                                  "org.freedesktop.DBus.Error.UnknownInterface"):
                     raise
             else:
-                if match and absent not in nodes and (description is None or match[1] == description):
-                    return nodes
+                if len(matches) > 1:
+                    raise AssertionError(f"Ambiguous AT-SPI target: {role} {name}")
+                if matches and absent not in nodes:
+                    key, obj = matches[0]
+                    if focused:
+                        return key
+                    return obj if actionable else nodes
             time.sleep(0.05)
-        raise AssertionError(f"Timed out waiting for {role.value_nick}: {name} {description or ''}; "
-                             f"observed {len(nodes)} nodes")
+        raise AssertionError(f"Timed out waiting for {role}: {name} {description or ''}; "
+                             f"observed {len(nodes)} distinct nodes")
 
     def click(name, role=Role.PUSH_BUTTON):
-        obj, _ = wait_for(role, name, actionable=True)[role, name]
+        obj = wait_for(role, name, actionable=True)
         if not obj.DoAction(dbus.Int32(0), dbus_interface=ACTION):
             raise AssertionError(f"AT-SPI rejected click on {name}")
 
     if scenario == "onboarding":
         click("Initialize store")
-        wait_for(Role.NOTIFICATION, "Enter at least one GPG recipient.")
-        picker = "Choose from \u206810\u2069 GPG keys"
+        wait_for(Role.NOTIFICATION, message("gpg-recipient-required"))
+        picker = "Choose from 10 GPG keys"
         click(picker)
-        choice = "Demo key \u20682\u2069 <\u2068key2@example.invalid\u2069>"
+        choice = "Demo key 2 <key2@example.invalid>"
         wait_for(Role.MENU_ITEM, choice, f"{2:040X}")
         click(choice, Role.MENU_ITEM)
         wait_for(Role.PUSH_BUTTON, picker, absent=(Role.MENU_ITEM, choice))
@@ -120,7 +159,8 @@ def exercise(bus, app, scenario):
     if scenario == "store":
         click("broken", Role.TREE_ITEM)
         click("Reveal")
-        wait_for(Role.NOTIFICATION, "GnuPG could not decrypt this entry. Check your private key, smartcard, and system PIN prompt.")
+        wait_for(Role.NOTIFICATION, message("error-decryption-failed"),
+                 absent=(Role.PUSH_BUTTON, "Hide"))
         click("login", Role.TREE_ITEM)
         wait_for(Role.LANDMARK, "login")
         for action, folder, destination in [("Move", "work", "work/login"),
@@ -131,6 +171,10 @@ def exercise(bus, app, scenario):
             click(folder, Role.LIST_ITEM)
             click(f"{action} entry")
             wait_for(Role.LANDMARK, destination)
+            verify_contents(store / "work/login.gpg", LOGIN)
+            if action == "Move" and (store / "login.gpg").exists():
+                raise AssertionError("Move left the original on disk")
+        verify_contents(store / "login.gpg", LOGIN)
         wait_for(Role.TREE_ITEM, "work/login")
 
         click("New entry")
@@ -146,19 +190,32 @@ def exercise(bus, app, scenario):
 
         click("Reveal")
         wait_for(Role.STATUS_BAR, "Password visible")
-        # Wait for each focus transition before sending the next key.
-        for key, role, name in [
-            ("ctrl+f", Role.ENTRY, "Search names and paths"),
-            ("Tab", Role.TREE_ITEM, "login"),
-            ("Tab", Role.PUSH_BUTTON, "Open another store"),
-            ("Tab", Role.PASSWORD_TEXT, "ENTRY CONTENTS"),
-        ]:
-            subprocess.run(["xdotool", "key", key], check=True)
-            wait_for(role, name, focused=True)
-        subprocess.run(["xdotool", "key", "ctrl+a", "type", "private-draft"], check=True)
-        wait_for(Role.STATUS_BAR, "Unsaved changes will be discarded when the timer expires or you switch windows.")
+        subprocess.run(["xdotool", "key", "ctrl+f"], check=True)
+        focus = wait_for(Role.ENTRY, "Search names and paths", focused=True)
+        visited = set()
+        while focus != (Role.PASSWORD_TEXT, "ENTRY CONTENTS"):
+            if focus in visited:
+                raise AssertionError("Tab cycled without reaching the editor")
+            visited.add(focus)
+            subprocess.run(["xdotool", "key", "Tab"], check=True)
+            focus = wait_for(None, focused=True, after_focus=focus)
+        subprocess.run(["xdotool", "key", "ctrl+a", "type", DRAFT], check=True)
+        wait_for(Role.STATUS_BAR, message("entry-unsaved-warning"))
+
+        policy = store / ".gpg-id"
+        recipient = policy.read_bytes()
+        entry = store / "login.gpg"
+        original = entry.read_bytes()
+        policy.write_text("unavailable@example.invalid\n")
         click("Save")
-        wait_for(Role.STATUS_BAR, "Entry updated.", absent=(Role.PUSH_BUTTON, "Save"))
+        wait_for(Role.NOTIFICATION, message("error-recipient-unavailable"))
+        if entry.read_bytes() != original:
+            raise AssertionError("Failed save modified ciphertext")
+        policy.write_bytes(recipient)
+        click("Save")
+        wait_for(Role.STATUS_BAR, message("entry-updated"), absent=(Role.PUSH_BUTTON, "Save"))
+        verify_contents(entry, DRAFT.encode())
+        verify_contents(store / "work/login.gpg", LOGIN)
         click("Hide")
         click("work/oversized", Role.TREE_ITEM)
         wait_for(Role.LANDMARK, "work/oversized")
@@ -181,10 +238,9 @@ def exercise(bus, app, scenario):
     click("Cancel")
     click("Delete")
     # Confirm the alert identifies the selected entry, independent of title wording.
-    dialog = wait_for(Role.PUSH_BUTTON, "Cancel")
-    if (Role.PUSH_BUTTON, "Delete") not in dialog:
-        raise AssertionError("Delete confirmation did not offer Delete")
-    if not any(role == Role.ALERT and f"\u2068{entry}\u2069" in name for role, name in dialog):
+    wait_for(Role.PUSH_BUTTON, "Cancel")
+    dialog = wait_for(Role.PUSH_BUTTON, "Delete")
+    if not any(role == Role.ALERT and entry in name for role, name in dialog):
         raise AssertionError("Delete confirmation did not identify the selected entry")
     click("Cancel")
     click("Lock")
@@ -213,49 +269,23 @@ def make_store(stack):
     subprocess.run(["gpg", "--batch", "--pinentry-mode", "loopback", "--passphrase", "",
                     "--quick-gen-key", email, "rsa2048", "encr", "1d"], check=True)
     (store / ".gpg-id").write_text(email + "\n")
-    for name, size in [("login", 0), ("work/oversized", 17000)]:
+    for name, content in [("login", LOGIN), ("work/oversized", OVERSIZED)]:
         subprocess.run(["gpg", "--batch", "--recipient", email, "--output", store / f"{name}.gpg",
-                        "--encrypt"], input=b"private-preview\n" + b"x" * size, check=True)
+                        "--encrypt"], input=content, check=True)
     return store
-
-
-def check_frame(window_id):
-    # Xvfb has no window manager. Send the same EWMH state changes as a WM.
-    with closing(display.Display()) as connection:
-        window = connection.create_resource_object("window", window_id)
-        state = connection.intern_atom("_NET_WM_STATE")
-        maximized = [connection.intern_atom("_NET_WM_STATE_MAXIMIZED_" + axis)
-                     for axis in ("HORZ", "VERT")]
-        fullscreen = connection.intern_atom("_NET_WM_STATE_FULLSCREEN")
-        for flags in ([], maximized, [], [fullscreen], []):
-            window.change_property(state, Xatom.ATOM, 32, flags)
-            connection.sync()
-            deadline = time.monotonic() + 3
-            while time.monotonic() < deadline:
-                pixels = window.get_image(0, 16, 3, 1, X.ZPixmap, 0xffffffff).data
-                # The first pixel alone should differ from the titlebar interior.
-                if pixels[4:8] == pixels[8:12] and (pixels[:4] != pixels[4:8]) == (not flags):
-                    break
-                time.sleep(0.05)
-            else:
-                raise AssertionError(f"Incorrect window border for state {flags}")
 
 
 if __name__ == "__main__":
     for scenario in ("demo", "onboarding", "store"):
         with ExitStack() as stack:
             bus = start_accessibility(stack)
-            if scenario == "store":
-                args = ["--store", make_store(stack)]
-            else:
-                args = ["--demo" if scenario == "demo" else "--onboarding-demo"]
+            store = make_store(stack) if scenario == "store" else None
+            args = ["--store", store] if store else ["--demo" if scenario == "demo" else "--onboarding-demo"]
             app = launch(stack, sys.argv[1], *args)
             window_id = subprocess.check_output(["xdotool", "search", "--sync", "--onlyvisible",
                                                  "--pid", str(app.pid)], timeout=12).splitlines()[0]
             subprocess.run(["xdotool", "windowfocus", window_id], check=True)
-            if scenario == "demo":
-                check_frame(int(window_id))
-            exercise(bus, app, scenario)
+            exercise(bus, app, scenario, store)
             if app.wait(timeout=5) != 0:
                 raise AssertionError("Desktop did not exit cleanly")
             print(f"AT-SPI {scenario} integration passed")

@@ -299,8 +299,11 @@ deslop-please --lang rust
 
 # Exercise demo, onboarding and a disposable encrypted store over AT-SPI in Xvfb.
 # Ubuntu: at-spi2-core dbus gir1.2-atspi-2.0 python3-dbus python3-gi
-#         gnupg mesa-vulkan-drivers python3-xlib xauth xdotool xvfb
+#         gnupg mesa-vulkan-drivers xauth xdotool xvfb
 bash scripts/test-accessibility.sh
+
+# X11 frame transitions (also requires python3-xlib)
+bash scripts/test-accessibility.sh window_frame
 
 # Requires gpg, gpg-agent, pass, and Python 3; uses disposable keys and store
 bash scripts/test-pass-compat.sh

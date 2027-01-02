@@ -18,6 +18,7 @@ impl PassApp {
                 &self.state.theme,
                 notification.message.clone(),
                 notification.kind,
+                cx,
             )
         } else if let Some(status) = self.state.operation_status() {
             let title = i18n::label(status.title);
@@ -29,6 +30,7 @@ impl PassApp {
                 &self.state.theme,
                 i18n::text_with_args("operation-summary", &args),
                 NotificationKind::Info,
+                cx,
             )
         } else if self.state.device_verification.running()
             || self.state.verification_notification_until.is_some()
@@ -41,8 +43,12 @@ impl PassApp {
                 | VerificationState::Failed => NotificationKind::Error,
                 _ => NotificationKind::Info,
             };
-            notification_bar(&self.state.theme, state.message(), kind)
-        } else if let Some(seconds) = self.state.clipboard.remaining_seconds(Instant::now()) {
+            notification_bar(&self.state.theme, state.message(), kind, cx)
+        } else if let Some(seconds) = self
+            .state
+            .clipboard
+            .remaining_seconds(cx.background_executor().now())
+        {
             let entry_name = self
                 .state
                 .clipboard
@@ -78,7 +84,10 @@ impl PassApp {
                                 .child({
                                     let mut args = FluentArgs::new();
                                     args.set("seconds", seconds.min(i64::MAX as u64) as i64);
-                                    i18n::text_with_args("clipboard-restores-in", &args)
+                                    layout_text(
+                                        cx,
+                                        i18n::text_with_args("clipboard-restores-in", &args),
+                                    )
                                 }),
                         ),
                 )
@@ -221,7 +230,9 @@ fn notification_bar(
     theme: &Theme,
     message: impl Into<SharedString>,
     kind: NotificationKind,
+    cx: &mut App,
 ) -> Div {
+    let message = message.into();
     let colors = &theme.colors;
     let (background, border, text) = match kind {
         NotificationKind::Info => (colors.background, colors.border, colors.ink),
@@ -233,10 +244,14 @@ fn notification_bar(
         .border_color(rgb(border))
         .bg(rgb(background))
         .child(
-            status_text("notification", message, kind == NotificationKind::Error)
-                .debug_selector(|| "footer-message".to_owned())
-                .flex_1()
-                .min_w_0()
-                .text_color(rgb(text)),
+            announcement(
+                "notification",
+                message.clone(),
+                kind == NotificationKind::Error,
+            )
+            .child(layout_text(cx, message))
+            .flex_1()
+            .min_w_0()
+            .text_color(rgb(text)),
         )
 }
